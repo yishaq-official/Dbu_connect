@@ -2,12 +2,17 @@ package com.dbuconnect.data.api
 
 import com.dbuconnect.data.models.*
 import kotlinx.coroutines.delay
+import java.util.Collections
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class MockApiService @Inject constructor() : DBUApiService {
+
+    private val swipedUserIds = Collections.synchronizedSet(mutableSetOf<String>())
+    private val sessionMatchedUserIds = Collections.synchronizedSet(mutableSetOf<String>())
+    private val incomingLikeUserIds = setOf("user_4", "user_6", "user_8", "user_9")
 
     private val mockProfiles = listOf(
         ProfileCard(
@@ -348,6 +353,7 @@ class MockApiService @Inject constructor() : DBUApiService {
     override suspend fun getDiscoverCards(filters: FilterSettings): Result<List<ProfileCard>> {
         delay(800)
         val filtered = mockProfiles.filter { profile ->
+            profile.userId !in swipedUserIds &&
             (filters.intent.isBlank() || profile.intent == filters.intent) &&
             (filters.departments.isEmpty() || profile.department in filters.departments) &&
             (profile.year in filters.yearRange)
@@ -355,10 +361,24 @@ class MockApiService @Inject constructor() : DBUApiService {
         return Result.success(filtered)
     }
 
+    override suspend fun getPeopleWhoLikedYou(): Result<List<ProfileCard>> {
+        delay(300)
+        val existingMatchUserIds = mockMatches.map { it.userBId }.toSet()
+        val incoming = mockProfiles.filter { profile ->
+            profile.userId in incomingLikeUserIds &&
+                profile.userId !in swipedUserIds &&
+                profile.userId !in existingMatchUserIds &&
+                profile.userId !in sessionMatchedUserIds
+        }
+        return Result.success(incoming)
+    }
+
     override suspend fun likeProfile(userId: String): Result<Match?> {
         delay(500)
-        // 30% chance of match
-        return if (Math.random() < 0.3) {
+        swipedUserIds.add(userId)
+        val isIncomingLike = userId in incomingLikeUserIds
+        return if (isIncomingLike || Math.random() < 0.3) {
+            sessionMatchedUserIds.add(userId)
             val match = Match(
                 id = UUID.randomUUID().toString(),
                 userAId = "current_user",
@@ -376,7 +396,19 @@ class MockApiService @Inject constructor() : DBUApiService {
 
     override suspend fun passProfile(userId: String): Result<Unit> {
         delay(200)
+        swipedUserIds.add(userId)
         return Result.success(Unit)
+    }
+
+    override suspend fun undoSwipe(userId: String): Result<Unit> {
+        delay(150)
+        swipedUserIds.remove(userId)
+        return Result.success(Unit)
+    }
+
+    override fun resetSessionState() {
+        swipedUserIds.clear()
+        sessionMatchedUserIds.clear()
     }
 
     override suspend fun getMatches(): Result<List<Match>> {

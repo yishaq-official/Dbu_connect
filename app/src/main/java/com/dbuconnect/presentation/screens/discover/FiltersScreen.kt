@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
@@ -54,7 +54,29 @@ fun FiltersScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, "Back", tint = TextPrimary)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = TextPrimary)
+                    }
+                },
+                actions = {
+                    val hasChanges = selectedDepts.isNotEmpty() ||
+                        yearMin.toInt() != 1 ||
+                        yearMax.toInt() != 8 ||
+                        intent.isNotBlank()
+                    TextButton(
+                        onClick = {
+                            selectedDepts = emptyList()
+                            yearMin = 1f
+                            yearMax = 8f
+                            intent = ""
+                        },
+                        enabled = hasChanges
+                    ) {
+                        Text(
+                            text = "Reset",
+                            color = if (hasChanges) PrimaryGreen else TextTertiary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPrimary),
@@ -129,7 +151,10 @@ fun FiltersScreen(
                                             text = college,
                                             fontSize = 15.sp,
                                             fontWeight = if (isExpanded) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (isExpanded) PrimaryGreenDark else TextPrimary
+                                            color = if (isExpanded) PrimaryGreenDark else TextPrimary,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 8.dp)
                                         )
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             if (selectedCount > 0) {

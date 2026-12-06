@@ -120,10 +120,12 @@ class AppDataStore @Inject constructor(
     // Filters
     val filterSettings: Flow<FilterSettings> = context.dataStore.data.map { prefs ->
         val deptString = prefs[Keys.FILTER_DEPARTMENTS] ?: ""
+        val minYear = (prefs[Keys.FILTER_YEAR_MIN] ?: 1).coerceIn(1, 8)
+        val maxYear = (prefs[Keys.FILTER_YEAR_MAX] ?: 8).coerceIn(minYear, 8)
         FilterSettings(
             intent = prefs[Keys.FILTER_INTENT] ?: "",
-            yearRange = (prefs[Keys.FILTER_YEAR_MIN] ?: 1)..(prefs[Keys.FILTER_YEAR_MAX] ?: 5),
-            departments = if (deptString.isBlank()) emptyList() else deptString.split(",")
+            yearRange = minYear..maxYear,
+            departments = deptString.split(",").filter { it.isNotBlank() }
         )
     }
 

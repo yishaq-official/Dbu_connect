@@ -19,10 +19,26 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class SupabaseApiService @Inject constructor(
+class SupabaseApiService private constructor(
     private val api: SupabaseRestApi,
-    private val dataStore: AppDataStore
+    private val mockApiService: MockApiService,
+    private val dataStoreNullable: AppDataStore?
 ) : DBUApiService {
+
+    @Inject
+    constructor(
+        api: SupabaseRestApi,
+        dataStore: AppDataStore,
+        mockApiService: MockApiService
+    ) : this(api = api, mockApiService = mockApiService, dataStoreNullable = dataStore)
+
+    internal constructor(
+        api: SupabaseRestApi,
+        mockApiService: MockApiService
+    ) : this(api = api, mockApiService = mockApiService, dataStoreNullable = null)
+
+    private val dataStore: AppDataStore
+        get() = checkNotNull(dataStoreNullable) { "AppDataStore is required for live Supabase calls" }
 
     override suspend fun login(email: String, password: String): Result<User> = runCatching {
         val auth = api.login(EmailPasswordRequest(email, password))
@@ -179,15 +195,21 @@ class SupabaseApiService @Inject constructor(
             .toList()
 
         if (cards.isEmpty()) {
-            MockApiService().getDiscoverCards(filters).getOrThrow()
+            mockApiService.getDiscoverCards(filters).getOrThrow()
         } else {
             cards
         }
     }
 
+    // Live Supabase support for "People Who Liked You" is pending backend verification
+    // (002_notifications.sql deployment). Never expose MockApiService sample likes in Supabase mode.
+    override suspend fun getPeopleWhoLikedYou(): Result<List<ProfileCard>> {
+        return Result.success(emptyList())
+    }
+
     override suspend fun likeProfile(userId: String): Result<Match?> = runCatching {
         if (userId.startsWith("user_")) {
-            MockApiService().likeProfile(userId).getOrThrow()
+            mockApiService.likeProfile(userId).getOrThrow()
         } else {
             api.likeProfile(ProfileActionRequest(userId)).firstOrNull()?.toMatch()
         }
@@ -195,10 +217,26 @@ class SupabaseApiService @Inject constructor(
 
     override suspend fun passProfile(userId: String): Result<Unit> = runCatching {
         if (userId.startsWith("user_")) {
-            MockApiService().passProfile(userId).getOrThrow()
+            mockApiService.passProfile(userId).getOrThrow()
         } else {
             api.passProfile(ProfileActionRequest(userId))
         }
+    }
+
+    override suspend fun undoSwipe(userId: String): Result<Unit> = runCatching {
+        if (userId.startsWith("user_")) {
+            mockApiService.undoSwipe(userId).getOrThrow()
+        } else {
+            val currentUserId = dataStore.userId.first() ?: currentUser().id
+            api.deleteProfileAction(
+                actorFilter = "eq.$currentUserId",
+                targetFilter = "eq.$userId"
+            )
+        }
+    }
+
+    override fun resetSessionState() {
+        mockApiService.resetSessionState()
     }
 
     override suspend fun getMatches(): Result<List<Match>> = runCatching {

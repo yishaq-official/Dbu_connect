@@ -1,6 +1,7 @@
 package com.dbuconnect.data.api
 
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Headers
 import retrofit2.http.PATCH
@@ -58,6 +59,12 @@ interface SupabaseRestApi {
 
     @POST("rest/v1/rpc/pass_profile")
     suspend fun passProfile(@Body request: ProfileActionRequest)
+
+    @DELETE("rest/v1/profile_actions")
+    suspend fun deleteProfileAction(
+        @Query("actor_id") actorFilter: String,
+        @Query("target_id") targetFilter: String
+    )
 
     @POST("rest/v1/rpc/update_privacy_settings")
     suspend fun updatePrivacy(@Body request: UpdatePrivacyRequest)

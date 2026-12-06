@@ -92,7 +92,7 @@ data class PrivacySettings(
 
 data class FilterSettings(
     val departments: List<String> = emptyList(),
-    val yearRange: IntRange = 1..5,
+    val yearRange: IntRange = 1..8,
     val intent: String = ""
 )
 

@@ -31,10 +31,16 @@ interface ProfileCardDao {
     suspend fun getCards(): List<ProfileCard>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCard(card: ProfileCard)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCards(cards: List<ProfileCard>)
 
     @Query("DELETE FROM profile_cards WHERE id = :id")
     suspend fun deleteCard(id: String)
+
+    @Query("DELETE FROM profile_cards WHERE userId = :userId")
+    suspend fun deleteCardByUserId(userId: String)
 
     @Query("DELETE FROM profile_cards")
     suspend fun deleteAll()
