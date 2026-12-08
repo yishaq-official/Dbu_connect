@@ -1,5 +1,6 @@
 package com.dbuconnect.presentation.components
 
+import android.content.res.Configuration
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -39,11 +40,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.dbuconnect.presentation.theme.BackgroundPrimary
 import com.dbuconnect.presentation.theme.BackgroundWhite
 import com.dbuconnect.presentation.theme.BorderDefault
+import com.dbuconnect.presentation.theme.DBUConnectTheme
 import com.dbuconnect.presentation.theme.DarkBorder
 import com.dbuconnect.presentation.theme.DarkCard
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
@@ -522,6 +526,56 @@ fun NotificationListSkeleton(
     ) {
         items(count) {
             NotificationRowSkeleton(brush = brush)
+        }
+    }
+}
+
+@Preview(name = "Event Skeleton Light", showBackground = true)
+@Composable
+private fun EventCardSkeletonLightPreview() {
+    DBUConnectTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .background(BackgroundPrimary)
+                .padding(16.dp)
+        ) {
+            EventCardSkeleton()
+        }
+    }
+}
+
+@Preview(name = "Event Skeleton Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EventCardSkeletonDarkPreview() {
+    DBUConnectTheme(darkTheme = true) {
+        Box(
+            modifier = Modifier
+                .background(BackgroundPrimary)
+                .padding(16.dp)
+        ) {
+            EventCardSkeleton()
+        }
+    }
+}
+
+@Preview(name = "Profile Skeleton Light", showBackground = true, heightDp = 640)
+@Composable
+private fun ProfileCardSkeletonPreview() {
+    DBUConnectTheme(darkTheme = false) {
+        Box(modifier = Modifier.background(BackgroundPrimary)) {
+            ProfileCardSkeleton()
+        }
+    }
+}
+
+@Preview(name = "Rows Skeleton Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun RowsSkeletonDarkPreview() {
+    DBUConnectTheme(darkTheme = true) {
+        Column(modifier = Modifier.background(BackgroundWhite)) {
+            MatchRowSkeleton()
+            HorizontalDivider(color = BorderDefault)
+            NotificationRowSkeleton()
         }
     }
 }
