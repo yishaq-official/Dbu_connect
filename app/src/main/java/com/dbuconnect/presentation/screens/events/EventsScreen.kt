@@ -32,6 +32,8 @@ import com.dbuconnect.data.models.isOngoing
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DBUChip
 import com.dbuconnect.presentation.components.EmptyState
+import com.dbuconnect.presentation.components.EventCardSkeleton
+import com.dbuconnect.presentation.components.rememberShimmerBrush
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import com.dbuconnect.presentation.viewmodels.RsvpFeedback
@@ -77,6 +79,7 @@ fun EventsScreen(
 
     val upcomingEvents = sortedEvents.upcoming
     val pastEvents = sortedEvents.past
+    val loadingShimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
 
     Scaffold(
         topBar = {
@@ -167,14 +170,11 @@ fun EventsScreen(
 
                 when (uiState) {
                     is UiState.Loading -> {
-                        item(key = "loading_state") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(300.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(color = PrimaryGreen)
+                        items(count = 3, key = { "skeleton_$it" }) {
+                            if (loadingShimmerBrush != null) {
+                                EventCardSkeleton(brush = loadingShimmerBrush)
+                            } else {
+                                EventCardSkeleton()
                             }
                         }
                     }
