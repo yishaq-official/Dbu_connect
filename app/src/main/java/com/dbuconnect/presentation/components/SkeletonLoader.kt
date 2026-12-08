@@ -7,17 +7,30 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
@@ -29,6 +42,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.dbuconnect.presentation.theme.BackgroundWhite
+import com.dbuconnect.presentation.theme.BorderDefault
 import com.dbuconnect.presentation.theme.DarkBorder
 import com.dbuconnect.presentation.theme.DarkCard
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
@@ -168,4 +183,345 @@ fun SkeletonTextLine(
         shape = RoundedCornerShape(6.dp),
         brush = brush
     )
+}
+
+@Composable
+private fun SkeletonEventInfoRow(brush: Brush) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SkeletonCircle(size = 40.dp, brush = brush)
+        Spacer(modifier = Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            SkeletonBox(
+                modifier = Modifier
+                    .width(52.dp)
+                    .height(10.dp),
+                shape = RoundedCornerShape(4.dp),
+                brush = brush
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            SkeletonTextLine(widthFraction = 0.55f, height = 14.dp, brush = brush)
+        }
+    }
+}
+
+/**
+ * Skeleton preset matching `EventCard` on the Campus Events screen.
+ */
+@Composable
+fun EventCardSkeleton(
+    modifier: Modifier = Modifier,
+    brush: Brush = rememberShimmerBrush()
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = BackgroundWhite,
+        shadowElevation = 4.dp
+    ) {
+        Column {
+            SkeletonBox(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp),
+                shape = RoundedCornerShape(0.dp),
+                brush = brush
+            )
+
+            Column(modifier = Modifier.padding(20.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SkeletonBox(
+                        modifier = Modifier
+                            .width(74.dp)
+                            .height(26.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        brush = brush
+                    )
+                    SkeletonBox(
+                        modifier = Modifier
+                            .width(62.dp)
+                            .height(26.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        brush = brush
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                SkeletonTextLine(widthFraction = 0.78f, height = 22.dp, brush = brush)
+                Spacer(modifier = Modifier.height(8.dp))
+                SkeletonTextLine(widthFraction = 0.48f, height = 22.dp, brush = brush)
+
+                Spacer(modifier = Modifier.height(20.dp))
+                SkeletonEventInfoRow(brush = brush)
+                Spacer(modifier = Modifier.height(12.dp))
+                SkeletonEventInfoRow(brush = brush)
+                Spacer(modifier = Modifier.height(12.dp))
+                SkeletonEventInfoRow(brush = brush)
+
+                Spacer(modifier = Modifier.height(24.dp))
+                HorizontalDivider(color = BorderDefault.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        SkeletonBox(
+                            modifier = Modifier
+                                .width(104.dp)
+                                .height(28.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            brush = brush
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SkeletonBox(
+                            modifier = Modifier
+                                .width(136.dp)
+                                .height(11.dp),
+                            shape = RoundedCornerShape(4.dp),
+                            brush = brush
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    SkeletonBox(
+                        modifier = Modifier
+                            .width(104.dp)
+                            .height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        brush = brush
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EventListSkeleton(
+    modifier: Modifier = Modifier,
+    count: Int = 3
+) {
+    val brush = rememberShimmerBrush()
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 20.dp, bottom = 100.dp, start = 20.dp, end = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+        userScrollEnabled = false
+    ) {
+        items(count) {
+            EventCardSkeleton(brush = brush)
+        }
+    }
+}
+
+/**
+ * Skeleton preset matching `SwipeableProfileCard` on the Discover screen.
+ */
+@Composable
+fun ProfileCardSkeleton(
+    modifier: Modifier = Modifier,
+    brush: Brush = rememberShimmerBrush()
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = BackgroundWhite,
+            shadowElevation = 4.dp
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                SkeletonBox(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(16.dp),
+                    brush = brush
+                )
+
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(20.dp)
+                ) {
+                    SkeletonTextLine(widthFraction = 0.58f, height = 26.dp, brush = brush)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SkeletonTextLine(widthFraction = 0.44f, height = 16.dp, brush = brush)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(3) {
+                            SkeletonBox(
+                                modifier = Modifier
+                                    .width(72.dp)
+                                    .height(24.dp),
+                                shape = RoundedCornerShape(50),
+                                brush = brush
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SkeletonCircle(size = 64.dp, brush = brush)
+            SkeletonCircle(size = 52.dp, brush = brush)
+            SkeletonCircle(size = 64.dp, brush = brush)
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+/**
+ * Skeleton preset matching `NewMatchItem` on the Matches screen.
+ */
+@Composable
+fun NewMatchAvatarSkeleton(
+    modifier: Modifier = Modifier,
+    brush: Brush = rememberShimmerBrush()
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.width(80.dp)
+    ) {
+        SkeletonCircle(size = 72.dp, brush = brush)
+        Spacer(modifier = Modifier.height(6.dp))
+        SkeletonBox(
+            modifier = Modifier
+                .width(52.dp)
+                .height(12.dp),
+            shape = RoundedCornerShape(4.dp),
+            brush = brush
+        )
+    }
+}
+
+/**
+ * Skeleton preset matching `ChatListItem` on the Matches screen.
+ */
+@Composable
+fun MatchRowSkeleton(
+    modifier: Modifier = Modifier,
+    brush: Brush = rememberShimmerBrush()
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SkeletonCircle(size = 56.dp, brush = brush)
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            SkeletonTextLine(widthFraction = 0.45f, height = 16.dp, brush = brush)
+            Spacer(modifier = Modifier.height(8.dp))
+            SkeletonTextLine(widthFraction = 0.72f, height = 13.dp, brush = brush)
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        SkeletonBox(
+            modifier = Modifier
+                .width(42.dp)
+                .height(12.dp),
+            shape = RoundedCornerShape(4.dp),
+            brush = brush
+        )
+    }
+}
+
+@Composable
+fun MatchListSkeleton(
+    modifier: Modifier = Modifier,
+    newMatchCount: Int = 4,
+    chatRowCount: Int = 5
+) {
+    val brush = rememberShimmerBrush()
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        userScrollEnabled = false
+    ) {
+        item {
+            Spacer(modifier = Modifier.height(12.dp))
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                userScrollEnabled = false
+            ) {
+                items(newMatchCount) {
+                    NewMatchAvatarSkeleton(brush = brush)
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            HorizontalDivider(color = BorderDefault)
+        }
+        items(chatRowCount) {
+            MatchRowSkeleton(brush = brush)
+        }
+    }
+}
+
+/**
+ * Skeleton preset matching `NotificationItem` on the Notifications screen.
+ */
+@Composable
+fun NotificationRowSkeleton(
+    modifier: Modifier = Modifier,
+    brush: Brush = rememberShimmerBrush()
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        SkeletonCircle(size = 50.dp, brush = brush)
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            SkeletonTextLine(widthFraction = 0.55f, height = 15.dp, brush = brush)
+            Spacer(modifier = Modifier.height(8.dp))
+            SkeletonTextLine(widthFraction = 0.9f, height = 13.dp, brush = brush)
+            Spacer(modifier = Modifier.height(6.dp))
+            SkeletonTextLine(widthFraction = 0.65f, height = 13.dp, brush = brush)
+            Spacer(modifier = Modifier.height(8.dp))
+            SkeletonBox(
+                modifier = Modifier
+                    .width(56.dp)
+                    .height(10.dp),
+                shape = RoundedCornerShape(4.dp),
+                brush = brush
+            )
+        }
+    }
+}
+
+@Composable
+fun NotificationListSkeleton(
+    modifier: Modifier = Modifier,
+    count: Int = 6
+) {
+    val brush = rememberShimmerBrush()
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(vertical = 4.dp),
+        userScrollEnabled = false
+    ) {
+        items(count) {
+            NotificationRowSkeleton(brush = brush)
+        }
+    }
 }
