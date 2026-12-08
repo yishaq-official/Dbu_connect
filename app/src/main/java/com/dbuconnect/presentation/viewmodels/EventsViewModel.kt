@@ -11,6 +11,13 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class RsvpFeedback(
+    val message: String,
+    val isError: Boolean = false,
+    val retryEventId: String? = null,
+    val retryStatus: RsvpStatus? = null
+)
+
 @HiltViewModel
 class EventsViewModel @Inject constructor(
     private val repository: AppRepository,
@@ -31,6 +38,12 @@ class EventsViewModel @Inject constructor(
 
     private val _refreshError = MutableStateFlow<String?>(null)
     val refreshError: StateFlow<String?> = _refreshError.asStateFlow()
+
+    private val _rsvpFeedback = MutableStateFlow<RsvpFeedback?>(null)
+    val rsvpFeedback: StateFlow<RsvpFeedback?> = _rsvpFeedback.asStateFlow()
+
+    private val _pendingRsvpIds = MutableStateFlow<Set<String>>(emptySet())
+    val pendingRsvpIds: StateFlow<Set<String>> = _pendingRsvpIds.asStateFlow()
 
     val showPastEvents: StateFlow<Boolean> =
         savedStateHandle.getStateFlow(KEY_SHOW_PAST_EVENTS, false)
@@ -154,9 +167,51 @@ class EventsViewModel @Inject constructor(
         savedStateHandle[KEY_SELECTED_TAG] = if (selectedTag.value == tag) null else tag
     }
 
+    fun observeEvent(eventId: String): Flow<Event?> = repository.observeEvent(eventId)
+
+    fun toggleRsvp(event: Event) {
+        if (event.isPast() || event.id in _pendingRsvpIds.value) return
+        val targetStatus = if (event.rsvpStatus == RsvpStatus.GOING) {
+            RsvpStatus.NONE
+        } else {
+            RsvpStatus.GOING
+        }
+        performRsvp(event.id, event.title, targetStatus)
+    }
+
     fun rsvp(eventId: String, status: RsvpStatus) {
+        if (eventId in _pendingRsvpIds.value) return
+        val title = rawEvents.value.find { it.id == eventId }?.title ?: "this event"
+        performRsvp(eventId, title, status)
+    }
+
+    fun clearRsvpFeedback() {
+        _rsvpFeedback.value = null
+    }
+
+    private fun performRsvp(eventId: String, eventTitle: String, targetStatus: RsvpStatus) {
         viewModelScope.launch {
-            repository.rsvpEvent(eventId, status)
+            _pendingRsvpIds.update { it + eventId }
+            try {
+                val result = repository.rsvpEvent(eventId, targetStatus)
+                result.onSuccess {
+                    val message = when (targetStatus) {
+                        RsvpStatus.GOING -> "You're going to $eventTitle"
+                        RsvpStatus.NONE -> "RSVP removed for $eventTitle"
+                        else -> "RSVP updated for $eventTitle"
+                    }
+                    _rsvpFeedback.value = RsvpFeedback(message = message)
+                }.onFailure {
+                    _rsvpFeedback.value = RsvpFeedback(
+                        message = "Couldn't update RSVP. Check your connection and try again.",
+                        isError = true,
+                        retryEventId = eventId,
+                        retryStatus = targetStatus
+                    )
+                }
+            } finally {
+                _pendingRsvpIds.update { it - eventId }
+            }
         }
     }
 }
