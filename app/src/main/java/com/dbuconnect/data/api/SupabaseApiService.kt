@@ -21,7 +21,8 @@ import javax.inject.Singleton
 @Singleton
 class SupabaseApiService @Inject constructor(
     private val api: SupabaseRestApi,
-    private val dataStore: AppDataStore
+    private val dataStore: AppDataStore,
+    private val mockApiService: MockApiService
 ) : DBUApiService {
 
     override suspend fun login(email: String, password: String): Result<User> = runCatching {
@@ -216,7 +217,7 @@ class SupabaseApiService @Inject constructor(
     override suspend fun getEvents(): Result<List<Event>> = runCatching {
         val remote = runCatching { api.getEventsForCurrentUser().map { it.toEvent() } }.getOrNull() ?: emptyList()
         if (remote.isEmpty()) {
-            MockApiService().getEvents().getOrThrow()
+            mockApiService.getEvents().getOrThrow()
         } else {
             remote
         }
@@ -231,7 +232,7 @@ class SupabaseApiService @Inject constructor(
 
     override suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event> = runCatching {
         if (eventId.startsWith("event_")) {
-            MockApiService().rsvpEvent(eventId, status).getOrThrow()
+            mockApiService.rsvpEvent(eventId, status).getOrThrow()
         } else {
             api.rsvpEvent(RsvpEventRequest(eventId, status.name)).firstOrNull()?.toEvent()
                 ?: error("Event not found")

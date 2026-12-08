@@ -9,7 +9,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -180,6 +183,8 @@ class AppRepository @Inject constructor(
     fun observeEvents(): Flow<List<Event>> = eventDao.observeEvents()
         .map { events -> partitionAndSortEvents(events).allOrdered }
 
+    fun observeEvent(eventId: String): Flow<Event?> = eventDao.observeEvent(eventId)
+
     suspend fun createEvent(event: Event): Result<Event> {
         val result = api.createEvent(event)
         result.onSuccess { newEvent ->
@@ -189,9 +194,30 @@ class AppRepository @Inject constructor(
     }
 
     suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event> {
-        val result = api.rsvpEvent(eventId, status)
-        result.onSuccess { event ->
-            eventDao.updateEvent(event)
+        val snapshot = eventDao.getEvent(eventId)
+        if (snapshot != null) {
+            eventDao.updateEvent(snapshot.withOptimisticRsvp(status))
+        }
+
+        val result = try {
+            api.rsvpEvent(eventId, status)
+        } catch (cancelled: CancellationException) {
+            if (snapshot != null) {
+                withContext(NonCancellable) {
+                    eventDao.updateEvent(snapshot)
+                }
+            }
+            throw cancelled
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+
+        result.onSuccess { authoritativeEvent ->
+            eventDao.insertEvents(listOf(authoritativeEvent))
+        }.onFailure {
+            if (snapshot != null) {
+                eventDao.updateEvent(snapshot)
+            }
         }
         return result
     }

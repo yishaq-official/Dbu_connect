@@ -103,6 +103,9 @@ interface EventDao {
     fun observeEvents(): Flow<List<Event>>
 
     @Query("SELECT * FROM events WHERE id = :id")
+    fun observeEvent(id: String): Flow<Event?>
+
+    @Query("SELECT * FROM events WHERE id = :id")
     suspend fun getEvent(id: String): Event?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

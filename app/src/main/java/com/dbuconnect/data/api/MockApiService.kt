@@ -455,16 +455,7 @@ class MockApiService @Inject constructor() : DBUApiService {
         val index = mockEvents.indexOfFirst { it.id == eventId }
         if (index == -1) return Result.failure(Exception("Event not found"))
 
-        val current = mockEvents[index]
-        val delta = when {
-            current.rsvpStatus != RsvpStatus.GOING && status == RsvpStatus.GOING -> 1
-            current.rsvpStatus == RsvpStatus.GOING && status != RsvpStatus.GOING -> -1
-            else -> 0
-        }
-        val updated = current.copy(
-            rsvpStatus = status,
-            attendeeCount = (current.attendeeCount + delta).coerceAtLeast(0)
-        )
+        val updated = mockEvents[index].withOptimisticRsvp(status)
         mockEvents = mockEvents.toMutableList().apply { set(index, updated) }
         return Result.success(updated)
     }

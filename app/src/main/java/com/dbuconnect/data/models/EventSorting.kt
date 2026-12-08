@@ -36,6 +36,22 @@ private val DEPARTMENT_STOP_WORDS = setOf("and", "the", "for", "of", "in")
 
 fun Event.effectiveEndTime(): Long = endTime ?: dateTime
 
+/**
+ * Returns a copy of this [Event] updated optimistically for [targetStatus],
+ * adjusting [attendeeCount] when transitioning into or out of [RsvpStatus.GOING].
+ */
+fun Event.withOptimisticRsvp(targetStatus: RsvpStatus): Event {
+    val delta = when {
+        rsvpStatus != RsvpStatus.GOING && targetStatus == RsvpStatus.GOING -> 1
+        rsvpStatus == RsvpStatus.GOING && targetStatus != RsvpStatus.GOING -> -1
+        else -> 0
+    }
+    return copy(
+        rsvpStatus = targetStatus,
+        attendeeCount = (attendeeCount + delta).coerceAtLeast(0)
+    )
+}
+
 fun Event.isPast(nowMillis: Long = System.currentTimeMillis()): Boolean =
     effectiveEndTime() < nowMillis
 
