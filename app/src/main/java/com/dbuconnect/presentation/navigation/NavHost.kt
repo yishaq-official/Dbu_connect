@@ -26,7 +26,9 @@ import com.dbuconnect.presentation.screens.chat.ChatScreen
 import com.dbuconnect.presentation.screens.chat.VideoCallScreen
 import com.dbuconnect.presentation.screens.discover.DiscoverScreen
 import com.dbuconnect.presentation.screens.discover.FiltersScreen
+import com.dbuconnect.presentation.screens.events.EventDetailScreen
 import com.dbuconnect.presentation.screens.events.EventsScreen
+import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import com.dbuconnect.presentation.screens.matches.MatchSuccessScreen
 import com.dbuconnect.presentation.screens.matches.MatchesScreen
 import com.dbuconnect.presentation.screens.onboarding.OnboardingScreen
@@ -315,7 +317,31 @@ fun DBUConnectNavHost(
                     },
                     onNavigateToEditProfile = {
                         navController.navigate(Screen.EditProfile.route)
+                    },
+                    onEventClick = { eventId ->
+                        navController.navigate(Screen.EventDetail.createRoute(eventId))
                     }
+                )
+            }
+
+            composable(
+                route = Screen.EventDetail.route,
+                arguments = listOf(navArgument("eventId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val eventId = backStackEntry.arguments?.getString("eventId") ?: ""
+                val parentEntry = remember(backStackEntry) {
+                    runCatching { navController.getBackStackEntry(Screen.Events.route) }.getOrNull()
+                }
+                val eventsViewModel: EventsViewModel = if (parentEntry != null) {
+                    hiltViewModel(parentEntry)
+                } else {
+                    hiltViewModel()
+                }
+
+                EventDetailScreen(
+                    eventId = eventId,
+                    onBack = { navController.popBackStack() },
+                    viewModel = eventsViewModel
                 )
             }
 

@@ -34,6 +34,7 @@ import com.dbuconnect.presentation.components.DBUChip
 import com.dbuconnect.presentation.components.EmptyState
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
+import com.dbuconnect.presentation.viewmodels.RsvpFeedback
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -42,12 +43,15 @@ import java.util.*
 fun EventsScreen(
     onNavigateToCreateEvent: () -> Unit,
     onNavigateToEditProfile: () -> Unit = {},
+    onEventClick: (String) -> Unit = {},
     viewModel: EventsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val sortedEvents by viewModel.sortedEvents.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val refreshError by viewModel.refreshError.collectAsState()
+    val rsvpFeedback by viewModel.rsvpFeedback.collectAsState()
+    val pendingRsvpIds by viewModel.pendingRsvpIds.collectAsState()
     val showPastEvents by viewModel.showPastEvents.collectAsState()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
     val selectedTag by viewModel.selectedTag.collectAsState()
@@ -63,6 +67,13 @@ fun EventsScreen(
             viewModel.clearRefreshError()
         }
     }
+
+    RsvpFeedbackSnackbarEffect(
+        feedback = rsvpFeedback,
+        snackbarHostState = snackbarHostState,
+        onClear = { viewModel.clearRsvpFeedback() },
+        onRetry = { eventId, status -> viewModel.rsvp(eventId, status) }
+    )
 
     val upcomingEvents = sortedEvents.upcoming
     val pastEvents = sortedEvents.past
@@ -236,7 +247,9 @@ fun EventsScreen(
                                         event = event,
                                         isPast = false,
                                         isOngoing = event.isOngoing(),
-                                        onRsvp = { viewModel.rsvp(event.id, RsvpStatus.GOING) }
+                                        isRsvpPending = event.id in pendingRsvpIds,
+                                        onClick = { onEventClick(event.id) },
+                                        onRsvp = { viewModel.toggleRsvp(event) }
                                     )
                                 }
                             }
@@ -256,6 +269,8 @@ fun EventsScreen(
                                             event = event,
                                             isPast = true,
                                             isOngoing = false,
+                                            isRsvpPending = false,
+                                            onClick = { onEventClick(event.id) },
                                             onRsvp = {}
                                         )
                                     }
@@ -321,12 +336,15 @@ private fun EventCard(
     event: Event,
     isPast: Boolean,
     isOngoing: Boolean,
+    isRsvpPending: Boolean,
+    onClick: () -> Unit,
     onRsvp: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("EEE, MMM d", Locale.getDefault()) }
     val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
 
     Surface(
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (isPast) 0.78f else 1f),
@@ -346,23 +364,13 @@ private fun EventCard(
                         .height(180.dp)
                 )
 
-                if (isOngoing || isPast) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (isOngoing) PrimaryGreen else Color.Black.copy(alpha = 0.65f),
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(12.dp)
-                    ) {
-                        Text(
-                            text = if (isOngoing) "Happening Now" else "Ended",
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White
-                        )
-                    }
-                }
+                EventStatusBadge(
+                    isOngoing = isOngoing,
+                    isPast = isPast,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                )
             }
 
             Column(modifier = Modifier.padding(20.dp)) {
@@ -428,47 +436,22 @@ private fun EventCard(
                 // Attendees + RSVP
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isPast) "${event.attendeeCount} Attended" else "${event.attendeeCount} Going",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                        if (event.attendeesFromDept > 0) {
-                            Text(
-                                text = "Including ${event.attendeesFromDept} from your major",
-                                fontSize = 12.sp,
-                                color = TextSecondary,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                        }
-                    }
+                    EventAttendeeSummary(
+                        attendeeCount = event.attendeeCount,
+                        attendeesFromDept = event.attendeesFromDept,
+                        isPast = isPast,
+                        modifier = Modifier.weight(1f)
+                    )
 
-                    Button(
-                        onClick = onRsvp,
-                        enabled = !isPast,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (event.rsvpStatus == RsvpStatus.GOING) PrimaryGreenContainer else PrimaryGreen,
-                            contentColor = if (event.rsvpStatus == RsvpStatus.GOING) PrimaryGreenDark else Color.White,
-                            disabledContainerColor = SurfaceMuted,
-                            disabledContentColor = TextSecondary
-                        ),
-                        modifier = Modifier.height(44.dp)
-                    ) {
-                        Text(
-                            text = when {
-                                isPast -> "Ended"
-                                event.rsvpStatus == RsvpStatus.GOING -> "Going ✓"
-                                else -> "RSVP Now"
-                            },
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
+                    EventRsvpButton(
+                        isGoing = event.rsvpStatus == RsvpStatus.GOING,
+                        isPast = isPast,
+                        isPending = isRsvpPending,
+                        onClick = onRsvp
+                    )
                 }
             }
         }
@@ -476,7 +459,143 @@ private fun EventCard(
 }
 
 @Composable
-private fun EventInfoRow(
+internal fun RsvpFeedbackSnackbarEffect(
+    feedback: RsvpFeedback?,
+    snackbarHostState: SnackbarHostState,
+    onClear: () -> Unit,
+    onRetry: (String, RsvpStatus) -> Unit
+) {
+    LaunchedEffect(feedback) {
+        val current = feedback ?: return@LaunchedEffect
+        try {
+            val result = snackbarHostState.showSnackbar(
+                message = current.message,
+                actionLabel = if (current.isError && current.retryEventId != null && current.retryStatus != null) {
+                    "Retry"
+                } else {
+                    null
+                },
+                duration = SnackbarDuration.Short
+            )
+            if (
+                result == SnackbarResult.ActionPerformed &&
+                current.retryEventId != null &&
+                current.retryStatus != null
+            ) {
+                onRetry(current.retryEventId, current.retryStatus)
+            }
+        } finally {
+            onClear()
+        }
+    }
+}
+
+@Composable
+internal fun EventStatusBadge(
+    isOngoing: Boolean,
+    isPast: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (!isOngoing && !isPast) return
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = if (isOngoing) PrimaryGreen else Color.Black.copy(alpha = 0.65f),
+        modifier = modifier
+    ) {
+        Text(
+            text = if (isOngoing) "Happening Now" else "Ended",
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White
+        )
+    }
+}
+
+@Composable
+internal fun EventAttendeeSummary(
+    attendeeCount: Int,
+    attendeesFromDept: Int,
+    isPast: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = if (isPast) SurfaceMuted else PrimaryGreenContainer.copy(alpha = 0.65f)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Group,
+                    contentDescription = "Attendees",
+                    tint = if (isPast) TextSecondary else PrimaryGreenDark,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (isPast) "$attendeeCount attended" else "$attendeeCount going",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isPast) TextSecondary else PrimaryGreenDark
+                )
+            }
+        }
+        if (attendeesFromDept > 0) {
+            Text(
+                text = "Including $attendeesFromDept from your major",
+                fontSize = 12.sp,
+                color = TextSecondary,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun EventRsvpButton(
+    isGoing: Boolean,
+    isPast: Boolean,
+    isPending: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = { if (!isPending) onClick() },
+        enabled = !isPast,
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (isGoing) PrimaryGreenContainer else PrimaryGreen,
+            contentColor = if (isGoing) PrimaryGreenDark else Color.White,
+            disabledContainerColor = SurfaceMuted,
+            disabledContentColor = TextSecondary
+        ),
+        modifier = modifier.height(44.dp)
+    ) {
+        Text(
+            text = when {
+                isPast -> "Ended"
+                isGoing -> "Going ✓"
+                else -> "RSVP Now"
+            },
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp
+        )
+        if (isPending && !isPast) {
+            Spacer(modifier = Modifier.width(8.dp))
+            CircularProgressIndicator(
+                modifier = Modifier.size(14.dp),
+                strokeWidth = 2.dp,
+                color = if (isGoing) PrimaryGreenDark else Color.White
+            )
+        }
+    }
+}
+
+@Composable
+internal fun EventInfoRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     value: String
