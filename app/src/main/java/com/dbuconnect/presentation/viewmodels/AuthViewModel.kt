@@ -57,11 +57,8 @@ class AuthViewModel @Inject constructor(
         _state.update { it.copy(isSignUpMode = !it.isSignUpMode, error = null) }
     }
 
-    /**
-     * Validates that the email is a DBU university email (ends with @dbu.edu.et)
-     */
-    private fun isValidDBUEmail(email: String): Boolean {
-        return email.isNotBlank() && email.trim().lowercase().endsWith("@dbu.edu.et")
+    private fun isValidEmail(email: String): Boolean {
+        return android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     }
 
     fun login() {
@@ -71,12 +68,11 @@ class AuthViewModel @Inject constructor(
             val email = _state.value.email.trim()
             val password = _state.value.password
 
-            // Validate university email
-            if (!isValidDBUEmail(email)) {
+            if (!isValidEmail(email)) {
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        error = "Please use your university email (e.g., name@dbu.edu.et)"
+                        error = "Please enter a valid email address"
                     )
                 }
                 return@launch
@@ -132,23 +128,21 @@ class AuthViewModel @Inject constructor(
                 return@launch
             }
 
-            // Validate university email
-            if (!isValidDBUEmail(email)) {
+            if (!isValidEmail(email)) {
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        error = "Please use your university email (e.g., name@dbu.edu.et)"
+                        error = "Please enter a valid email address"
                     )
                 }
                 return@launch
             }
 
-            // Validate recovery email ends with @gmail.com
-            if (recoveryEmail.isBlank() || !recoveryEmail.lowercase().endsWith("@gmail.com")) {
+            if (!isValidEmail(recoveryEmail)) {
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        error = "Please provide a valid personal recovery email ending with @gmail.com for password resets"
+                        error = "Please enter a valid recovery email address"
                     )
                 }
                 return@launch
@@ -247,11 +241,11 @@ class AuthViewModel @Inject constructor(
             _state.update { it.copy(isLoading = true, error = null) }
             val recoveryEmail = _state.value.recoveryEmail.trim()
 
-            if (recoveryEmail.isBlank() || !recoveryEmail.lowercase().endsWith("@gmail.com")) {
+            if (!isValidEmail(recoveryEmail)) {
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        error = "Please provide a valid personal recovery email (e.g., name@gmail.com) registered with your account."
+                        error = "Please enter a valid email address registered with your account."
                     )
                 }
                 return@launch

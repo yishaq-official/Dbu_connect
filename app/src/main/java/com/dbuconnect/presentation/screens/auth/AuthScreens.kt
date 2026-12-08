@@ -92,7 +92,7 @@ fun LoginScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "Sign in with your university email to continue.",
+            text = "Sign in with your email to continue.",
             fontSize = 16.sp,
             color = TextSecondary,
             textAlign = TextAlign.Center,
@@ -102,9 +102,9 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // University Email
+        // Account Email
         Text(
-            text = "University Email",
+            text = "Email Address",
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             color = TextPrimary
@@ -115,7 +115,7 @@ fun LoginScreen(
             value = state.email,
             onValueChange = { viewModel.updateEmail(it) },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("name@dbu.edu.et", color = TextTertiary) },
+            placeholder = { Text("name@gmail.com", color = TextTertiary) },
             leadingIcon = {
                 Icon(Icons.Outlined.Email, contentDescription = null, tint = TextSecondary)
             },
@@ -208,7 +208,7 @@ fun LoginScreen(
                 text = {
                     Column {
                         Text(
-                            text = "Enter the personal recovery email (@gmail.com) you registered during signup. We'll send a 6-digit verification code to it using Resend API.",
+                            text = "Enter the email address you used to create your account. We'll send a 6-digit verification code to it using Resend API.",
                             fontSize = 14.sp,
                             color = TextSecondary,
                             lineHeight = 20.sp
@@ -582,30 +582,11 @@ fun SignUpScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // University Email
+                    // Account Email
                     FormField(
-                        label = "University Email",
+                        label = "Email Address",
                         value = state.email,
                         onValueChange = { viewModel.updateEmail(it) },
-                        placeholder = "name@dbu.edu.et",
-                        leadingIcon = Icons.Outlined.Email,
-                        keyboardType = KeyboardType.Email
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Use your @dbu.edu.et email address",
-                        fontSize = 12.sp,
-                        color = TextTertiary
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Recovery Email
-                    FormField(
-                        label = "Recovery Email (for password resets)",
-                        value = state.recoveryEmail,
-                        onValueChange = { viewModel.updateRecoveryEmail(it) },
                         placeholder = "name@gmail.com",
                         leadingIcon = Icons.Outlined.Email,
                         keyboardType = KeyboardType.Email
@@ -613,12 +594,13 @@ fun SignUpScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Must be a personal email ending in @gmail.com",
+                        text = "Use an email address you can access", 
                         fontSize = 12.sp,
                         color = TextTertiary
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
+
 
                     // Phone (optional)
                     FormField(
