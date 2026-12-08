@@ -9,7 +9,7 @@ import com.dbuconnect.data.models.*
 
 @Database(
     entities = [User::class, ProfileCard::class, Match::class, Message::class, Event::class, Notification::class],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -64,6 +64,34 @@ abstract class DBUDatabase : RoomDatabase() {
                         isRead INTEGER NOT NULL DEFAULT 0
                     )"""
                 )
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS users_new (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        age INTEGER NOT NULL,
+                        department TEXT NOT NULL,
+                        year INTEGER NOT NULL,
+                        bio TEXT NOT NULL,
+                        photos TEXT NOT NULL,
+                        interests TEXT NOT NULL,
+                        intent TEXT NOT NULL,
+                        email TEXT NOT NULL,
+                        phone TEXT NOT NULL,
+                        isProfileComplete INTEGER NOT NULL,
+                        isAdmin INTEGER NOT NULL
+                    )"""
+                )
+                db.execSQL(
+                    """INSERT INTO users_new (id, name, age, department, year, bio, photos, interests, intent, email, phone, isProfileComplete, isAdmin)
+                       SELECT id, name, age, department, year, bio, photos, interests, intent, email, phone, isProfileComplete, isAdmin FROM users"""
+                )
+                db.execSQL("DROP TABLE users")
+                db.execSQL("ALTER TABLE users_new RENAME TO users")
             }
         }
     }

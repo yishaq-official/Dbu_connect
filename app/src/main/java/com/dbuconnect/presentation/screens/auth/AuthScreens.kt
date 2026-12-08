@@ -208,15 +208,15 @@ fun LoginScreen(
                 text = {
                     Column {
                         Text(
-                            text = "Enter the email address you used to create your account. We'll send a 6-digit verification code to it using Resend API.",
+                            text = "Enter the email address you used to create your account. We'll send a 6-digit verification code to reset your password.",
                             fontSize = 14.sp,
                             color = TextSecondary,
                             lineHeight = 20.sp
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         OutlinedTextField(
-                            value = state.recoveryEmail,
-                            onValueChange = { viewModel.updateRecoveryEmail(it) },
+                            value = state.resetEmail,
+                            onValueChange = { viewModel.updateResetEmail(it) },
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = { Text("name@gmail.com", color = TextTertiary) },
                             shape = RoundedCornerShape(12.dp),
@@ -241,7 +241,7 @@ fun LoginScreen(
                 },
                 confirmButton = {
                     Button(
-                        onClick = { viewModel.recoverPassword() },
+                        onClick = { viewModel.requestPasswordReset() },
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -281,7 +281,7 @@ fun LoginScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (state.isCodeVerified) "Set New Password" else "Verify Recovery Code",
+                            text = if (state.isCodeVerified) "Set New Password" else "Verify Reset Code",
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
                             color = TextPrimary
@@ -291,16 +291,16 @@ fun LoginScreen(
                 text = {
                     Column {
                         if (!state.isCodeVerified) {
-                            val maskedEmail = if (state.recoveryEmail.isNotBlank()) {
-                                val prefix = state.recoveryEmail.substringBefore("@")
-                                val suffix = state.recoveryEmail.substringAfter("@")
+                            val maskedEmail = if (state.resetEmail.isNotBlank()) {
+                                val prefix = state.resetEmail.substringBefore("@")
+                                val suffix = state.resetEmail.substringAfter("@")
                                 val mask = if (prefix.length > 2) "${prefix.take(2)}••••" else "••••"
                                 "$mask@$suffix"
                             } else {
-                                "your recovery email"
+                                "your email"
                             }
                             Text(
-                                text = "📬 We found a recovery email ending in @gmail.com associated with your university account: $maskedEmail.\n\nA 6-digit verification code has been sent to it using Resend API.",
+                                text = "📬 A 6-digit verification code has been sent to $maskedEmail.",
                                 fontSize = 13.sp,
                                 color = TextSecondary,
                                 lineHeight = 18.sp
@@ -410,7 +410,7 @@ fun LoginScreen(
                 confirmButton = {
                     if (!state.isCodeVerified) {
                         Button(
-                            onClick = { viewModel.verifyRecoveryCode() },
+                            onClick = { viewModel.verifyResetCode() },
                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                             shape = RoundedCornerShape(12.dp),
                             enabled = state.enteredCode.trim().length == 6

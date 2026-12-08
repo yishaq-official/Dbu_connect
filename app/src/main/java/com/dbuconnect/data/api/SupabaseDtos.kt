@@ -26,16 +26,8 @@ data class RecoverRequest(
     val email: String
 )
 
-data class GetRecoveryEmailRequest(
-    @SerializedName("uni_email") val uniEmail: String
-)
-
-data class GetUniversityEmailRequest(
-    @SerializedName("rec_email") val recEmail: String
-)
-
 data class ResetUserPasswordRequest(
-    @SerializedName("uni_email") val uniEmail: String,
+    @SerializedName("uni_email") val email: String,
     @SerializedName("new_password") val newPassword: String
 )
 
@@ -86,8 +78,7 @@ data class ProfileDto(
     val email: String = "",
     val phone: String = "",
     @SerializedName("is_profile_complete") val isProfileComplete: Boolean = false,
-    @SerializedName("is_admin") val isAdmin: Boolean = false,
-    @SerializedName("recovery_email") val recoveryEmail: String = ""
+    @SerializedName("is_admin") val isAdmin: Boolean = false
 ) {
     fun toUser(): User = User(
         id = id,
@@ -102,8 +93,7 @@ data class ProfileDto(
         email = email,
         phone = phone,
         isProfileComplete = isProfileComplete,
-        isAdmin = isAdmin,
-        recoveryEmail = recoveryEmail
+        isAdmin = isAdmin
     )
 
     fun toProfileCard(): ProfileCard = ProfileCard(
@@ -133,8 +123,7 @@ fun User.toProfileDto(): ProfileDto = ProfileDto(
     email = email,
     phone = phone,
     isProfileComplete = isProfileComplete,
-    isAdmin = isAdmin,
-    recoveryEmail = recoveryEmail
+    isAdmin = isAdmin
 )
 
 data class EventDto(

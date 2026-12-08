@@ -283,36 +283,22 @@ class MockApiService @Inject constructor() : DBUApiService {
         )
     }
 
-    override suspend fun recoverPassword(recoveryEmail: String): Result<PasswordRecoveryInfo> {
+    override suspend fun requestPasswordReset(email: String): Result<PasswordResetInfo> {
         delay(500)
-        // Allow any valid personal Gmail email ending with @gmail.com for seamless testing
-        val isValidEmail = recoveryEmail.trim().lowercase().endsWith("@gmail.com")
+        val isValidEmail = email.trim().contains("@")
         return if (isValidEmail) {
-            val prefix = recoveryEmail.substringBefore("@")
-            val uniEmail = "${prefix}@dbu.edu.et"
-            Result.success(PasswordRecoveryInfo(
-                universityEmail = uniEmail,
-                recoveryEmail = recoveryEmail,
-                verificationCode = "123456"
-            ))
+            Result.success(
+                PasswordResetInfo(
+                    email = email.trim(),
+                    verificationCode = "123456"
+                )
+            )
         } else {
-            Result.failure(Exception("This recovery email address is not registered in our database."))
+            Result.failure(Exception("Please enter a valid email address."))
         }
     }
 
-    override suspend fun getUniversityEmailByRecovery(recoveryEmail: String): Result<String> {
-        delay(500)
-        val prefix = recoveryEmail.substringBefore("@")
-        return Result.success("${prefix}@dbu.edu.et")
-    }
-
-    override suspend fun getRecoveryEmail(uniEmail: String): Result<String> {
-        delay(500)
-        val prefix = uniEmail.substringBefore("@")
-        return Result.success("${prefix}_recovery@gmail.com")
-    }
-
-    override suspend fun resetUserPassword(uniEmail: String, newPassword: String): Result<Boolean> {
+    override suspend fun resetUserPassword(email: String, newPassword: String): Result<Boolean> {
         delay(500)
         return Result.success(true)
     }
@@ -321,8 +307,7 @@ class MockApiService @Inject constructor() : DBUApiService {
         name: String,
         email: String,
         phone: String,
-        password: String,
-        recoveryEmail: String
+        password: String
     ): Result<User> {
         delay(1200)
 
@@ -339,8 +324,7 @@ class MockApiService @Inject constructor() : DBUApiService {
                 intent = "Friends",
                 email = email,
                 phone = phone,
-                isProfileComplete = false,
-                recoveryEmail = recoveryEmail
+                isProfileComplete = false
             )
         )
     }
