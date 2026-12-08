@@ -236,12 +236,40 @@ class EventSortingTest {
     @Test
     fun `MockApiService rsvpEvent persists GOING status across getEvents calls`() = runBlocking {
         val service = MockApiService()
-        val firstUpcomingId = service.getEvents().getOrThrow().first().id
+        val initial = service.getEvents().getOrThrow().first()
 
-        val updated = service.rsvpEvent(firstUpcomingId, RsvpStatus.GOING).getOrThrow()
-        assertEquals(RsvpStatus.GOING, updated.rsvpStatus)
+        val going = service.rsvpEvent(initial.id, RsvpStatus.GOING).getOrThrow()
+        assertEquals(RsvpStatus.GOING, going.rsvpStatus)
+        assertEquals(initial.attendeeCount + 1, going.attendeeCount)
 
-        val refreshed = service.getEvents().getOrThrow().first { it.id == firstUpcomingId }
-        assertEquals(RsvpStatus.GOING, refreshed.rsvpStatus)
+        val refreshedGoing = service.getEvents().getOrThrow().first { it.id == initial.id }
+        assertEquals(RsvpStatus.GOING, refreshedGoing.rsvpStatus)
+        assertEquals(initial.attendeeCount + 1, refreshedGoing.attendeeCount)
+
+        val removed = service.rsvpEvent(initial.id, RsvpStatus.NONE).getOrThrow()
+        assertEquals(RsvpStatus.NONE, removed.rsvpStatus)
+        assertEquals(initial.attendeeCount, removed.attendeeCount)
+    }
+
+    @Test
+    fun `withOptimisticRsvp increments decrements and clamps attendeeCount safely`() {
+        val base = testEvent("e1", dateTime = 1_000_000L, rsvpStatus = RsvpStatus.NONE).copy(attendeeCount = 0)
+
+        val going = base.withOptimisticRsvp(RsvpStatus.GOING)
+        assertEquals(RsvpStatus.GOING, going.rsvpStatus)
+        assertEquals(1, going.attendeeCount)
+
+        val idempotentGoing = going.withOptimisticRsvp(RsvpStatus.GOING)
+        assertEquals(RsvpStatus.GOING, idempotentGoing.rsvpStatus)
+        assertEquals(1, idempotentGoing.attendeeCount)
+
+        val removed = going.withOptimisticRsvp(RsvpStatus.NONE)
+        assertEquals(RsvpStatus.NONE, removed.rsvpStatus)
+        assertEquals(0, removed.attendeeCount)
+
+        val zeroGoing = base.copy(rsvpStatus = RsvpStatus.GOING, attendeeCount = 0)
+        val clamped = zeroGoing.withOptimisticRsvp(RsvpStatus.NONE)
+        assertEquals(RsvpStatus.NONE, clamped.rsvpStatus)
+        assertEquals(0, clamped.attendeeCount)
     }
 }

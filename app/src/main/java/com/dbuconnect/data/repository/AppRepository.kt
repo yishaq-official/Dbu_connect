@@ -193,34 +193,8 @@ class AppRepository @Inject constructor(
         return result
     }
 
-    suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event> {
-        val snapshot = eventDao.getEvent(eventId)
-        if (snapshot != null) {
-            eventDao.updateEvent(snapshot.withOptimisticRsvp(status))
-        }
-
-        val result = try {
-            api.rsvpEvent(eventId, status)
-        } catch (cancelled: CancellationException) {
-            if (snapshot != null) {
-                withContext(NonCancellable) {
-                    eventDao.updateEvent(snapshot)
-                }
-            }
-            throw cancelled
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-
-        result.onSuccess { authoritativeEvent ->
-            eventDao.insertEvents(listOf(authoritativeEvent))
-        }.onFailure {
-            if (snapshot != null) {
-                eventDao.updateEvent(snapshot)
-            }
-        }
-        return result
-    }
+    suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event> =
+        performOptimisticRsvp(eventId, status, eventDao, api)
 
     // Privacy
     val privacySettings: Flow<PrivacySettings> = dataStore.privacySettings
@@ -277,4 +251,38 @@ class AppRepository @Inject constructor(
         // Sync with remote server asynchronously
         return api.markMessagesAsRead(chatId, currentUserId)
     }
+}
+
+internal suspend fun performOptimisticRsvp(
+    eventId: String,
+    status: RsvpStatus,
+    eventDao: EventDao,
+    api: DBUApiService
+): Result<Event> {
+    val snapshot = eventDao.getEvent(eventId)
+    if (snapshot != null) {
+        eventDao.updateEvent(snapshot.withOptimisticRsvp(status))
+    }
+
+    val result = try {
+        api.rsvpEvent(eventId, status)
+    } catch (cancelled: CancellationException) {
+        if (snapshot != null) {
+            withContext(NonCancellable) {
+                eventDao.updateEvent(snapshot)
+            }
+        }
+        throw cancelled
+    } catch (t: Throwable) {
+        Result.failure(t)
+    }
+
+    result.onSuccess { authoritativeEvent ->
+        eventDao.insertEvents(listOf(authoritativeEvent))
+    }.onFailure {
+        if (snapshot != null) {
+            eventDao.updateEvent(snapshot)
+        }
+    }
+    return result
 }
