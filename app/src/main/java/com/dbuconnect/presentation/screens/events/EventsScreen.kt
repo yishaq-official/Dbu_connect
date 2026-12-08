@@ -11,10 +11,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -26,9 +27,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.RsvpStatus
+import com.dbuconnect.data.models.isOngoing
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DBUChip
-import com.dbuconnect.presentation.components.PrimaryButton
+import com.dbuconnect.presentation.components.EmptyState
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import java.text.SimpleDateFormat
@@ -41,14 +43,39 @@ fun EventsScreen(
     viewModel: EventsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val events by viewModel.events.collectAsState()
+    val sortedEvents by viewModel.sortedEvents.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val refreshError by viewModel.refreshError.collectAsState()
+    val showPastEvents by viewModel.showPastEvents.collectAsState()
     val selectedTag by viewModel.selectedTag.collectAsState()
     val currentUser by viewModel.currentUser.collectAsState()
 
-    val allTags = events.flatMap { it.tags }.distinct()
-    val filteredEvents = if (selectedTag != null) {
-        events.filter { it.tags.contains(selectedTag) }
-    } else events
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(refreshError) {
+        refreshError?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearRefreshError()
+        }
+    }
+
+    val allTags = remember(sortedEvents) {
+        (sortedEvents.upcoming + sortedEvents.past).flatMap { it.tags }.distinct()
+    }
+    val upcomingEvents = remember(sortedEvents.upcoming, selectedTag) {
+        if (selectedTag != null) {
+            sortedEvents.upcoming.filter { it.tags.contains(selectedTag) }
+        } else {
+            sortedEvents.upcoming
+        }
+    }
+    val pastEvents = remember(sortedEvents.past, selectedTag) {
+        if (selectedTag != null) {
+            sortedEvents.past.filter { it.tags.contains(selectedTag) }
+        } else {
+            sortedEvents.past
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -82,6 +109,7 @@ fun EventsScreen(
                 modifier = Modifier.shadow(elevation = 2.dp, spotColor = Color.Black.copy(alpha = 0.05f))
             )
         },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             if (currentUser?.isAdmin == true) {
                 FloatingActionButton(
@@ -96,73 +124,111 @@ fun EventsScreen(
         },
         containerColor = BackgroundPrimary
     ) { paddingValues ->
-        LazyColumn(
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { viewModel.refreshEvents() },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
-            contentPadding = PaddingValues(top = 20.dp, bottom = 100.dp, start = 20.dp, end = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+                .padding(paddingValues)
         ) {
-            // Category tags
-            item {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(end = 20.dp)
-                ) {
-                    item {
-                        DBUChip(
-                            label = "All",
-                            selected = selectedTag == null,
-                            onClick = { viewModel.selectTag(null) }
-                        )
-                    }
-                    items(allTags) { tag ->
-                        DBUChip(
-                            label = tag,
-                            selected = selectedTag == tag,
-                            onClick = { viewModel.selectTag(tag) }
-                        )
-                    }
-                }
-            }
-
-            when (uiState) {
-                is UiState.Loading -> {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(300.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = PrimaryGreen)
-                        }
-                    }
-                }
-                is UiState.Error -> {
-                    item {
-                        com.dbuconnect.presentation.components.EmptyState(
-                            title = "Could not load events",
-                            description = "Check your connection and try again.",
-                            actionText = "Retry",
-                            onAction = { viewModel.loadEvents() }
-                        )
-                    }
-                }
-                else -> {
-                    if (filteredEvents.isEmpty()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 20.dp, bottom = 100.dp, start = 20.dp, end = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                // Category tags
+                item(key = "category_tags") {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(end = 20.dp)
+                    ) {
                         item {
-                            com.dbuconnect.presentation.components.EmptyState(
-                                title = "No events found",
-                                description = "There are no events matching this category right now."
+                            DBUChip(
+                                label = "All",
+                                selected = selectedTag == null,
+                                onClick = { viewModel.selectTag(null) }
                             )
                         }
-                    } else {
-                        items(filteredEvents) { event ->
-                            EventCard(
-                                event = event,
-                                onRsvp = { viewModel.rsvp(event.id, RsvpStatus.GOING) }
+                        items(allTags, key = { it }) { tag ->
+                            DBUChip(
+                                label = tag,
+                                selected = selectedTag == tag,
+                                onClick = { viewModel.selectTag(tag) }
                             )
+                        }
+                    }
+                }
+
+                when (uiState) {
+                    is UiState.Loading -> {
+                        item(key = "loading_state") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(300.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = PrimaryGreen)
+                            }
+                        }
+                    }
+                    is UiState.Error -> {
+                        item(key = "error_state") {
+                            EmptyState(
+                                title = "Could not load events",
+                                description = "Check your connection and try again.",
+                                actionText = "Retry",
+                                onAction = { viewModel.loadEvents() }
+                            )
+                        }
+                    }
+                    else -> {
+                        if (upcomingEvents.isEmpty() && pastEvents.isEmpty()) {
+                            item(key = "empty_state") {
+                                EmptyState(
+                                    title = "No events found",
+                                    description = "There are no events matching this category right now."
+                                )
+                            }
+                        } else {
+                            if (upcomingEvents.isEmpty()) {
+                                item(key = "no_upcoming_state") {
+                                    EmptyState(
+                                        title = "No upcoming events",
+                                        description = "All events in this category have ended. Check past events below."
+                                    )
+                                }
+                            } else {
+                                items(upcomingEvents, key = { it.id }) { event ->
+                                    EventCard(
+                                        event = event,
+                                        isPast = false,
+                                        isOngoing = event.isOngoing(),
+                                        onRsvp = { viewModel.rsvp(event.id, RsvpStatus.GOING) }
+                                    )
+                                }
+                            }
+
+                            if (pastEvents.isNotEmpty()) {
+                                item(key = "past_events_header") {
+                                    PastEventsHeader(
+                                        count = pastEvents.size,
+                                        expanded = showPastEvents,
+                                        onToggle = { viewModel.toggleShowPastEvents() }
+                                    )
+                                }
+
+                                if (showPastEvents) {
+                                    items(pastEvents, key = { "past_${it.id}" }) { event ->
+                                        EventCard(
+                                            event = event,
+                                            isPast = true,
+                                            isOngoing = false,
+                                            onRsvp = {}
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -172,29 +238,100 @@ fun EventsScreen(
 }
 
 @Composable
-private fun EventCard(
-    event: Event,
-    onRsvp: () -> Unit
+private fun PastEventsHeader(
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit
 ) {
-    val dateFormat = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
-    val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = BackgroundWhite,
-        shadowElevation = 4.dp,
-    ) {
-        Column {
-            // Event image
-            AsyncImage(
-                model = event.imageUrl,
-                contentDescription = event.title,
-                contentScale = ContentScale.Crop,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = BorderDefault.copy(alpha = 0.6f))
+        Spacer(modifier = Modifier.height(12.dp))
+        Surface(
+            onClick = onToggle,
+            shape = RoundedCornerShape(14.dp),
+            color = SurfaceMuted,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(180.dp)
-            )
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Outlined.History,
+                        contentDescription = null,
+                        tint = TextSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Past Events ($count)",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextSecondary
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = if (expanded) "Hide past events" else "Show past events",
+                    tint = TextSecondary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventCard(
+    event: Event,
+    isPast: Boolean,
+    isOngoing: Boolean,
+    onRsvp: () -> Unit
+) {
+    val dateFormat = remember { SimpleDateFormat("EEE, MMM d", Locale.getDefault()) }
+    val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (isPast) 0.78f else 1f),
+        shape = RoundedCornerShape(24.dp),
+        color = BackgroundWhite,
+        shadowElevation = if (isPast) 1.dp else 4.dp,
+    ) {
+        Column {
+            Box {
+                // Event image
+                AsyncImage(
+                    model = event.imageUrl,
+                    contentDescription = event.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp)
+                )
+
+                if (isOngoing || isPast) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isOngoing) PrimaryGreen else Color.Black.copy(alpha = 0.65f),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = if (isOngoing) "Happening Now" else "Ended",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
 
             Column(modifier = Modifier.padding(20.dp)) {
                 // Tags
@@ -202,14 +339,14 @@ private fun EventCard(
                     event.tags.take(3).forEach { tag ->
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = PrimaryGreenContainer
+                            color = if (isPast) SurfaceMuted else PrimaryGreenContainer
                         ) {
                             Text(
                                 text = tag,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = PrimaryGreenDark
+                                color = if (isPast) TextSecondary else PrimaryGreenDark
                             )
                         }
                     }
@@ -263,7 +400,7 @@ private fun EventCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${event.attendeeCount} Going",
+                            text = if (isPast) "${event.attendeeCount} Attended" else "${event.attendeeCount} Going",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
@@ -280,15 +417,22 @@ private fun EventCard(
 
                     Button(
                         onClick = onRsvp,
+                        enabled = !isPast,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (event.rsvpStatus == RsvpStatus.GOING) PrimaryGreenContainer else PrimaryGreen,
-                            contentColor = if (event.rsvpStatus == RsvpStatus.GOING) PrimaryGreenDark else Color.White
+                            contentColor = if (event.rsvpStatus == RsvpStatus.GOING) PrimaryGreenDark else Color.White,
+                            disabledContainerColor = SurfaceMuted,
+                            disabledContentColor = TextSecondary
                         ),
                         modifier = Modifier.height(44.dp)
                     ) {
                         Text(
-                            text = if (event.rsvpStatus == RsvpStatus.GOING) "Going ✓" else "RSVP Now",
+                            text = when {
+                                isPast -> "Ended"
+                                event.rsvpStatus == RsvpStatus.GOING -> "Going ✓"
+                                else -> "RSVP Now"
+                            },
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
