@@ -452,9 +452,21 @@ class MockApiService @Inject constructor() : DBUApiService {
 
     override suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event> {
         delay(400)
-        val event = mockEvents.find { it.id == eventId }
-            ?: return Result.failure(Exception("Event not found"))
-        return Result.success(event.copy(rsvpStatus = status))
+        val index = mockEvents.indexOfFirst { it.id == eventId }
+        if (index == -1) return Result.failure(Exception("Event not found"))
+
+        val current = mockEvents[index]
+        val delta = when {
+            current.rsvpStatus != RsvpStatus.GOING && status == RsvpStatus.GOING -> 1
+            current.rsvpStatus == RsvpStatus.GOING && status != RsvpStatus.GOING -> -1
+            else -> 0
+        }
+        val updated = current.copy(
+            rsvpStatus = status,
+            attendeeCount = (current.attendeeCount + delta).coerceAtLeast(0)
+        )
+        mockEvents = mockEvents.toMutableList().apply { set(index, updated) }
+        return Result.success(updated)
     }
 
     override suspend fun updateProfile(user: User): Result<User> {

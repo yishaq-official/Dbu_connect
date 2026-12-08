@@ -6,22 +6,27 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 
 class EventSortingTest {
 
     private fun testEvent(
         id: String,
         title: String = id,
+        description: String = "",
         dateTime: Long,
-        endTime: Long? = null
+        endTime: Long? = null,
+        tags: List<String> = listOf("Campus"),
+        rsvpStatus: RsvpStatus = RsvpStatus.NONE
     ) = Event(
         id = id,
         title = title,
-        description = "",
+        description = description,
         dateTime = dateTime,
         endTime = endTime,
         location = "Campus",
-        tags = listOf("Campus")
+        tags = tags,
+        rsvpStatus = rsvpStatus
     )
 
     @Test
@@ -113,5 +118,130 @@ class EventSortingTest {
         assertEquals(upcoming + past, events)
         assertEquals(upcoming.sortedBy { it.dateTime }, upcoming)
         assertEquals(past.sortedByDescending { it.dateTime }, past)
+    }
+
+    @Test
+    fun `THIS_WEEK filter includes ongoing and events within 7 days only`() {
+        val now = 10_000_000_000L
+        val ongoing = testEvent(
+            id = "ongoing",
+            dateTime = now - TimeUnit.HOURS.toMillis(1),
+            endTime = now + TimeUnit.HOURS.toMillis(2)
+        )
+        val inThreeDays = testEvent(
+            id = "in_3_days",
+            dateTime = now + TimeUnit.DAYS.toMillis(3)
+        )
+        val exactlySevenDays = testEvent(
+            id = "exact_7_days",
+            dateTime = now + TimeUnit.DAYS.toMillis(7)
+        )
+        val inEightDays = testEvent(
+            id = "in_8_days",
+            dateTime = now + TimeUnit.DAYS.toMillis(8)
+        )
+        val past = testEvent(
+            id = "past",
+            dateTime = now - TimeUnit.DAYS.toMillis(2)
+        )
+
+        val result = filterAndSortEvents(
+            events = listOf(inEightDays, past, exactlySevenDays, inThreeDays, ongoing),
+            filter = EventFilter.THIS_WEEK,
+            userDepartment = "Computer Science",
+            nowMillis = now
+        )
+
+        assertEquals(listOf("ongoing", "in_3_days", "exact_7_days"), result.upcoming.map { it.id })
+        assertTrue(result.past.isEmpty())
+    }
+
+    @Test
+    fun `MY_DEPARTMENT filter matches department tags and words without false positives`() {
+        val now = 10_000_000_000L
+        val csStudy = testEvent(
+            id = "cs_study",
+            title = "Study Group: Data Structures",
+            description = "All CS students welcome!",
+            dateTime = now + 10_000L,
+            tags = listOf("Study", "CS", "Academic")
+        )
+        val itOpportunity = testEvent(
+            id = "coffee",
+            title = "Campus Coffee Meetup",
+            description = "A great opportunity to socialize with friends.",
+            dateTime = now + 20_000L,
+            tags = listOf("Social", "Coffee")
+        )
+        val engineeringSocial = testEvent(
+            id = "eng_social",
+            title = "Annual Engineering Social",
+            description = "Connect with engineering students.",
+            dateTime = now + 30_000L,
+            tags = listOf("Engineering", "Social")
+        )
+
+        val csResult = filterAndSortEvents(
+            events = listOf(csStudy, itOpportunity, engineeringSocial),
+            filter = EventFilter.MY_DEPARTMENT,
+            userDepartment = "Computer Science",
+            nowMillis = now
+        )
+        assertEquals(listOf("cs_study"), csResult.upcoming.map { it.id })
+
+        val itResult = filterAndSortEvents(
+            events = listOf(csStudy, itOpportunity, engineeringSocial),
+            filter = EventFilter.MY_DEPARTMENT,
+            userDepartment = "Information Technology",
+            nowMillis = now
+        )
+        assertTrue(itResult.allOrdered.isEmpty())
+
+        val civilResult = filterAndSortEvents(
+            events = listOf(csStudy, itOpportunity, engineeringSocial),
+            filter = EventFilter.MY_DEPARTMENT,
+            userDepartment = "Civil Engineering",
+            nowMillis = now
+        )
+        assertEquals(listOf("eng_social"), civilResult.upcoming.map { it.id })
+    }
+
+    @Test
+    fun `MY_DEPARTMENT filter with blank or null department safely returns empty`() {
+        val now = 10_000_000_000L
+        val events = listOf(testEvent("e1", dateTime = now + 10_000L, tags = listOf("CS")))
+
+        assertTrue(filterAndSortEvents(events, EventFilter.MY_DEPARTMENT, null, nowMillis = now).allOrdered.isEmpty())
+        assertTrue(filterAndSortEvents(events, EventFilter.MY_DEPARTMENT, "   ", nowMillis = now).allOrdered.isEmpty())
+    }
+
+    @Test
+    fun `GOING filter shows only events with GOING rsvpStatus`() {
+        val now = 10_000_000_000L
+        val going = testEvent("going", dateTime = now + 10_000L, rsvpStatus = RsvpStatus.GOING)
+        val interested = testEvent("interested", dateTime = now + 20_000L, rsvpStatus = RsvpStatus.INTERESTED)
+        val none = testEvent("none", dateTime = now + 30_000L, rsvpStatus = RsvpStatus.NONE)
+        val notGoing = testEvent("not_going", dateTime = now + 40_000L, rsvpStatus = RsvpStatus.NOT_GOING)
+
+        val result = filterAndSortEvents(
+            events = listOf(none, notGoing, interested, going),
+            filter = EventFilter.GOING,
+            userDepartment = "Computer Science",
+            nowMillis = now
+        )
+
+        assertEquals(listOf("going"), result.upcoming.map { it.id })
+    }
+
+    @Test
+    fun `MockApiService rsvpEvent persists GOING status across getEvents calls`() = runBlocking {
+        val service = MockApiService()
+        val firstUpcomingId = service.getEvents().getOrThrow().first().id
+
+        val updated = service.rsvpEvent(firstUpcomingId, RsvpStatus.GOING).getOrThrow()
+        assertEquals(RsvpStatus.GOING, updated.rsvpStatus)
+
+        val refreshed = service.getEvents().getOrThrow().first { it.id == firstUpcomingId }
+        assertEquals(RsvpStatus.GOING, refreshed.rsvpStatus)
     }
 }

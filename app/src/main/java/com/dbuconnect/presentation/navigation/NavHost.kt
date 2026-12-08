@@ -312,6 +312,9 @@ fun DBUConnectNavHost(
                 EventsScreen(
                     onNavigateToCreateEvent = {
                         navController.navigate(Screen.CreateEvent.route)
+                    },
+                    onNavigateToEditProfile = {
+                        navController.navigate(Screen.EditProfile.route)
                     }
                 )
             }

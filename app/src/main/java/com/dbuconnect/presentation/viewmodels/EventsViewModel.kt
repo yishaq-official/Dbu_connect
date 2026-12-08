@@ -1,5 +1,6 @@
 package com.dbuconnect.presentation.viewmodels
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dbuconnect.data.models.*
@@ -12,8 +13,15 @@ import javax.inject.Inject
 
 @HiltViewModel
 class EventsViewModel @Inject constructor(
-    private val repository: AppRepository
+    private val repository: AppRepository,
+    private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
+
+    private companion object {
+        const val KEY_SELECTED_FILTER = "events_selected_filter"
+        const val KEY_SELECTED_TAG = "events_selected_tag"
+        const val KEY_SHOW_PAST_EVENTS = "events_show_past_events"
+    }
 
     private val _uiState = MutableStateFlow<UiState<Unit>>(UiState.Loading)
     val uiState: StateFlow<UiState<Unit>> = _uiState.asStateFlow()
@@ -24,16 +32,47 @@ class EventsViewModel @Inject constructor(
     private val _refreshError = MutableStateFlow<String?>(null)
     val refreshError: StateFlow<String?> = _refreshError.asStateFlow()
 
-    private val _showPastEvents = MutableStateFlow(false)
-    val showPastEvents: StateFlow<Boolean> = _showPastEvents.asStateFlow()
+    val showPastEvents: StateFlow<Boolean> =
+        savedStateHandle.getStateFlow(KEY_SHOW_PAST_EVENTS, false)
+
+    val selectedFilter: StateFlow<EventFilter> =
+        savedStateHandle.getStateFlow(KEY_SELECTED_FILTER, EventFilter.ALL.name)
+            .map { name -> EventFilter.entries.find { it.name == name } ?: EventFilter.ALL }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), EventFilter.ALL)
+
+    val selectedTag: StateFlow<String?> =
+        savedStateHandle.getStateFlow<String?>(KEY_SELECTED_TAG, null)
 
     private val _refreshTick = MutableStateFlow(0L)
 
+    val currentUser: StateFlow<User?> = repository.observeCurrentUser()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    private val rawEvents: StateFlow<List<Event>> = repository.observeEvents()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allTags: StateFlow<List<String>> = rawEvents
+        .map { events ->
+            val reservedLabels = EventFilter.entries.map { it.label.lowercase() }.toSet()
+            events.flatMap { it.tags }
+                .distinct()
+                .filterNot { it.trim().lowercase() in reservedLabels }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val sortedEvents: StateFlow<SortedEvents> = combine(
-        repository.observeEvents(),
+        rawEvents,
+        selectedFilter,
+        selectedTag,
+        currentUser,
         _refreshTick
-    ) { rawEvents, _ ->
-        partitionAndSortEvents(rawEvents)
+    ) { events, filter, tag, user, _ ->
+        filterAndSortEvents(
+            events = events,
+            filter = filter,
+            userDepartment = user?.department,
+            selectedTag = tag
+        )
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
@@ -44,11 +83,12 @@ class EventsViewModel @Inject constructor(
         .map { it.allOrdered }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val currentUser: StateFlow<User?> = repository.observeCurrentUser()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
-
-    private val _selectedTag = MutableStateFlow<String?>(null)
-    val selectedTag: StateFlow<String?> = _selectedTag.asStateFlow()
+    val isDepartmentMissing: StateFlow<Boolean> = combine(
+        selectedFilter,
+        currentUser
+    ) { filter, user ->
+        filter == EventFilter.MY_DEPARTMENT && user?.department.isNullOrBlank()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     init {
         loadEvents()
@@ -56,7 +96,7 @@ class EventsViewModel @Inject constructor(
 
     fun loadEvents() {
         viewModelScope.launch {
-            if (events.value.isEmpty()) {
+            if (rawEvents.value.isEmpty()) {
                 _uiState.value = UiState.Loading
             }
             val result = repository.refreshEvents()
@@ -83,7 +123,7 @@ class EventsViewModel @Inject constructor(
         result.onSuccess {
             _uiState.value = UiState.Success(Unit)
         }.onFailure { error ->
-            if (events.value.isEmpty()) {
+            if (rawEvents.value.isEmpty()) {
                 _uiState.value = UiState.Error(error.message ?: emptyErrorFallback)
             } else {
                 _uiState.value = UiState.Success(Unit)
@@ -97,11 +137,21 @@ class EventsViewModel @Inject constructor(
     }
 
     fun toggleShowPastEvents() {
-        _showPastEvents.value = !_showPastEvents.value
+        savedStateHandle[KEY_SHOW_PAST_EVENTS] = !showPastEvents.value
+    }
+
+    fun selectFilter(filter: EventFilter) {
+        if (filter == EventFilter.ALL) {
+            savedStateHandle[KEY_SELECTED_FILTER] = EventFilter.ALL.name
+            savedStateHandle[KEY_SELECTED_TAG] = null
+        } else {
+            val next = if (selectedFilter.value == filter) EventFilter.ALL else filter
+            savedStateHandle[KEY_SELECTED_FILTER] = next.name
+        }
     }
 
     fun selectTag(tag: String?) {
-        _selectedTag.value = if (_selectedTag.value == tag) null else tag
+        savedStateHandle[KEY_SELECTED_TAG] = if (selectedTag.value == tag) null else tag
     }
 
     fun rsvp(eventId: String, status: RsvpStatus) {

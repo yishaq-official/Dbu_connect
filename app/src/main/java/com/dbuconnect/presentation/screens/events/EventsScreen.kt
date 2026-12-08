@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.dbuconnect.data.models.Event
+import com.dbuconnect.data.models.EventFilter
 import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.isOngoing
 import com.dbuconnect.presentation.common.UiState
@@ -40,6 +41,7 @@ import java.util.*
 @Composable
 fun EventsScreen(
     onNavigateToCreateEvent: () -> Unit,
+    onNavigateToEditProfile: () -> Unit = {},
     viewModel: EventsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -47,7 +49,10 @@ fun EventsScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val refreshError by viewModel.refreshError.collectAsState()
     val showPastEvents by viewModel.showPastEvents.collectAsState()
+    val selectedFilter by viewModel.selectedFilter.collectAsState()
     val selectedTag by viewModel.selectedTag.collectAsState()
+    val allTags by viewModel.allTags.collectAsState()
+    val isDepartmentMissing by viewModel.isDepartmentMissing.collectAsState()
     val currentUser by viewModel.currentUser.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -59,23 +64,8 @@ fun EventsScreen(
         }
     }
 
-    val allTags = remember(sortedEvents) {
-        (sortedEvents.upcoming + sortedEvents.past).flatMap { it.tags }.distinct()
-    }
-    val upcomingEvents = remember(sortedEvents.upcoming, selectedTag) {
-        if (selectedTag != null) {
-            sortedEvents.upcoming.filter { it.tags.contains(selectedTag) }
-        } else {
-            sortedEvents.upcoming
-        }
-    }
-    val pastEvents = remember(sortedEvents.past, selectedTag) {
-        if (selectedTag != null) {
-            sortedEvents.past.filter { it.tags.contains(selectedTag) }
-        } else {
-            sortedEvents.past
-        }
-    }
+    val upcomingEvents = sortedEvents.upcoming
+    val pastEvents = sortedEvents.past
 
     Scaffold(
         topBar = {
@@ -136,20 +126,25 @@ fun EventsScreen(
                 contentPadding = PaddingValues(top = 20.dp, bottom = 100.dp, start = 20.dp, end = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                // Category tags
+                // Filter chips & category tags
                 item(key = "category_tags") {
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(end = 20.dp)
                     ) {
-                        item {
+                        items(EventFilter.entries, key = { "filter_${it.name}" }) { filter ->
+                            val isSelected = if (filter == EventFilter.ALL) {
+                                selectedFilter == EventFilter.ALL && selectedTag == null
+                            } else {
+                                selectedFilter == filter
+                            }
                             DBUChip(
-                                label = "All",
-                                selected = selectedTag == null,
-                                onClick = { viewModel.selectTag(null) }
+                                label = filter.label,
+                                selected = isSelected,
+                                onClick = { viewModel.selectFilter(filter) }
                             )
                         }
-                        items(allTags, key = { it }) { tag ->
+                        items(allTags, key = { "tag_$it" }) { tag ->
                             DBUChip(
                                 label = tag,
                                 selected = selectedTag == tag,
@@ -183,11 +178,48 @@ fun EventsScreen(
                         }
                     }
                     else -> {
-                        if (upcomingEvents.isEmpty() && pastEvents.isEmpty()) {
-                            item(key = "empty_state") {
+                        if (isDepartmentMissing) {
+                            item(key = "department_missing_state") {
                                 EmptyState(
-                                    title = "No events found",
-                                    description = "There are no events matching this category right now."
+                                    title = "Department not set",
+                                    description = "Add your department in your profile to see events tailored to your major.",
+                                    actionText = "Set Department",
+                                    onAction = onNavigateToEditProfile
+                                )
+                            }
+                        } else if (upcomingEvents.isEmpty() && pastEvents.isEmpty()) {
+                            item(key = "empty_state") {
+                                val (title, description, actionText) = when (selectedFilter) {
+                                    EventFilter.THIS_WEEK -> Triple(
+                                        "Nothing scheduled this week",
+                                        "There are no campus events happening within the next 7 days.",
+                                        "Show All Events"
+                                    )
+                                    EventFilter.MY_DEPARTMENT -> Triple(
+                                        "No department events",
+                                        "No events matched ${currentUser?.department ?: "your department"} right now.",
+                                        "Show All Events"
+                                    )
+                                    EventFilter.GOING -> Triple(
+                                        "No RSVPs yet",
+                                        "Tap RSVP Now on upcoming campus events to see them listed here.",
+                                        "Browse Events"
+                                    )
+                                    EventFilter.ALL -> Triple(
+                                        "No events found",
+                                        "There are no events matching this category right now.",
+                                        null
+                                    )
+                                }
+                                EmptyState(
+                                    title = title,
+                                    description = description,
+                                    actionText = actionText,
+                                    onAction = if (actionText != null) {
+                                        { viewModel.selectFilter(EventFilter.ALL) }
+                                    } else {
+                                        null
+                                    }
                                 )
                             }
                         } else {
