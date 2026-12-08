@@ -24,111 +24,114 @@
 
 ---
 
-## 2. Proposed Architecture & Design
+## 2. Phased Implementation Plan
 
-### A. Deterministic Event Sorting Helper (`EventSorter` / pure Kotlin utility)
-Create a small, testable pure-Kotlin helper (e.g., `app/src/main/java/com/dbuconnect/data/models/EventSorting.kt` or inside `EventsViewModel` + shared utility):
+### Phase 1: Sorting Utility & Relative Mock Data
+**Goal:** Establish a single deterministic sorting rule that works identically for Supabase and offline Mock data.
 
-- **Ongoing vs. Upcoming vs. Past rule:**
-  - Define an event's effective cutoff time as `val cutoffTime = event.endTime ?: event.dateTime`.
-  - **Upcoming / Ongoing (`cutoffTime >= nowMillis`):** Sorted ascending by `dateTime` (`compareBy<Event> { it.dateTime }.thenBy { it.title }`), so events happening now or soonest appear first.
-  - **Past (`cutoffTime < nowMillis`):** Pushed after all upcoming events and sorted descending by `dateTime` (most recently ended first), or separated into a collapsible/labeled `"Past Events"` section at the bottom.
-- **Why sort in a shared Kotlin helper (in addition to backend/DAO)?**
-  - Guarantees identical ordering across **Supabase**, **Room cache**, and **MockApiService** (including when `SupabaseApiService.getEvents()` falls back to `MockApiService` or when an event is newly created).
-  - Keeps sorting easily unit-testable with JUnit using an injected `nowMillis` parameter.
-
-### B. Data & Mock Layer Updates
-1. **`MockApiService.kt`**
-   - Update `mockEvents` timestamps relative to `now` (e.g., via helper `relativeTime(daysOffset, hoursOffset)`):
-     - Include both **upcoming** events (e.g., `+2 hours` / ongoing, `+1 day`, `+3 days`, `+5 days`, `+7 days`, intentionally declared out of order or ordered to verify sorting) and **1–2 past events** (e.g., `-2 days`, `-5 days`) so past-event separation/bottom placement is immediately verifiable offline.
-   - Ensure `getEvents()` returns events sorted via the shared sorting helper (or let `AppRepository`/`EventsViewModel` apply the canonical sort so both `MockApiService` and `SupabaseApiService` behave identically).
-2. **`SupabaseApiService.kt` & `AppRepository.kt`**
-   - In `AppRepository.observeEvents()` (or `EventsViewModel`), map the Room `Flow<List<Event>>` through the shared sorting/partitioning logic so the UI always receives:
-     - Upcoming/ongoing events first (soonest `dateTime` first)
-     - Past events second (most recent first) or grouped separately.
-   - Note: `EventDao.observeEvents()` can remain `ORDER BY dateTime ASC` as a stable DB baseline without requiring a Room schema migration.
-   - Optional Supabase SQL improvement (non-breaking): keep `get_events_for_current_user()` compatible; client-side partitioning guarantees consistent behavior regardless of server clock/timezone.
-
-### C. `EventsViewModel` State & Refresh Separation
-Update `app/src/main/java/com/dbuconnect/presentation/viewmodels/EventsViewModel.kt`:
-- Add:
-  - `private val _isRefreshing = MutableStateFlow(false)`
-  - `val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()`
-  - `private val _refreshError = MutableStateFlow<String?>(null)` (one-shot message for snackbar when pull-to-refresh fails while cached events are already visible)
-  - Optional toggle state for past events: `private val _showPastEvents = MutableStateFlow(false)` (or render past events in a visually distinct bottom section).
-- Refactor loading:
-  - `loadEvents()` (initial load / retry from empty error state): sets `_uiState.value = UiState.Loading` only when there are no cached events yet, calls `repository.refreshEvents()`, and sets `UiState.Success` or `UiState.Error`.
-  - `refreshEvents()` (called by `PullToRefreshBox`): sets `_isRefreshing.value = true`, calls `repository.refreshEvents()`, updates `_uiState` to `UiState.Success` on success (or emits `_refreshError` if events are already cached on failure), and resets `_isRefreshing.value = false` in `finally`.
-- Expose sorted/partitioned state cleanly:
-  - `upcomingEvents` and `pastEvents` (or a `EventsListState` / sorted `events` flow) computed with `System.currentTimeMillis()` on each emission / refresh trigger.
-
-### D. `EventsScreen` UI (`PullToRefreshBox` + Visual Separation)
-Update `app/src/main/java/com/dbuconnect/presentation/screens/events/EventsScreen.kt`:
-1. **Wrap content in Material 3 `PullToRefreshBox`:**
-   ```kotlin
-   PullToRefreshBox(
-       isRefreshing = isRefreshing,
-       onRefresh = { viewModel.refreshEvents() },
-       modifier = Modifier
-           .fillMaxSize()
-           .padding(paddingValues)
-   ) {
-       LazyColumn(...) { ... }
-   }
-   ```
-   - Ensure `LazyColumn` uses `Modifier.fillMaxSize()` so pull-to-refresh gestures work even when the list is empty or showing an `EmptyState` / error state.
-   - Add `SnackbarHost` to `Scaffold` to display transient refresh errors without wiping cached events.
-2. **Visual separation of Upcoming vs. Past events:**
-   - Render upcoming/ongoing events first (soonest first).
-   - If `pastEvents.isNotEmpty()`, either:
-     - Render them below a subtle `"Past Events"` divider/header (muted styling or `"Ended"` badge on past `EventCard`s, with RSVP button disabled/read-only for past events), **or**
-     - Show a `"Past Events (N)"` expandable section / toggle chip collapsed by default so students focus on upcoming events without losing access to past history.
-3. **List stability & polish:**
-   - Add `key = { it.id }` to `items(...)` in `LazyColumn` so item state, scroll position, and Coil images do not flicker when refreshing or updating RSVP status.
+- **Files to add/modify:**
+  - `app/src/main/java/com/dbuconnect/data/models/EventSorting.kt` (new)
+  - `app/src/main/java/com/dbuconnect/data/api/MockApiService.kt`
+- **Tasks:**
+  1. Create `SortedEvents(val upcoming: List<Event>, val past: List<Event>)` and `partitionAndSortEvents(events: List<Event>, nowMillis: Long = System.currentTimeMillis()): SortedEvents`:
+     - Effective cutoff per event: `val cutoffTime = event.endTime ?: event.dateTime`.
+     - **Upcoming / Ongoing (`cutoffTime >= nowMillis`):** Sort ascending by `dateTime`, tie-break by `title` (soonest first, live events remain at the top).
+     - **Past (`cutoffTime < nowMillis`):** Sort descending by `dateTime` (most recently ended first) so past items sit cleanly at the bottom.
+  2. Update `MockApiService.mockEvents` with a relative-timestamp helper so timestamps are always calculated relative to current time, including:
+     - Unordered upcoming events (e.g., `+3d`, `+1d`, `+5d`, `+2h` ongoing/soon, `+7d`) to prove chronological sorting.
+     - At least 1–2 past events (e.g., `-2d`, `-5d`) to prove past-event separation.
+  3. Update `MockApiService.getEvents()` to return sorted events (or partition-sorted) so offline calls are already ordered before caching in Room.
+- **Phase 1 Exit Criteria:**
+  - `partitionAndSortEvents` deterministically places ongoing/upcoming events first (ascending) and past events second (descending).
+  - `MockApiService` includes both upcoming and past events relative to `System.currentTimeMillis()`.
 
 ---
 
-## 3. Step-by-Step Implementation Checklist
+### Phase 2: Repository & `EventsViewModel` Refresh Architecture
+**Goal:** Expose partitioned upcoming/past event streams and add non-destructive pull-to-refresh state without replacing visible content during refresh.
 
-1. **Add sorting utility** (`EventSorting.kt` in `data/models/` or `domain/`):
-   - Implement `partitionAndSortEvents(events: List<Event>, nowMillis: Long = System.currentTimeMillis()): Pair<List<Event>, List<Event>>` (or `SortedEvents(upcoming, past)`).
-   - Handle `endTime ?: dateTime` so ongoing events stay in `upcoming`.
-2. **Update `MockApiService.kt`**:
-   - Add relative-time helper and include both out-of-order upcoming events and 1–2 past events in `mockEvents`.
-   - Ensure `getEvents()` returns sorted events (upcoming first, soonest first).
-3. **Update `EventsViewModel.kt`**:
-   - Add `isRefreshing`, `refreshEvents()`, and `refreshError` handling without clearing the visible list on refresh.
-   - Apply `partitionAndSortEvents` to observed events (re-evaluating `nowMillis` on refresh/emission).
-4. **Update `EventsScreen.kt`**:
-   - Wrap the `LazyColumn` in Material 3 `PullToRefreshBox`.
-   - Add `key = { it.id }` on `LazyColumn` items.
-   - Visually separate upcoming events (top, soonest first) and past events (bottom section / collapsible or muted).
-   - Add `SnackbarHost` for refresh errors.
-5. **Add Unit Tests (`app/src/test/...`)**:
-   - Test `partitionAndSortEvents` with:
-     - Unordered upcoming events -> sorted soonest first.
-     - Ongoing event (`dateTime < now < endTime`) -> remains in upcoming.
-     - Past events (`cutoff < now`) -> placed in `past` (most recent first) and never ahead of upcoming events.
-     - Events without `endTime` -> uses `dateTime` as cutoff.
-   - Test `EventsViewModel` refresh state transitions (`isRefreshing` true -> false, preserves list on refresh error).
-6. **Build & Manual Verification**:
-   - Run `./gradlew testDebugUnitTest` and `./gradlew assembleDebug`.
-   - Verify on device/emulator in both **Mock mode** and **Supabase mode**:
-     - Soonest upcoming event appears at top.
-     - Past events appear below / separated.
-     - Pulling down triggers `PullToRefreshBox` indicator and reloads events from repository.
+- **Files to modify:**
+  - `app/src/main/java/com/dbuconnect/presentation/viewmodels/EventsViewModel.kt`
+  - `app/src/main/java/com/dbuconnect/data/repository/AppRepository.kt` *(optional if sorting is applied in `observeEvents()` or kept in `EventsViewModel`)*
+- **Tasks:**
+  1. Add refresh state to `EventsViewModel`:
+     - `isRefreshing: StateFlow<Boolean>` (`_isRefreshing`, default `false`).
+     - `refreshError: StateFlow<String?>` (`_refreshError`, one-shot error message for snackbar feedback + `clearRefreshError()`).
+     - Optional `showPastEvents: StateFlow<Boolean>` toggle (default `false` or expanded section control depending on chosen past-event presentation).
+  2. Split initial loading vs. pull-to-refresh:
+     - `loadEvents()`: Sets `_uiState.value = UiState.Loading` only when no cached events exist yet; calls `repository.refreshEvents()` and transitions to `UiState.Success` or `UiState.Error`.
+     - `refreshEvents()`: Sets `_isRefreshing.value = true`, calls `repository.refreshEvents()`, updates `UiState.Success` on success, emits `_refreshError` on failure when cached events are already on screen, and resets `_isRefreshing.value = false` in `finally`.
+  3. Map `repository.observeEvents()` (and re-evaluate `nowMillis` on refresh/emission) through `partitionAndSortEvents` to expose sorted `upcomingEvents` / `pastEvents` (or a combined `EventsUiModel`).
+- **Phase 2 Exit Criteria:**
+  - Calling `refreshEvents()` reloads from `AppRepository` while keeping existing events rendered.
+  - Both Supabase-backed and Mock-backed flows emit sorted upcoming events first and past events separately.
 
 ---
 
-## 4. Recommended Improvements Beyond the Minimal Ticket
+### Phase 3: `EventsScreen` Pull-to-Refresh & Visual Separation UI
+**Goal:** Integrate Material 3 `PullToRefreshBox` and cleanly present upcoming vs. past events in the UI.
 
-1. **Use `endTime ?: dateTime` instead of `dateTime` alone for "past" cutoff:**
-   - An event that started 30 minutes ago and runs for 3 hours is still happening right now. Checking `endTime ?: dateTime` avoids prematurely hiding/demoting live events, and lets the card display a `"Happening Now"` badge.
+- **Files to modify:**
+  - `app/src/main/java/com/dbuconnect/presentation/screens/events/EventsScreen.kt`
+- **Tasks:**
+  1. Add `SnackbarHostState` to `Scaffold` and observe `refreshError` so failed pull-to-refresh shows a snackbar instead of replacing the list.
+  2. Wrap the screen content inside Material 3 `PullToRefreshBox`:
+     ```kotlin
+     PullToRefreshBox(
+         isRefreshing = isRefreshing,
+         onRefresh = { viewModel.refreshEvents() },
+         modifier = Modifier
+             .fillMaxSize()
+             .padding(paddingValues)
+     ) {
+         LazyColumn(...) { ... }
+     }
+     ```
+     - Keep `Modifier.fillMaxSize()` on `LazyColumn` so pull-to-refresh works on empty/error states as well.
+  3. Update `LazyColumn` rendering:
+     - Add `key = { it.id }` to `items(...)` to prevent scroll jumps and image flicker during refresh or RSVP updates.
+     - Render **upcoming events** first (soonest first), with an optional `"Happening Now"` badge when `dateTime <= now <= endTime`.
+     - Visually separate **past events** at the bottom under a `"Past Events"` header/divider (or toggleable/collapsible section) with muted styling and disabled/read-only RSVP action (`"Ended"`).
+  4. Memoize `SimpleDateFormat` instances with `remember` inside `EventCard`.
+- **Phase 3 Exit Criteria:**
+  - Pulling down on `EventsScreen` triggers the Material 3 refresh indicator and reloads events from the repository.
+  - Soonest upcoming event appears at the top; past events are clearly separated at the bottom or toggled cleanly.
+
+---
+
+### Phase 4: Unit Tests & On-Device Verification
+**Goal:** Verify sorting edge cases, refresh state behavior, and end-to-end UX on Android.
+
+- **Files to add/run:**
+  - `app/src/test/java/com/dbuconnect/data/models/EventSortingTest.kt` (new)
+  - `app/src/test/java/com/dbuconnect/presentation/viewmodels/EventsViewModelTest.kt` (new, if test dependencies/coroutines test helper are available or unit test `EventSorting` + ViewModel)
+- **Tasks:**
+  1. Write JUnit tests for `partitionAndSortEvents`:
+     - Unordered upcoming events -> sorted soonest `dateTime` first.
+     - Ongoing event (`dateTime < now < endTime`) -> remains in `upcoming`.
+     - Past events (`cutoff < now`) -> placed in `past` (most recent first), never above upcoming events.
+     - Event with `endTime == null` -> uses `dateTime` as cutoff.
+  2. Run unit tests and debug build:
+     - `./gradlew testDebugUnitTest`
+     - `./gradlew assembleDebug`
+  3. Verify on connected phone (`SM_A065F`) in both Mock mode and Supabase mode:
+     - Initial open shows soonest upcoming event first.
+     - Past events appear below/separated rather than before upcoming events.
+     - Pull-to-refresh spinner appears and updates the list without blanking the screen.
+- **Phase 4 Exit Criteria:**
+  - All unit tests pass, `assembleDebug` succeeds, and behavior is verified on device.
+
+---
+
+## 3. Recommended Improvements Beyond the Minimal Ticket
+
+1. **Use `endTime ?: dateTime` instead of `dateTime` alone for the "past" cutoff:**
+   - An event that started 30 minutes ago and runs for 3 hours is still happening right now. Checking `endTime ?: dateTime` avoids prematurely demoting live events and enables a `"Happening Now"` badge.
 2. **Preserve list + show `Snackbar` on pull-to-refresh error:**
-   - Avoid setting `UiState.Loading` or `UiState.Error` when `events` is non-empty during a pull-to-refresh, so users keep seeing cached events if their network hiccups.
+   - Avoid setting `UiState.Loading` or `UiState.Error` when `events` is non-empty during pull-to-refresh so users keep seeing cached events if the network fails.
 3. **Add `key = { it.id }` and disable RSVP on past events:**
-   - Adding `key = { it.id }` prevents scroll jumps during refresh, and marking past events as `"Ended"` prevents users from clicking `"RSVP Now"` on an event that already happened.
-4. **Memoize `SimpleDateFormat` in `EventCard`:**
-   - Wrap `SimpleDateFormat` in `remember` inside `EventCard` so scrolling/refreshing does not allocate formatters on every recomposition.
-5. **Roll out `PullToRefreshBox` to Discover, Matches, and Notifications later:**
-   - Since those screens do not have `PullToRefreshBox` yet, extracting a tiny reusable wrapper or following this exact `isRefreshing` + `PullToRefreshBox` pattern will make adding it to the other tabs straightforward.
+   - Adding `key = { it.id }` prevents scroll jumps during refresh, and marking past events as `"Ended"` prevents users from clicking `"RSVP Now"` on finished events.
+4. **Sort past events descending (`most recently ended first`) at the bottom:**
+   - More useful than ascending order when scrolling down to check recent campus events.
+5. **Reuse this `PullToRefreshBox` pattern on Discover, Matches, and Notifications later:**
+   - Since those screens do not implement `PullToRefreshBox` yet, `EventsScreen` can serve as the clean reference pattern for the rest of the app.

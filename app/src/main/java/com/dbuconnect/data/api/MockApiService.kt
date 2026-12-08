@@ -3,6 +3,7 @@ package com.dbuconnect.data.api
 import com.dbuconnect.data.models.*
 import kotlinx.coroutines.delay
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -204,53 +205,102 @@ class MockApiService @Inject constructor() : DBUApiService {
         Message("msg_4", "match_1", "current_user", "Yeah, I will be there in 10 minutes.", System.currentTimeMillis() - 420000, MessageStatus.READ)
     )
 
-    private var mockEvents = listOf(
-        Event(
-            id = "event_1",
-            title = "Annual Engineering Social",
-            description = "Join us for the Annual Engineering Social! This is a great opportunity to connect with fellow students, faculty, and local industry professionals in a relaxed setting. Enjoy free food, outdoor games, and a chance to learn about upcoming department projects.",
-            dateTime = System.currentTimeMillis() + 86400000L * 3,
-            endTime = System.currentTimeMillis() + 86400000L * 3 + 10800000L,
-            location = "Main Quad",
-            imageUrl = "https://images.unsplash.com/photo-1523580494863-6f3031224c94?w=600",
-            tags = listOf("Engineering", "Social", "Networking"),
-            attendeeCount = 142,
-            attendeesFromDept = 15
-        ),
-        Event(
-            id = "event_2",
-            title = "Campus Coffee Meetup",
-            description = "A casual coffee meetup for all students. Meet new friends, discover study partners, and enjoy great conversations over freshly brewed coffee.",
-            dateTime = System.currentTimeMillis() + 86400000L * 5,
-            location = "Student Center Café",
-            imageUrl = "https://images.unsplash.com/photo-1511920170033-f8396924c348?w=600",
-            tags = listOf("Social", "Coffee", "Casual"),
-            attendeeCount = 67,
-            attendeesFromDept = 8
-        ),
-        Event(
-            id = "event_3",
-            title = "Study Group: Data Structures",
-            description = "Weekly study group for Data Structures and Algorithms. All CS students welcome!",
-            dateTime = System.currentTimeMillis() + 86400000L * 2,
-            location = "Library Room 204",
-            imageUrl = "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=600",
-            tags = listOf("Study", "CS", "Academic"),
-            attendeeCount = 28,
-            attendeesFromDept = 20
-        ),
-        Event(
-            id = "event_4",
-            title = "Sports Day: Volleyball Tournament",
-            description = "Annual inter-department volleyball tournament. Form your team and compete!",
-            dateTime = System.currentTimeMillis() + 86400000L * 7,
-            location = "Sports Complex",
-            imageUrl = "https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=600",
-            tags = listOf("Sports", "Tournament", "Fun"),
-            attendeeCount = 200,
-            attendeesFromDept = 30
+    private fun relativeTimeMillis(
+        days: Long = 0L,
+        hours: Long = 0L,
+        baseMillis: Long = System.currentTimeMillis()
+    ): Long = baseMillis + TimeUnit.DAYS.toMillis(days) + TimeUnit.HOURS.toMillis(hours)
+
+    private var mockEvents = buildInitialMockEvents()
+
+    private fun buildInitialMockEvents(): List<Event> {
+        val now = System.currentTimeMillis()
+        return listOf(
+            Event(
+                id = "event_1",
+                title = "Annual Engineering Social",
+                description = "Join us for the Annual Engineering Social! This is a great opportunity to connect with fellow students, faculty, and local industry professionals in a relaxed setting. Enjoy free food, outdoor games, and a chance to learn about upcoming department projects.",
+                dateTime = relativeTimeMillis(days = 3, baseMillis = now),
+                endTime = relativeTimeMillis(days = 3, hours = 3, baseMillis = now),
+                location = "Main Quad",
+                imageUrl = "https://images.unsplash.com/photo-1523580494863-6f3031224c94?w=600",
+                tags = listOf("Engineering", "Social", "Networking"),
+                attendeeCount = 142,
+                attendeesFromDept = 15
+            ),
+            Event(
+                id = "event_2",
+                title = "Campus Coffee Meetup",
+                description = "A casual coffee meetup for all students. Meet new friends, discover study partners, and enjoy great conversations over freshly brewed coffee.",
+                dateTime = relativeTimeMillis(days = 5, baseMillis = now),
+                endTime = relativeTimeMillis(days = 5, hours = 2, baseMillis = now),
+                location = "Student Center Café",
+                imageUrl = "https://images.unsplash.com/photo-1511920170033-f8396924c348?w=600",
+                tags = listOf("Social", "Coffee", "Casual"),
+                attendeeCount = 67,
+                attendeesFromDept = 8
+            ),
+            Event(
+                id = "event_3",
+                title = "Study Group: Data Structures",
+                description = "Weekly study group for Data Structures and Algorithms. All CS students welcome!",
+                dateTime = relativeTimeMillis(days = 2, baseMillis = now),
+                endTime = relativeTimeMillis(days = 2, hours = 2, baseMillis = now),
+                location = "Library Room 204",
+                imageUrl = "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=600",
+                tags = listOf("Study", "CS", "Academic"),
+                attendeeCount = 28,
+                attendeesFromDept = 20
+            ),
+            Event(
+                id = "event_4",
+                title = "Sports Day: Volleyball Tournament",
+                description = "Annual inter-department volleyball tournament. Form your team and compete!",
+                dateTime = relativeTimeMillis(days = 7, baseMillis = now),
+                endTime = relativeTimeMillis(days = 7, hours = 4, baseMillis = now),
+                location = "Sports Complex",
+                imageUrl = "https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=600",
+                tags = listOf("Sports", "Tournament", "Fun"),
+                attendeeCount = 200,
+                attendeesFromDept = 30
+            ),
+            Event(
+                id = "event_5",
+                title = "Freshmen Welcome Orientation",
+                description = "Campus tour, student club booths, and Q&A session for new students.",
+                dateTime = relativeTimeMillis(days = -2, baseMillis = now),
+                endTime = relativeTimeMillis(days = -2, hours = 3, baseMillis = now),
+                location = "Main Auditorium",
+                imageUrl = "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600",
+                tags = listOf("Campus", "Orientation"),
+                attendeeCount = 310,
+                attendeesFromDept = 42
+            ),
+            Event(
+                id = "event_6",
+                title = "Tech Club Hackathon Kickoff",
+                description = "Live team formation and project pitching session happening right now.",
+                dateTime = relativeTimeMillis(hours = -1, baseMillis = now),
+                endTime = relativeTimeMillis(hours = 2, baseMillis = now),
+                location = "Innovation Lab",
+                imageUrl = "https://images.unsplash.com/photo-1515187029135-18ee286d815b?w=600",
+                tags = listOf("Tech", "CS", "Workshop"),
+                attendeeCount = 85,
+                attendeesFromDept = 24
+            ),
+            Event(
+                id = "event_7",
+                title = "Debate Society Open Night",
+                description = "An evening of parliamentary debate and public speaking practice.",
+                dateTime = relativeTimeMillis(days = -5, baseMillis = now),
+                location = "Humanities Hall 102",
+                imageUrl = "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=600",
+                tags = listOf("Academic", "Debate"),
+                attendeeCount = 54,
+                attendeesFromDept = 6
+            )
         )
-    )
+    }
 
     private fun Float.Companion.random(range: ClosedFloatingPointRange<Float>): Float {
         return range.start + Math.random().toFloat() * (range.endInclusive - range.start)
@@ -388,7 +438,7 @@ class MockApiService @Inject constructor() : DBUApiService {
 
     override suspend fun getEvents(): Result<List<Event>> {
         delay(600)
-        return Result.success(mockEvents)
+        return Result.success(partitionAndSortEvents(mockEvents).allOrdered)
     }
 
     override suspend fun createEvent(event: Event): Result<Event> {
