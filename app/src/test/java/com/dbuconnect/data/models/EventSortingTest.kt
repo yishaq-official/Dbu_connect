@@ -272,4 +272,29 @@ class EventSortingTest {
         assertEquals(RsvpStatus.NONE, clamped.rsvpStatus)
         assertEquals(0, clamped.attendeeCount)
     }
+
+    @Test
+    fun `filterAndSortEvents filters by selectedTag and restores all when tag cleared`() {
+        val now = 10_000_000_000L
+        val csEvent = testEvent("cs", dateTime = now + 10_000L, tags = listOf("CS"))
+        val sportsEvent = testEvent("sports", dateTime = now + 20_000L, tags = listOf("Sports"))
+
+        val unmatchedTag = filterAndSortEvents(
+            events = listOf(csEvent, sportsEvent),
+            filter = EventFilter.ALL,
+            userDepartment = null,
+            selectedTag = "Music",
+            nowMillis = now
+        )
+        assertTrue(unmatchedTag.allOrdered.isEmpty())
+
+        val cleared = filterAndSortEvents(
+            events = listOf(csEvent, sportsEvent),
+            filter = EventFilter.ALL,
+            userDepartment = null,
+            selectedTag = null,
+            nowMillis = now
+        )
+        assertEquals(listOf("cs", "sports"), cleared.allOrdered.map { it.id })
+    }
 }

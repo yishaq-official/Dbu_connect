@@ -1,5 +1,7 @@
 package com.dbuconnect.presentation.components
 
+import android.content.res.Configuration
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.dbuconnect.presentation.theme.DBUConnectTheme
 
 /**
  * Standardized empty- and error-state view for DBU Connect screens.
@@ -144,6 +150,76 @@ fun EmptyStateView(
                 text = secondaryActionText,
                 onClick = onSecondaryAction,
                 modifier = Modifier.widthIn(min = 180.dp, max = 260.dp)
+            )
+        }
+    }
+}
+
+@Preview(name = "EmptyStateView Light Single Action", showBackground = true)
+@Composable
+private fun EmptyStateViewSingleActionPreview() {
+    DBUConnectTheme(darkTheme = false) {
+        Box(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+            EmptyStateView(
+                icon = Icons.Outlined.EventBusy,
+                title = "Nothing scheduled this week",
+                description = "There are no campus events happening within the next 7 days.",
+                primaryActionText = "Clear Filters",
+                onPrimaryAction = {}
+            )
+        }
+    }
+}
+
+@Preview(
+    name = "EmptyStateView Dark Dual Action",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun EmptyStateViewDualActionDarkPreview() {
+    DBUConnectTheme(darkTheme = true) {
+        Box(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+            EmptyStateView(
+                icon = Icons.Outlined.School,
+                title = "Department not set",
+                description = "Add your department in your profile to see events tailored to your major.",
+                primaryActionText = "Set Department",
+                onPrimaryAction = {},
+                secondaryActionText = "Clear Filters",
+                onSecondaryAction = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "EmptyStateView Custom Illustration", showBackground = true)
+@Composable
+private fun EmptyStateViewIllustrationPreview() {
+    DBUConnectTheme(darkTheme = false) {
+        Box(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+            EmptyStateView(
+                title = "No matching events",
+                description = "Try clearing your active filters to browse all campus events.",
+                illustration = {
+                    Surface(
+                        modifier = Modifier.size(88.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
+                    }
+                },
+                primaryActionText = "Clear Filters",
+                onPrimaryAction = {},
+                compact = true
             )
         }
     }
