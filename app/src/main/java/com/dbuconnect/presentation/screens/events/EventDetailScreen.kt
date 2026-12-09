@@ -28,6 +28,8 @@ import coil.compose.AsyncImage
 import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.isOngoing
 import com.dbuconnect.data.models.isPast
+import com.dbuconnect.presentation.components.DbuCard
+import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.components.EmptyStateView
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
@@ -206,14 +208,12 @@ fun EventDetailScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Prominent attendee count card
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = BackgroundWhite,
-                        shadowElevation = 2.dp,
-                        modifier = Modifier.fillMaxWidth()
+                    DbuCard(
+                        elevation = DbuCardDefaults.Elevation,
+                        border = DbuCardDefaults.border(isMuted = isPast),
+                        contentPadding = DbuCardDefaults.ContentPadding
                     ) {
                         Row(
-                            modifier = Modifier.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
@@ -256,31 +256,28 @@ fun EventDetailScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = BackgroundWhite,
-                        shadowElevation = 2.dp,
-                        modifier = Modifier.fillMaxWidth()
+                    DbuCard(
+                        elevation = DbuCardDefaults.Elevation,
+                        border = DbuCardDefaults.border(isMuted = isPast),
+                        contentPadding = DbuCardDefaults.FeaturedContentPadding
                     ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            EventInfoRow(
-                                icon = Icons.Outlined.CalendarMonth,
-                                label = "Date",
-                                value = dateFormat.format(Date(currentEvent.dateTime))
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
-                            EventInfoRow(
-                                icon = Icons.Outlined.Schedule,
-                                label = "Time",
-                                value = timeRange
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
-                            EventInfoRow(
-                                icon = Icons.Outlined.LocationOn,
-                                label = "Location",
-                                value = currentEvent.location
-                            )
-                        }
+                        EventInfoRow(
+                            icon = Icons.Outlined.CalendarMonth,
+                            label = "Date",
+                            value = dateFormat.format(Date(currentEvent.dateTime))
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        EventInfoRow(
+                            icon = Icons.Outlined.Schedule,
+                            label = "Time",
+                            value = timeRange
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        EventInfoRow(
+                            icon = Icons.Outlined.LocationOn,
+                            label = "Location",
+                            value = currentEvent.location
+                        )
                     }
 
                     if (currentEvent.description.isNotBlank()) {

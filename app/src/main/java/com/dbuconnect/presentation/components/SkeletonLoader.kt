@@ -221,9 +221,10 @@ fun EventCardSkeleton(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = BackgroundWhite,
-        shadowElevation = 4.dp
+        shape = DbuCardDefaults.Shape,
+        color = DbuCardDefaults.containerColor(),
+        shadowElevation = DbuCardDefaults.FeaturedElevation,
+        border = DbuCardDefaults.border()
     ) {
         Column {
             SkeletonBox(
@@ -234,7 +235,7 @@ fun EventCardSkeleton(
                 brush = brush
             )
 
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(DbuCardDefaults.FeaturedContentPadding)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SkeletonBox(
                         modifier = Modifier
@@ -340,14 +341,15 @@ fun ProfileCardSkeleton(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = BackgroundWhite,
-            shadowElevation = 4.dp
+            shape = DbuCardDefaults.Shape,
+            color = DbuCardDefaults.containerColor(),
+            shadowElevation = DbuCardDefaults.FeaturedElevation,
+            border = DbuCardDefaults.border()
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 SkeletonBox(
                     modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = DbuCardDefaults.Shape,
                     brush = brush
                 )
 

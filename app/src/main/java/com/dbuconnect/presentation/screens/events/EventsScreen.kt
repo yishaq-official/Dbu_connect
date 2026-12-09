@@ -31,6 +31,8 @@ import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.isOngoing
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DBUChip
+import com.dbuconnect.presentation.components.DbuCard
+import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.components.EmptyStateView
 import com.dbuconnect.presentation.components.EventCardSkeleton
 import com.dbuconnect.presentation.components.EventCardSkeleton
@@ -326,8 +328,9 @@ private fun PastEventsHeader(
         Spacer(modifier = Modifier.height(12.dp))
         Surface(
             onClick = onToggle,
-            shape = RoundedCornerShape(14.dp),
+            shape = DbuCardDefaults.Shape,
             color = SurfaceMuted,
+            border = DbuCardDefaults.border(isMuted = true),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -374,37 +377,35 @@ private fun EventCard(
     val dateFormat = remember { SimpleDateFormat("EEE, MMM d", Locale.getDefault()) }
     val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
 
-    Surface(
+    DbuCard(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (isPast) 0.78f else 1f),
-        shape = RoundedCornerShape(24.dp),
-        color = BackgroundWhite,
-        shadowElevation = if (isPast) 1.dp else 4.dp,
+        modifier = Modifier.alpha(if (isPast) 0.78f else 1f),
+        containerColor = DbuCardDefaults.containerColor(isMuted = false),
+        elevation = if (isPast) DbuCardDefaults.MutedElevation else DbuCardDefaults.FeaturedElevation,
+        border = DbuCardDefaults.border(isMuted = isPast),
+        contentPadding = PaddingValues(0.dp)
     ) {
-        Column {
-            Box {
-                // Event image
-                AsyncImage(
-                    model = event.imageUrl,
-                    contentDescription = event.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                )
+        Box {
+            // Event image
+            AsyncImage(
+                model = event.imageUrl,
+                contentDescription = event.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+            )
 
-                EventStatusBadge(
-                    isOngoing = isOngoing,
-                    isPast = isPast,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp)
-                )
-            }
+            EventStatusBadge(
+                isOngoing = isOngoing,
+                isPast = isPast,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+            )
+        }
 
-            Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(DbuCardDefaults.FeaturedContentPadding)) {
                 // Tags
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     event.tags.take(3).forEach { tag ->
@@ -487,7 +488,6 @@ private fun EventCard(
             }
         }
     }
-}
 
 @Composable
 internal fun RsvpFeedbackSnackbarEffect(
@@ -645,9 +645,16 @@ internal fun EventInfoRow(
             }
         }
         Spacer(modifier = Modifier.width(16.dp))
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(text = label, fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
-            Text(text = value, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+            Text(
+                text = value,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
