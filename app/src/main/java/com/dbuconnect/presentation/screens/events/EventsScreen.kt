@@ -31,7 +31,8 @@ import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.isOngoing
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DBUChip
-import com.dbuconnect.presentation.components.EmptyState
+import com.dbuconnect.presentation.components.EmptyStateView
+import com.dbuconnect.presentation.components.EventCardSkeleton
 import com.dbuconnect.presentation.components.EventCardSkeleton
 import com.dbuconnect.presentation.components.rememberShimmerBrush
 import com.dbuconnect.presentation.theme.*
@@ -59,6 +60,7 @@ fun EventsScreen(
     val selectedTag by viewModel.selectedTag.collectAsState()
     val allTags by viewModel.allTags.collectAsState()
     val isDepartmentMissing by viewModel.isDepartmentMissing.collectAsState()
+    val hasActiveFilters by viewModel.hasActiveFilters.collectAsState()
     val currentUser by viewModel.currentUser.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -180,65 +182,94 @@ fun EventsScreen(
                     }
                     is UiState.Error -> {
                         item(key = "error_state") {
-                            EmptyState(
+                            EmptyStateView(
+                                icon = Icons.Outlined.CloudOff,
                                 title = "Could not load events",
                                 description = "Check your connection and try again.",
-                                actionText = "Retry",
-                                onAction = { viewModel.loadEvents() }
+                                primaryActionText = "Retry",
+                                onPrimaryAction = { viewModel.loadEvents() },
+                                compact = true
                             )
                         }
                     }
                     else -> {
                         if (isDepartmentMissing) {
                             item(key = "department_missing_state") {
-                                EmptyState(
+                                EmptyStateView(
+                                    icon = Icons.Outlined.School,
                                     title = "Department not set",
                                     description = "Add your department in your profile to see events tailored to your major.",
-                                    actionText = "Set Department",
-                                    onAction = onNavigateToEditProfile
+                                    primaryActionText = "Set Department",
+                                    onPrimaryAction = onNavigateToEditProfile,
+                                    secondaryActionText = "Clear Filters",
+                                    onSecondaryAction = { viewModel.clearFilters() },
+                                    compact = true
                                 )
                             }
                         } else if (upcomingEvents.isEmpty() && pastEvents.isEmpty()) {
                             item(key = "empty_state") {
-                                val (title, description, actionText) = when (selectedFilter) {
-                                    EventFilter.THIS_WEEK -> Triple(
-                                        "Nothing scheduled this week",
-                                        "There are no campus events happening within the next 7 days.",
-                                        "Show All Events"
+                                if (hasActiveFilters) {
+                                    val (icon, title, description) = when (selectedFilter) {
+                                        EventFilter.THIS_WEEK -> Triple(
+                                            Icons.Outlined.EventBusy,
+                                            "Nothing scheduled this week",
+                                            "There are no campus events happening within the next 7 days."
+                                        )
+                                        EventFilter.MY_DEPARTMENT -> Triple(
+                                            Icons.Outlined.School,
+                                            "No department events",
+                                            "No events matched ${currentUser?.department ?: "your department"} right now."
+                                        )
+                                        EventFilter.GOING -> Triple(
+                                            Icons.Outlined.BookmarkBorder,
+                                            "No RSVPs yet",
+                                            "Tap RSVP Now on upcoming campus events to see them listed here."
+                                        )
+                                        EventFilter.ALL -> Triple(
+                                            Icons.Outlined.FilterAltOff,
+                                            "No matching events",
+                                            "No events matched the selected tag right now."
+                                        )
+                                    }
+                                    EmptyStateView(
+                                        icon = icon,
+                                        title = title,
+                                        description = description,
+                                        primaryActionText = "Clear Filters",
+                                        onPrimaryAction = { viewModel.clearFilters() },
+                                        compact = true
                                     )
-                                    EventFilter.MY_DEPARTMENT -> Triple(
-                                        "No department events",
-                                        "No events matched ${currentUser?.department ?: "your department"} right now.",
-                                        "Show All Events"
-                                    )
-                                    EventFilter.GOING -> Triple(
-                                        "No RSVPs yet",
-                                        "Tap RSVP Now on upcoming campus events to see them listed here.",
-                                        "Browse Events"
-                                    )
-                                    EventFilter.ALL -> Triple(
-                                        "No events found",
-                                        "There are no events matching this category right now.",
-                                        null
+                                } else {
+                                    EmptyStateView(
+                                        icon = Icons.Outlined.Event,
+                                        title = "No events yet",
+                                        description = "Check back soon for upcoming campus events.",
+                                        primaryActionText = "Refresh",
+                                        onPrimaryAction = { viewModel.refreshEvents() },
+                                        compact = true
                                     )
                                 }
-                                EmptyState(
-                                    title = title,
-                                    description = description,
-                                    actionText = actionText,
-                                    onAction = if (actionText != null) {
-                                        { viewModel.selectFilter(EventFilter.ALL) }
-                                    } else {
-                                        null
-                                    }
-                                )
                             }
                         } else {
                             if (upcomingEvents.isEmpty()) {
                                 item(key = "no_upcoming_state") {
-                                    EmptyState(
+                                    EmptyStateView(
+                                        icon = Icons.Outlined.History,
                                         title = "No upcoming events",
-                                        description = "All events in this category have ended. Check past events below."
+                                        description = "All matching events have ended. Check past events below or clear active filters.",
+                                        primaryActionText = if (!showPastEvents) "Show Past Events" else null,
+                                        onPrimaryAction = if (!showPastEvents) {
+                                            { viewModel.toggleShowPastEvents() }
+                                        } else {
+                                            null
+                                        },
+                                        secondaryActionText = if (hasActiveFilters) "Clear Filters" else null,
+                                        onSecondaryAction = if (hasActiveFilters) {
+                                            { viewModel.clearFilters() }
+                                        } else {
+                                            null
+                                        },
+                                        compact = true
                                     )
                                 }
                             } else {

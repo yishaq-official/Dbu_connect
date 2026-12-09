@@ -103,6 +103,13 @@ class EventsViewModel @Inject constructor(
         filter == EventFilter.MY_DEPARTMENT && user?.department.isNullOrBlank()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val hasActiveFilters: StateFlow<Boolean> = combine(
+        selectedFilter,
+        selectedTag
+    ) { filter, tag ->
+        filter != EventFilter.ALL || tag != null
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     init {
         loadEvents()
     }
@@ -155,12 +162,16 @@ class EventsViewModel @Inject constructor(
 
     fun selectFilter(filter: EventFilter) {
         if (filter == EventFilter.ALL) {
-            savedStateHandle[KEY_SELECTED_FILTER] = EventFilter.ALL.name
-            savedStateHandle[KEY_SELECTED_TAG] = null
+            clearFilters()
         } else {
             val next = if (selectedFilter.value == filter) EventFilter.ALL else filter
             savedStateHandle[KEY_SELECTED_FILTER] = next.name
         }
+    }
+
+    fun clearFilters() {
+        savedStateHandle[KEY_SELECTED_FILTER] = EventFilter.ALL.name
+        savedStateHandle[KEY_SELECTED_TAG] = null
     }
 
     fun selectTag(tag: String?) {

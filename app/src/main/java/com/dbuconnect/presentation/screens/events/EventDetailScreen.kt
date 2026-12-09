@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Schedule
@@ -27,7 +28,7 @@ import coil.compose.AsyncImage
 import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.isOngoing
 import com.dbuconnect.data.models.isPast
-import com.dbuconnect.presentation.components.EmptyState
+import com.dbuconnect.presentation.components.EmptyStateView
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import java.text.SimpleDateFormat
@@ -124,11 +125,12 @@ fun EventDetailScreen(
                     .padding(paddingValues),
                 contentAlignment = Alignment.Center
             ) {
-                EmptyState(
+                EmptyStateView(
+                    icon = Icons.Outlined.EventBusy,
                     title = "Event not found",
                     description = "This event may have been removed or is still loading.",
-                    actionText = "Go Back",
-                    onAction = onBack
+                    primaryActionText = "Go Back",
+                    onPrimaryAction = onBack
                 )
             }
         } else {
