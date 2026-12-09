@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,6 +30,7 @@ import coil.compose.AsyncImage
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DBUChip
+import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
 import com.dbuconnect.presentation.viewmodels.NotificationsViewModel
@@ -255,8 +257,10 @@ private fun SwipeableProfileCard(
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(16.dp),
-                shadowElevation = 4.dp
+                shape = DbuCardDefaults.Shape,
+                color = DbuCardDefaults.containerColor(),
+                shadowElevation = DbuCardDefaults.FeaturedElevation,
+                border = DbuCardDefaults.border()
             ) {
                 Box {
                     AsyncImage(
@@ -265,7 +269,7 @@ private fun SwipeableProfileCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(DbuCardDefaults.Shape)
                     )
 
                     // Gradient overlay
@@ -308,18 +312,22 @@ private fun SwipeableProfileCard(
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(20.dp)
+                            .padding(DbuCardDefaults.FeaturedContentPadding)
                     ) {
                         Text(
                             text = "${card.name}, ${card.age}",
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "${card.department} • Year ${card.year}",
                             fontSize = 16.sp,
-                            color = Color.White.copy(alpha = 0.9f)
+                            color = Color.White.copy(alpha = 0.9f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
 
                         if (card.interests.isNotEmpty()) {
