@@ -532,6 +532,137 @@ fun NotificationListSkeleton(
     }
 }
 
+/**
+ * Skeleton preset matching `StudyGroupCard` on the Study Groups screen.
+ */
+@Composable
+fun StudyGroupCardSkeleton(
+    modifier: Modifier = Modifier,
+    brush: Brush = rememberShimmerBrush()
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = DbuCardDefaults.Shape,
+        color = DbuCardDefaults.containerColor(),
+        shadowElevation = DbuCardDefaults.Elevation,
+        border = DbuCardDefaults.border()
+    ) {
+        Column(modifier = Modifier.padding(DbuCardDefaults.ContentPadding)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SkeletonBox(
+                        modifier = Modifier
+                            .width(68.dp)
+                            .height(24.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        brush = brush
+                    )
+                    SkeletonBox(
+                        modifier = Modifier
+                            .width(120.dp)
+                            .height(24.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        brush = brush
+                    )
+                }
+                SkeletonBox(
+                    modifier = Modifier
+                        .width(56.dp)
+                        .height(22.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    brush = brush
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            SkeletonTextLine(widthFraction = 0.78f, height = 20.dp, brush = brush)
+            Spacer(modifier = Modifier.height(10.dp))
+            SkeletonTextLine(widthFraction = 0.92f, height = 13.dp, brush = brush)
+            Spacer(modifier = Modifier.height(6.dp))
+            SkeletonTextLine(widthFraction = 0.62f, height = 13.dp, brush = brush)
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                SkeletonBox(
+                    modifier = Modifier
+                        .width(128.dp)
+                        .height(14.dp),
+                    shape = RoundedCornerShape(4.dp),
+                    brush = brush
+                )
+                SkeletonBox(
+                    modifier = Modifier
+                        .width(116.dp)
+                        .height(14.dp),
+                    shape = RoundedCornerShape(4.dp),
+                    brush = brush
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            HorizontalDivider(color = BorderDefault.copy(alpha = 0.5f))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                SkeletonBox(
+                    modifier = Modifier
+                        .width(114.dp)
+                        .height(28.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    brush = brush
+                )
+                SkeletonBox(
+                    modifier = Modifier
+                        .width(92.dp)
+                        .height(40.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    brush = brush
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Study Group Skeleton Light", showBackground = true)
+@Composable
+private fun StudyGroupCardSkeletonLightPreview() {
+    DBUConnectTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .background(BackgroundPrimary)
+                .padding(16.dp)
+        ) {
+            StudyGroupCardSkeleton()
+        }
+    }
+}
+
+@Preview(
+    name = "Study Group Skeleton Dark",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun StudyGroupCardSkeletonDarkPreview() {
+    DBUConnectTheme(darkTheme = true) {
+        Box(
+            modifier = Modifier
+                .background(BackgroundPrimary)
+                .padding(16.dp)
+        ) {
+            StudyGroupCardSkeleton()
+        }
+    }
+}
+
 @Preview(name = "Event Skeleton Light", showBackground = true)
 @Composable
 private fun EventCardSkeletonLightPreview() {
