@@ -20,6 +20,7 @@ sealed class Screen(val route: String) {
     }
     data object Events : Screen("events")
     data object StudyGroups : Screen("study_groups")
+    data object CreateStudyGroup : Screen("create_study_group")
     data object CreateEvent : Screen("create_event")
     data object EventDetail : Screen("event/{eventId}") {
         fun createRoute(eventId: String) = "event/$eventId"

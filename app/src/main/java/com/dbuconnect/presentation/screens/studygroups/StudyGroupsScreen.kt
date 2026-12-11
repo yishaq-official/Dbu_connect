@@ -115,6 +115,8 @@ fun StudyGroupsScreen(
     onBack: (() -> Unit)? = null,
     onNavigateToEditProfile: () -> Unit = {},
     onNavigateToCreateStudyGroup: (() -> Unit)? = null,
+    createdGroupMessage: String? = null,
+    onClearCreatedGroupMessage: () -> Unit = {},
     viewModel: StudyGroupsViewModel = hiltViewModel()
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -181,6 +183,8 @@ fun StudyGroupsScreen(
             viewModel = viewModel,
             snackbarHostState = snackbarHostState,
             onNavigateToEditProfile = onNavigateToEditProfile,
+            createdGroupMessage = createdGroupMessage,
+            onClearCreatedGroupMessage = onClearCreatedGroupMessage,
             modifier = Modifier.padding(paddingValues)
         )
     }
@@ -192,7 +196,9 @@ fun StudyGroupsContent(
     modifier: Modifier = Modifier,
     viewModel: StudyGroupsViewModel = hiltViewModel(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    onNavigateToEditProfile: () -> Unit = {}
+    onNavigateToEditProfile: () -> Unit = {},
+    createdGroupMessage: String? = null,
+    onClearCreatedGroupMessage: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val studyGroups by viewModel.studyGroups.collectAsState()
@@ -214,6 +220,18 @@ fun StudyGroupsContent(
         refreshError?.let { message ->
             snackbarHostState.showSnackbar(message)
             viewModel.clearRefreshError()
+        }
+    }
+
+    LaunchedEffect(createdGroupMessage) {
+        val message = createdGroupMessage ?: return@LaunchedEffect
+        try {
+            snackbarHostState.showSnackbar(
+                message = message,
+                duration = SnackbarDuration.Short
+            )
+        } finally {
+            onClearCreatedGroupMessage()
         }
     }
 
