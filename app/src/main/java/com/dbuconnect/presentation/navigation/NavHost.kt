@@ -26,8 +26,9 @@ import com.dbuconnect.presentation.screens.chat.ChatScreen
 import com.dbuconnect.presentation.screens.chat.VideoCallScreen
 import com.dbuconnect.presentation.screens.discover.DiscoverScreen
 import com.dbuconnect.presentation.screens.discover.FiltersScreen
+import com.dbuconnect.presentation.screens.campus.CampusHubScreen
 import com.dbuconnect.presentation.screens.events.EventDetailScreen
-import com.dbuconnect.presentation.screens.events.EventsScreen
+import com.dbuconnect.presentation.screens.studygroups.StudyGroupsScreen
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import com.dbuconnect.presentation.screens.matches.MatchSuccessScreen
 import com.dbuconnect.presentation.screens.matches.MatchesScreen
@@ -309,9 +310,9 @@ fun DBUConnectNavHost(
                 )
             }
 
-            // Events
+            // Events & Study Groups Campus Hub
             composable(Screen.Events.route) {
-                EventsScreen(
+                CampusHubScreen(
                     onNavigateToCreateEvent = {
                         navController.navigate(Screen.CreateEvent.route)
                     },
@@ -320,6 +321,16 @@ fun DBUConnectNavHost(
                     },
                     onEventClick = { eventId ->
                         navController.navigate(Screen.EventDetail.createRoute(eventId))
+                    }
+                )
+            }
+
+            // Direct Study Groups route
+            composable(Screen.StudyGroups.route) {
+                StudyGroupsScreen(
+                    onBack = { navController.popBackStack() },
+                    onNavigateToEditProfile = {
+                        navController.navigate(Screen.EditProfile.route)
                     }
                 )
             }

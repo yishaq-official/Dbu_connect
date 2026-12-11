@@ -35,7 +35,6 @@ import com.dbuconnect.presentation.components.DbuCard
 import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.components.EmptyStateView
 import com.dbuconnect.presentation.components.EventCardSkeleton
-import com.dbuconnect.presentation.components.EventCardSkeleton
 import com.dbuconnect.presentation.components.rememberShimmerBrush
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
@@ -51,39 +50,8 @@ fun EventsScreen(
     onEventClick: (String) -> Unit = {},
     viewModel: EventsViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val sortedEvents by viewModel.sortedEvents.collectAsState()
-    val isRefreshing by viewModel.isRefreshing.collectAsState()
-    val refreshError by viewModel.refreshError.collectAsState()
-    val rsvpFeedback by viewModel.rsvpFeedback.collectAsState()
-    val pendingRsvpIds by viewModel.pendingRsvpIds.collectAsState()
-    val showPastEvents by viewModel.showPastEvents.collectAsState()
-    val selectedFilter by viewModel.selectedFilter.collectAsState()
-    val selectedTag by viewModel.selectedTag.collectAsState()
-    val allTags by viewModel.allTags.collectAsState()
-    val isDepartmentMissing by viewModel.isDepartmentMissing.collectAsState()
-    val hasActiveFilters by viewModel.hasActiveFilters.collectAsState()
     val currentUser by viewModel.currentUser.collectAsState()
-
     val snackbarHostState = remember { SnackbarHostState() }
-
-    LaunchedEffect(refreshError) {
-        refreshError?.let { message ->
-            snackbarHostState.showSnackbar(message)
-            viewModel.clearRefreshError()
-        }
-    }
-
-    RsvpFeedbackSnackbarEffect(
-        feedback = rsvpFeedback,
-        snackbarHostState = snackbarHostState,
-        onClear = { viewModel.clearRsvpFeedback() },
-        onRetry = { eventId, status -> viewModel.rsvp(eventId, status) }
-    )
-
-    val upcomingEvents = sortedEvents.upcoming
-    val pastEvents = sortedEvents.past
-    val loadingShimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
 
     Scaffold(
         topBar = {
@@ -132,13 +100,62 @@ fun EventsScreen(
         },
         containerColor = BackgroundPrimary
     ) { paddingValues ->
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = { viewModel.refreshEvents() },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
+        EventsContent(
+            viewModel = viewModel,
+            snackbarHostState = snackbarHostState,
+            onNavigateToEditProfile = onNavigateToEditProfile,
+            onEventClick = onEventClick,
+            modifier = Modifier.padding(paddingValues)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EventsContent(
+    modifier: Modifier = Modifier,
+    viewModel: EventsViewModel = hiltViewModel(),
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onNavigateToEditProfile: () -> Unit = {},
+    onEventClick: (String) -> Unit = {}
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val sortedEvents by viewModel.sortedEvents.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val refreshError by viewModel.refreshError.collectAsState()
+    val rsvpFeedback by viewModel.rsvpFeedback.collectAsState()
+    val pendingRsvpIds by viewModel.pendingRsvpIds.collectAsState()
+    val showPastEvents by viewModel.showPastEvents.collectAsState()
+    val selectedFilter by viewModel.selectedFilter.collectAsState()
+    val selectedTag by viewModel.selectedTag.collectAsState()
+    val allTags by viewModel.allTags.collectAsState()
+    val isDepartmentMissing by viewModel.isDepartmentMissing.collectAsState()
+    val hasActiveFilters by viewModel.hasActiveFilters.collectAsState()
+    val currentUser by viewModel.currentUser.collectAsState()
+
+    LaunchedEffect(refreshError) {
+        refreshError?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearRefreshError()
+        }
+    }
+
+    RsvpFeedbackSnackbarEffect(
+        feedback = rsvpFeedback,
+        snackbarHostState = snackbarHostState,
+        onClear = { viewModel.clearRsvpFeedback() },
+        onRetry = { eventId, status -> viewModel.rsvp(eventId, status) }
+    )
+
+    val upcomingEvents = sortedEvents.upcoming
+    val pastEvents = sortedEvents.past
+    val loadingShimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
+
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = { viewModel.refreshEvents() },
+        modifier = modifier.fillMaxSize()
+    ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 20.dp, bottom = 100.dp, start = 20.dp, end = 20.dp),
@@ -315,7 +332,6 @@ fun EventsScreen(
             }
         }
     }
-}
 
 @Composable
 private fun PastEventsHeader(
