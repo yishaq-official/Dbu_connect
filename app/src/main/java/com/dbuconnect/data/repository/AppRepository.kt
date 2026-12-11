@@ -25,7 +25,8 @@ class AppRepository @Inject constructor(
     private val matchDao: MatchDao,
     private val messageDao: MessageDao,
     private val eventDao: EventDao,
-    private val notificationDao: NotificationDao
+    private val notificationDao: NotificationDao,
+    private val studyGroupDao: StudyGroupDao
 ) {
     // Auth
     suspend fun login(email: String, password: String): Result<User> {
@@ -64,6 +65,7 @@ class AppRepository @Inject constructor(
         eventDao.deleteAll()
         profileCardDao.deleteAll()
         notificationDao.deleteAll()
+        studyGroupDao.deleteAll()
     }
 
     val isLoggedIn: Flow<Boolean> = dataStore.isLoggedIn
