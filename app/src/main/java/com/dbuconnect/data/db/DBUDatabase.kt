@@ -8,8 +8,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dbuconnect.data.models.*
 
 @Database(
-    entities = [User::class, ProfileCard::class, Match::class, Message::class, Event::class, Notification::class],
-    version = 5,
+    entities = [User::class, ProfileCard::class, Match::class, Message::class, Event::class, Notification::class, StudyGroup::class],
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -20,6 +20,7 @@ abstract class DBUDatabase : RoomDatabase() {
     abstract fun messageDao(): MessageDao
     abstract fun eventDao(): EventDao
     abstract fun notificationDao(): NotificationDao
+    abstract fun studyGroupDao(): StudyGroupDao
 
     companion object {
         /**
@@ -92,6 +93,26 @@ abstract class DBUDatabase : RoomDatabase() {
                 )
                 db.execSQL("DROP TABLE users")
                 db.execSQL("ALTER TABLE users_new RENAME TO users")
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS study_groups (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        courseCode TEXT NOT NULL,
+                        department TEXT NOT NULL,
+                        description TEXT NOT NULL,
+                        meetingTime TEXT NOT NULL,
+                        location TEXT NOT NULL,
+                        creatorId TEXT NOT NULL,
+                        memberCount INTEGER NOT NULL,
+                        maxMembers INTEGER NOT NULL,
+                        isJoined INTEGER NOT NULL
+                    )"""
+                )
             }
         }
     }

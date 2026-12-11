@@ -144,3 +144,24 @@ interface NotificationDao {
     @Query("DELETE FROM notifications")
     suspend fun deleteAll()
 }
+
+@Dao
+interface StudyGroupDao {
+    @Query("SELECT * FROM study_groups ORDER BY isJoined DESC, title ASC")
+    fun observeStudyGroups(): Flow<List<StudyGroup>>
+
+    @Query("SELECT * FROM study_groups WHERE id = :id")
+    fun observeStudyGroup(id: String): Flow<StudyGroup?>
+
+    @Query("SELECT * FROM study_groups WHERE id = :id")
+    suspend fun getStudyGroup(id: String): StudyGroup?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertStudyGroups(groups: List<StudyGroup>)
+
+    @Update
+    suspend fun updateStudyGroup(group: StudyGroup)
+
+    @Query("DELETE FROM study_groups")
+    suspend fun deleteAll()
+}
