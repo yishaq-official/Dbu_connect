@@ -6,6 +6,7 @@ import com.dbuconnect.data.models.Message
 import com.dbuconnect.data.models.MessageStatus
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.data.models.RsvpStatus
+import com.dbuconnect.data.models.StudyGroup
 import com.dbuconnect.data.models.User
 import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.NotificationType
@@ -288,4 +289,46 @@ data class NotificationDto(
             isRead = isRead
         )
     }
+}
+
+data class CreateStudyGroupRequest(
+    @SerializedName("group_title") val title: String,
+    @SerializedName("group_course_code") val courseCode: String,
+    @SerializedName("group_department") val department: String,
+    @SerializedName("group_description") val description: String,
+    @SerializedName("group_meeting_time") val meetingTime: String,
+    @SerializedName("group_location") val location: String,
+    @SerializedName("group_max_members") val maxMembers: Int
+)
+
+data class StudyGroupActionRequest(
+    @SerializedName("target_group_id") val targetGroupId: String
+)
+
+data class StudyGroupDto(
+    val id: String,
+    val title: String,
+    @SerializedName("course_code") val courseCode: String,
+    val department: String,
+    val description: String = "",
+    @SerializedName("meeting_time") val meetingTime: String,
+    val location: String,
+    @SerializedName("creator_id") val creatorId: String = "",
+    @SerializedName("member_count") val memberCount: Int = 1,
+    @SerializedName("max_members") val maxMembers: Int = 8,
+    @SerializedName("is_joined") val isJoined: Boolean = false
+) {
+    fun toStudyGroup(): StudyGroup = StudyGroup(
+        id = id,
+        title = title,
+        courseCode = courseCode,
+        department = department,
+        description = description,
+        meetingTime = meetingTime,
+        location = location,
+        creatorId = creatorId,
+        memberCount = memberCount,
+        maxMembers = maxMembers,
+        isJoined = isJoined
+    )
 }

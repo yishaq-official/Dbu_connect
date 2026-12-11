@@ -106,4 +106,16 @@ interface SupabaseRestApi {
         @Query("user_id") userIdFilter: String,
         @Body updates: Map<String, Boolean>
     )
+
+    @POST("rest/v1/rpc/get_study_groups_for_current_user")
+    suspend fun getStudyGroupsForCurrentUser(@Body request: EmptyRequest = EmptyRequest()): List<StudyGroupDto>
+
+    @POST("rest/v1/rpc/create_study_group")
+    suspend fun createStudyGroup(@Body request: CreateStudyGroupRequest): List<StudyGroupDto>
+
+    @POST("rest/v1/rpc/join_study_group")
+    suspend fun joinStudyGroup(@Body request: StudyGroupActionRequest): List<StudyGroupDto>
+
+    @POST("rest/v1/rpc/leave_study_group")
+    suspend fun leaveStudyGroup(@Body request: StudyGroupActionRequest): List<StudyGroupDto>
 }

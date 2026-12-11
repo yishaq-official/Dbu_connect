@@ -11,6 +11,7 @@ import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.PrivacySettings
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.data.models.RsvpStatus
+import com.dbuconnect.data.models.StudyGroup
 import com.dbuconnect.data.models.User
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,6 +82,10 @@ class AppRepositoryRsvpTest {
         override suspend fun getNotifications(): Result<List<Notification>> = error("Unused")
         override suspend fun markNotificationAsReadRemote(id: String): Result<Unit> = error("Unused")
         override suspend fun markAllNotificationsAsReadRemote(userId: String): Result<Unit> = error("Unused")
+        override suspend fun getStudyGroups(): Result<List<StudyGroup>> = error("Unused")
+        override suspend fun createStudyGroup(group: StudyGroup): Result<StudyGroup> = error("Unused")
+        override suspend fun joinStudyGroup(groupId: String): Result<StudyGroup> = error("Unused")
+        override suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup> = error("Unused")
     }
 
     private fun sampleEvent(
