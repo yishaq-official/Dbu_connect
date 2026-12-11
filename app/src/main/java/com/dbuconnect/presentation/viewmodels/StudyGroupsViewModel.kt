@@ -93,12 +93,10 @@ class StudyGroupsViewModel @Inject constructor(
         allCachedGroups,
         currentUser
     ) { groups, user ->
-        val staticDepartments = collegesDepartments.values.flatten()
-        val dynamicDepartments = groups.map { it.department }.filter { it.isNotBlank() }
-        val userDepartment = user?.department?.takeIf { it.isNotBlank() }
-        (listOfNotNull(userDepartment) + dynamicDepartments + staticDepartments)
-            .distinct()
-            .sorted()
+        mergeAvailableDepartments(
+            groups = groups,
+            userDepartment = user?.department
+        )
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
@@ -178,7 +176,7 @@ class StudyGroupsViewModel @Inject constructor(
     fun toggleMembership(group: StudyGroup) {
         if (group.id in _pendingGroupIds.value) return
         val joining = !group.isJoined
-        if (joining && group.memberCount >= group.maxMembers) {
+        if (joining && isStudyGroupFull(group)) {
             _membershipFeedback.value = StudyGroupFeedback(
                 message = "This study group is already full.",
                 isError = true
@@ -221,10 +219,13 @@ class StudyGroupsViewModel @Inject constructor(
                 } else {
                     studyGroupRepository.leaveStudyGroup(groupId)
                 }
-                val label = if (courseCode.isNotBlank()) "$courseCode • $title" else title
                 result.onSuccess {
                     _membershipFeedback.value = StudyGroupFeedback(
-                        message = if (join) "Joined $label" else "Left $label"
+                        message = formatStudyGroupMembershipMessage(
+                            courseCode = courseCode,
+                            title = title,
+                            joined = join
+                        )
                     )
                 }.onFailure { error ->
                     _membershipFeedback.value = StudyGroupFeedback(
@@ -239,4 +240,28 @@ class StudyGroupsViewModel @Inject constructor(
             }
         }
     }
+}
+
+internal fun isStudyGroupFull(group: StudyGroup): Boolean =
+    !group.isJoined && group.memberCount >= group.maxMembers
+
+internal fun formatStudyGroupMembershipMessage(
+    courseCode: String,
+    title: String,
+    joined: Boolean
+): String {
+    val label = if (courseCode.isNotBlank()) "$courseCode • $title" else title
+    return if (joined) "Joined $label" else "Left $label"
+}
+
+internal fun mergeAvailableDepartments(
+    groups: List<StudyGroup>,
+    userDepartment: String?,
+    staticDepartments: List<String> = collegesDepartments.values.flatten()
+): List<String> {
+    val dynamicDepartments = groups.mapNotNull { it.department.trim().takeIf(String::isNotBlank) }
+    val normalizedUserDepartment = userDepartment?.trim()?.takeIf(String::isNotBlank)
+    return (listOfNotNull(normalizedUserDepartment) + dynamicDepartments + staticDepartments)
+        .distinct()
+        .sorted()
 }
