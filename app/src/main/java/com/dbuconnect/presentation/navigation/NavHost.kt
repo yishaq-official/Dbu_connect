@@ -56,7 +56,8 @@ private fun StartupRouterScreen(
         val destination = when {
             !state.onboardingCompleted -> Screen.Onboarding.route
             !state.isLoggedIn -> Screen.Login.route
-            !state.isProfileComplete -> Screen.ProfileSetup.route
+            // Issue #8: "Browse first" users go straight to Discover (limited mode)
+            !state.isProfileComplete && !state.isLimitedBrowsing -> Screen.ProfileSetup.route
             else -> Screen.Discover.route
         }
 
@@ -198,6 +199,12 @@ fun DBUConnectNavHost(
                         navController.navigate(Screen.Discover.route) {
                             popUpTo(Screen.ProfileSetup.route) { inclusive = true }
                         }
+                    },
+                    // Issue #8: limited browsing before full profile setup
+                    onBrowseFirst = {
+                        navController.navigate(Screen.Discover.route) {
+                            popUpTo(Screen.ProfileSetup.route) { inclusive = true }
+                        }
                     }
                 )
             }
@@ -217,7 +224,8 @@ fun DBUConnectNavHost(
                     onMatchFound = { matchId ->
                         navController.navigate(Screen.MatchSuccess.createRoute(matchId))
                     },
-                    onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) }
+                    onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) },
+                    onCompleteProfile = { navController.navigate(Screen.EditProfile.route) }
                 )
             }
 
@@ -276,7 +284,8 @@ fun DBUConnectNavHost(
                     onBack = { navController.popBackStack() },
                     onStartVideoCall = { matchId ->
                         navController.navigate(Screen.VideoCall.createRoute(matchId, true))
-                    }
+                    },
+                    onCompleteProfile = { navController.navigate(Screen.EditProfile.route) }
                 )
             }
 

@@ -14,7 +14,8 @@ data class StartupState(
     val isReady: Boolean = false,
     val onboardingCompleted: Boolean = false,
     val isLoggedIn: Boolean = false,
-    val isProfileComplete: Boolean = false
+    val isProfileComplete: Boolean = false,
+    val isLimitedBrowsing: Boolean = false
 )
 
 @HiltViewModel
@@ -25,13 +26,15 @@ class StartupViewModel @Inject constructor(
     val state: StateFlow<StartupState> = combine(
         repository.onboardingCompleted,
         repository.isLoggedIn,
-        repository.isProfileComplete
-    ) { onboardingCompleted, isLoggedIn, isProfileComplete ->
+        repository.isProfileComplete,
+        repository.isLimitedBrowsing
+    ) { onboardingCompleted, isLoggedIn, isProfileComplete, isLimitedBrowsing ->
         StartupState(
             isReady = true,
             onboardingCompleted = onboardingCompleted,
             isLoggedIn = isLoggedIn,
-            isProfileComplete = isProfileComplete
+            isProfileComplete = isProfileComplete,
+            isLimitedBrowsing = isLimitedBrowsing
         )
     }.stateIn(
         scope = viewModelScope,

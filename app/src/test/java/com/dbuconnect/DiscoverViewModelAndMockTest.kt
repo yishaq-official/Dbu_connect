@@ -45,6 +45,9 @@ class DiscoverViewModelAndMockTest {
         private val _filterSettings = MutableStateFlow(FilterSettings())
         override val filterSettings: Flow<FilterSettings> = _filterSettings
 
+        val profileComplete = MutableStateFlow(true)
+        override val isProfileComplete: Flow<Boolean> = profileComplete
+
         val likedUserIds = mutableListOf<String>()
         val passedUserIds = mutableListOf<String>()
         val undoneUserIds = mutableListOf<String>()
@@ -82,6 +85,42 @@ class DiscoverViewModelAndMockTest {
         override suspend fun updateFilterSettings(settings: FilterSettings) {
             _filterSettings.value = settings
         }
+    }
+
+    @Test
+    fun incompleteProfileGatesLikesButNotPasses() = runBlocking {
+        val cards = listOf(sampleCard(0), sampleCard(1), sampleCard(2))
+        val repo = FakeDiscoverRepository(cards, incomingLikes = listOf(sampleCard(4)))
+        repo.profileComplete.value = false
+        val viewModel = DiscoverViewModel(repo, autoInit = false)
+        viewModel.performLoadCards()
+
+        // Like (button or swipe) is blocked and the prompt is shown; the card stays on top
+        viewModel.performLike(cards[0])
+        assertTrue(viewModel.showProfileGate.value)
+        assertTrue(repo.likedUserIds.isEmpty())
+        assertEquals(0, viewModel.currentIndex.value)
+        assertEquals(3, viewModel.remainingCount.value)
+
+        // Liking back from "People Who Liked You" is blocked too
+        viewModel.dismissProfileGate()
+        viewModel.performLikeBackFromLikesYou(sampleCard(4))
+        assertTrue(viewModel.showProfileGate.value)
+        assertTrue(repo.likedUserIds.isEmpty())
+        assertEquals(listOf("user_4"), viewModel.peopleWhoLikedYou.value.map { it.userId })
+
+        // Passing still works in limited browsing
+        viewModel.dismissProfileGate()
+        viewModel.performPass(cards[0])
+        assertFalse(viewModel.showProfileGate.value)
+        assertEquals(listOf("user_0"), repo.passedUserIds)
+        assertEquals(2, viewModel.remainingCount.value)
+
+        // Once the profile is complete, likes go through
+        repo.profileComplete.value = true
+        viewModel.performLike(cards[1])
+        assertFalse(viewModel.showProfileGate.value)
+        assertEquals(listOf("user_1"), repo.likedUserIds)
     }
 
     @Test

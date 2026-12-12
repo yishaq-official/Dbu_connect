@@ -119,6 +119,8 @@ fun getDepartmentDuration(dept: String): Int {
 fun ProfileSetupScreen(
     onComplete: () -> Unit,
     onBack: (() -> Unit)? = null,
+    // Issue #8: shown only during first-time setup (not Edit Profile)
+    onBrowseFirst: (() -> Unit)? = null,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -177,6 +179,12 @@ fun ProfileSetupScreen(
                 Spacer(modifier = Modifier.width(48.dp))
             }
             Spacer(modifier = Modifier.weight(1f))
+            // Issue #8: preview the app before filling in the required step
+            if (currentStep == 0 && onBrowseFirst != null) {
+                TextButton(onClick = { viewModel.startLimitedBrowsing(onBrowseFirst) }) {
+                    Text("Browse first", color = PrimaryGreen, fontSize = 14.sp)
+                }
+            }
             // Steps after "About you" are optional and can be skipped
             if (currentStep > 0) {
                 TextButton(

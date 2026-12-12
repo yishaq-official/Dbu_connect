@@ -25,6 +25,8 @@ class AppDataStore @Inject constructor(
         val USER_ID = stringPreferencesKey("user_id")
         val AUTH_TOKEN = stringPreferencesKey("auth_token")
         val PROFILE_COMPLETE = booleanPreferencesKey("profile_complete")
+        // Issue #8: user chose "Browse first" before finishing profile setup
+        val LIMITED_BROWSING = booleanPreferencesKey("limited_browsing")
         val SELECTED_INTENT = stringPreferencesKey("selected_intent")
 
         // Privacy
@@ -67,6 +69,10 @@ class AppDataStore @Inject constructor(
         prefs[Keys.PROFILE_COMPLETE] ?: false
     }
 
+    val isLimitedBrowsing: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.LIMITED_BROWSING] ?: false
+    }
+
     val selectedIntent: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[Keys.SELECTED_INTENT] ?: ""
     }
@@ -91,6 +97,14 @@ class AppDataStore @Inject constructor(
     suspend fun setProfileComplete(complete: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.PROFILE_COMPLETE] = complete
+            // A complete profile ends limited browsing
+            if (complete) prefs.remove(Keys.LIMITED_BROWSING)
+        }
+    }
+
+    suspend fun setLimitedBrowsing(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LIMITED_BROWSING] = enabled
         }
     }
 

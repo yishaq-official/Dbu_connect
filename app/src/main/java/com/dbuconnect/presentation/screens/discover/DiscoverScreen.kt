@@ -38,6 +38,7 @@ import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DBUChip
 import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.components.PrimaryButton
+import com.dbuconnect.presentation.components.ProfileGateDialog
 import com.dbuconnect.presentation.components.SecondaryButton
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
@@ -51,6 +52,8 @@ fun DiscoverScreen(
     onOpenFilters: () -> Unit,
     onMatchFound: (String) -> Unit,
     onNavigateToNotifications: () -> Unit,
+    // Issue #8: opens profile setup from the limited-browsing prompt
+    onCompleteProfile: () -> Unit = {},
     viewModel: DiscoverViewModel = hiltViewModel(),
     notificationsViewModel: NotificationsViewModel = hiltViewModel()
 ) {
@@ -64,6 +67,7 @@ fun DiscoverScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val filters by viewModel.filters.collectAsState()
     val peopleWhoLikedYou by viewModel.peopleWhoLikedYou.collectAsState()
+    val showProfileGate by viewModel.showProfileGate.collectAsState()
     var selectedProfileForDetails by remember { mutableStateOf<ProfileCard?>(null) }
     var isDetailFromLikesYou by remember { mutableStateOf(false) }
     var showLikesYouSheet by remember { mutableStateOf(false) }
@@ -76,6 +80,17 @@ fun DiscoverScreen(
             onMatchFound(match.id)
             viewModel.clearMatchResult()
         }
+    }
+
+    if (showProfileGate) {
+        ProfileGateDialog(
+            actionDescription = "like profiles and get matches",
+            onCompleteProfile = {
+                viewModel.dismissProfileGate()
+                onCompleteProfile()
+            },
+            onDismiss = { viewModel.dismissProfileGate() }
+        )
     }
 
     LaunchedEffect(Unit) {

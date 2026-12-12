@@ -109,8 +109,10 @@ fun ProfileScreen(
                 color = TextPrimary
             )
 
+            // Issue #8: limited-browsing users may not have a department yet
+            val department = state.user?.department.orEmpty()
             Text(
-                text = "${state.user?.department ?: "Department"} • Year ${state.user?.year ?: 1}",
+                text = if (department.isBlank()) "Profile not finished yet" else "$department • Year ${state.user?.year ?: 1}",
                 fontSize = 14.sp,
                 color = TextSecondary
             )
@@ -122,7 +124,7 @@ fun ProfileScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    state.user!!.interests.forEach { interest ->
+                    state.user?.interests.orEmpty().forEach { interest ->
                         DBUChip(label = interest, selected = true)
                     }
                 }

@@ -36,6 +36,10 @@ internal suspend fun fetchIncomingLikesWithCache(
 
 interface DiscoverRepository {
     val filterSettings: Flow<FilterSettings>
+
+    /** Issue #8: likes are gated until the profile is complete. */
+    val isProfileComplete: Flow<Boolean> get() = flowOf(true)
+
     suspend fun getDiscoverCards(): Result<List<ProfileCard>>
     suspend fun getPeopleWhoLikedYou(): Result<List<ProfileCard>>
     suspend fun likeProfile(card: ProfileCard): Result<Match?>
@@ -100,10 +104,12 @@ class AppRepository @Inject constructor(
     }
 
     val isLoggedIn: Flow<Boolean> = dataStore.isLoggedIn
-    val isProfileComplete: Flow<Boolean> = dataStore.isProfileComplete
+    override val isProfileComplete: Flow<Boolean> = dataStore.isProfileComplete
+    val isLimitedBrowsing: Flow<Boolean> = dataStore.isLimitedBrowsing
     val onboardingCompleted: Flow<Boolean> = dataStore.onboardingCompleted
 
     suspend fun completeOnboarding() = dataStore.setOnboardingCompleted(true)
+    suspend fun startLimitedBrowsing() = dataStore.setLimitedBrowsing(true)
     suspend fun setSelectedIntent(intent: String) = dataStore.setSelectedIntent(intent)
 
     // Profile

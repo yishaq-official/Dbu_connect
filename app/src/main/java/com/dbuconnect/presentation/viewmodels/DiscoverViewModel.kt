@@ -42,6 +42,10 @@ class DiscoverViewModel internal constructor(
     private val _likedNotification = MutableSharedFlow<String>()
     val likedNotification = _likedNotification.asSharedFlow()
 
+    // Issue #8: true while the "complete your profile to like" prompt should show
+    private val _showProfileGate = MutableStateFlow(false)
+    val showProfileGate: StateFlow<Boolean> = _showProfileGate.asStateFlow()
+
     private val _errorMessage = MutableSharedFlow<String>()
     val errorMessage = _errorMessage.asSharedFlow()
 
@@ -142,6 +146,7 @@ class DiscoverViewModel internal constructor(
     }
 
     internal suspend fun performLike(card: ProfileCard) {
+        if (isGatedByIncompleteProfile()) return
         executeSwipe(card) { swipedIndex ->
             val result = repository.likeProfile(card)
             result.onSuccess { match ->
@@ -190,6 +195,7 @@ class DiscoverViewModel internal constructor(
     }
 
     internal suspend fun performLikeBackFromLikesYou(card: ProfileCard) {
+        if (isGatedByIncompleteProfile()) return
         runBusyAction {
             val result = repository.likeProfile(card)
             result.onSuccess { match ->
@@ -323,6 +329,17 @@ class DiscoverViewModel internal constructor(
             0
         }
         _canUndo.value = swipeHistory.isNotEmpty() && !_isUpdating.value
+    }
+
+    /** Limited-browsing users (issue #8) can look and pass, but not like. */
+    private suspend fun isGatedByIncompleteProfile(): Boolean {
+        if (repository.isProfileComplete.first()) return false
+        _showProfileGate.value = true
+        return true
+    }
+
+    fun dismissProfileGate() {
+        _showProfileGate.value = false
     }
 
     fun clearMatchResult() {

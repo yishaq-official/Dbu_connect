@@ -190,6 +190,14 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    /** Issue #8: skip setup for now; likes and chat stay gated until the profile is complete. */
+    fun startLimitedBrowsing(onStarted: () -> Unit) {
+        viewModelScope.launch {
+            repository.startLimitedBrowsing()
+            onStarted()
+        }
+    }
+
     fun clearSaveSuccess() {
         _state.update { it.copy(saveSuccess = false) }
     }
