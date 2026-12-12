@@ -55,8 +55,7 @@ class SupabaseApiService private constructor(
         name: String,
         email: String,
         phone: String,
-        password: String,
-        recoveryEmail: String
+        password: String
     ): Result<User> = runCatching {
         // Attempt signup
         val authResult = runCatching {
@@ -66,8 +65,7 @@ class SupabaseApiService private constructor(
                     password = password,
                     data = mapOf(
                         "name" to name,
-                        "phone" to phone,
-                        "recovery_email" to recoveryEmail
+                        "phone" to phone
                     )
                 )
             )
@@ -82,7 +80,7 @@ class SupabaseApiService private constructor(
                 .firstOrNull()
                 ?.toUser()
                 ?: createProfileFromAuth(
-                    authUser.copy(metadata = mapOf("name" to name, "recovery_email" to recoveryEmail)),
+                    authUser.copy(metadata = mapOf("name" to name)),
                     phone = phone
                 )
         }
@@ -109,18 +107,12 @@ class SupabaseApiService private constructor(
         throw loginException ?: Exception("Login failed after sign up")
     }
 
-    override suspend fun recoverPassword(recoveryEmail: String): Result<PasswordRecoveryInfo> = runCatching {
+    override suspend fun requestPasswordReset(email: String): Result<PasswordResetInfo> = runCatching {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            // 1. Get the university email associated with this recovery email
-            val universityEmail = api.getUniversityEmailByRecovery(GetUniversityEmailRequest(recoveryEmail))
-            if (universityEmail == null || universityEmail.isBlank() || universityEmail == "null") {
-                throw Exception("This recovery email address is not registered in our database.")
-            }
-            
-            // 2. Generate a random 6-digit verification code
+            // 1. Generate a random 6-digit verification code
             val code = (100000..999999).random().toString()
-            
-            // 3. Send email via Resend API
+
+            // 2. Send email via Resend API
             val resendKey = SupabaseConfig.resendApiKey
             if (resendKey.isNotBlank() && !resendKey.startsWith("re_placeholder")) {
                 val client = okhttp3.OkHttpClient()
@@ -128,7 +120,7 @@ class SupabaseApiService private constructor(
                 val json = """
                     {
                       "from": "DBU Connect <onboarding@resend.dev>",
-                      "to": ["$recoveryEmail"],
+                      "to": ["$email"],
                       "subject": "DBU Connect - Password Reset Verification Code",
                       "html": "<div style='font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 500px;'><h3>DBU Connect Password Reset</h3><p>A request was made to reset your DBU Connect password. Use the following 6-digit verification code to complete the reset:</p><h1 style='color: #6366f1; letter-spacing: 5px; text-align: center;'>$code</h1><p>If you did not make this request, please ignore this email.</p></div>"
                     }
@@ -141,7 +133,7 @@ class SupabaseApiService private constructor(
                     .addHeader("Content-Type", "application/json")
                     .addHeader("User-Agent", "DBU-Connect/1.0")
                     .build()
-                    
+
                 val response = client.newCall(request).execute()
                 if (!response.isSuccessful) {
                     val errorBody = response.body?.string() ?: ""
@@ -156,25 +148,16 @@ class SupabaseApiService private constructor(
             } else {
                 android.util.Log.w("DBU_CONNECT", "Resend API key not configured. Bypassing email sending. Verification code: $code")
             }
-            
-            PasswordRecoveryInfo(
-                universityEmail = universityEmail,
-                recoveryEmail = recoveryEmail,
+
+            PasswordResetInfo(
+                email = email,
                 verificationCode = code
             )
         }
     }
 
-    override suspend fun getRecoveryEmail(uniEmail: String): Result<String> = runCatching {
-        api.getRecoveryEmail(GetRecoveryEmailRequest(uniEmail)) ?: ""
-    }
-
-    override suspend fun getUniversityEmailByRecovery(recoveryEmail: String): Result<String> = runCatching {
-        api.getUniversityEmailByRecovery(GetUniversityEmailRequest(recoveryEmail)) ?: ""
-    }
-
-    override suspend fun resetUserPassword(uniEmail: String, newPassword: String): Result<Boolean> = runCatching {
-        api.resetUserPassword(ResetUserPasswordRequest(uniEmail, newPassword))
+    override suspend fun resetUserPassword(email: String, newPassword: String): Result<Boolean> = runCatching {
+        api.resetUserPassword(ResetUserPasswordRequest(email, newPassword))
     }
 
     override suspend fun getDiscoverCards(filters: FilterSettings): Result<List<ProfileCard>> = runCatching {
@@ -341,14 +324,12 @@ class SupabaseApiService private constructor(
         val name = authUser.metadata?.get("name").orEmpty().ifBlank {
             authUser.email?.substringBefore("@").orEmpty()
         }
-        val recoveryEmail = authUser.metadata?.get("recovery_email").orEmpty()
         val profile = ProfileDto(
             id = authUser.id,
             name = name,
             email = authUser.email.orEmpty(),
             phone = phone,
-            isProfileComplete = false,
-            recoveryEmail = recoveryEmail
+            isProfileComplete = false
         )
 
         return api.createProfile(profile).firstOrNull()?.toUser() ?: profile.toUser()

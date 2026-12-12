@@ -9,7 +9,7 @@ import com.dbuconnect.data.models.*
 
 @Database(
     entities = [User::class, ProfileCard::class, Match::class, Message::class, Event::class, Notification::class, IncomingLike::class],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -68,8 +68,36 @@ abstract class DBUDatabase : RoomDatabase() {
             }
         }
 
-        // Issue #5: cache for "People Who Liked You"
         val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS users_new (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        age INTEGER NOT NULL,
+                        department TEXT NOT NULL,
+                        year INTEGER NOT NULL,
+                        bio TEXT NOT NULL,
+                        photos TEXT NOT NULL,
+                        interests TEXT NOT NULL,
+                        intent TEXT NOT NULL,
+                        email TEXT NOT NULL,
+                        phone TEXT NOT NULL,
+                        isProfileComplete INTEGER NOT NULL,
+                        isAdmin INTEGER NOT NULL
+                    )"""
+                )
+                db.execSQL(
+                    """INSERT INTO users_new (id, name, age, department, year, bio, photos, interests, intent, email, phone, isProfileComplete, isAdmin)
+                       SELECT id, name, age, department, year, bio, photos, interests, intent, email, phone, isProfileComplete, isAdmin FROM users"""
+                )
+                db.execSQL("DROP TABLE users")
+                db.execSQL("ALTER TABLE users_new RENAME TO users")
+            }
+        }
+
+        // Issue #5: cache for "People Who Liked You"
+        val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     """CREATE TABLE IF NOT EXISTS incoming_likes (

@@ -17,8 +17,7 @@ data class User(
     val email: String = "",
     val phone: String = "",
     val isProfileComplete: Boolean = false,
-    val isAdmin: Boolean = false,
-    val recoveryEmail: String = ""
+    val isAdmin: Boolean = false
 )
 
 @Entity(tableName = "profile_cards")

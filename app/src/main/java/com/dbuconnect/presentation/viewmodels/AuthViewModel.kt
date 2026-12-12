@@ -15,8 +15,8 @@ data class AuthState(
     val password: String = "",
     val name: String = "",
     val phone: String = "",
-    val recoveryEmail: String = "",
-    val recoveryCode: String = "",
+    val resetEmail: String = "",
+    val resetVerificationCode: String = "",
     val enteredCode: String = "",
     val isCodeVerified: Boolean = false,
     val newPasswordText: String = "",
@@ -57,11 +57,8 @@ class AuthViewModel @Inject constructor(
         _state.update { it.copy(isSignUpMode = !it.isSignUpMode, error = null) }
     }
 
-    /**
-     * Validates that the email is a DBU university email (ends with @dbu.edu.et)
-     */
-    private fun isValidDBUEmail(email: String): Boolean {
-        return email.isNotBlank() && email.trim().lowercase().endsWith("@dbu.edu.et")
+    private fun isValidEmail(email: String): Boolean {
+        return android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     }
 
     fun login() {
@@ -71,12 +68,11 @@ class AuthViewModel @Inject constructor(
             val email = _state.value.email.trim()
             val password = _state.value.password
 
-            // Validate university email
-            if (!isValidDBUEmail(email)) {
+            if (!isValidEmail(email)) {
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        error = "Please use your university email (e.g., name@dbu.edu.et)"
+                        error = "Please enter a valid email address"
                     )
                 }
                 return@launch
@@ -101,8 +97,8 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    fun updateRecoveryEmail(recoveryEmail: String) {
-        _state.update { it.copy(recoveryEmail = recoveryEmail, error = null) }
+    fun updateResetEmail(resetEmail: String) {
+        _state.update { it.copy(resetEmail = resetEmail, error = null) }
     }
 
     fun updateEnteredCode(code: String) {
@@ -124,7 +120,6 @@ class AuthViewModel @Inject constructor(
             val email = _state.value.email.trim()
             val password = _state.value.password
             val name = _state.value.name
-            val recoveryEmail = _state.value.recoveryEmail.trim()
 
             // Validate name
             if (name.isBlank()) {
@@ -132,23 +127,11 @@ class AuthViewModel @Inject constructor(
                 return@launch
             }
 
-            // Validate university email
-            if (!isValidDBUEmail(email)) {
+            if (!isValidEmail(email)) {
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        error = "Please use your university email (e.g., name@dbu.edu.et)"
-                    )
-                }
-                return@launch
-            }
-
-            // Validate recovery email ends with @gmail.com
-            if (recoveryEmail.isBlank() || !recoveryEmail.lowercase().endsWith("@gmail.com")) {
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        error = "Please provide a valid personal recovery email ending with @gmail.com for password resets"
+                        error = "Please enter a valid email address"
                     )
                 }
                 return@launch
@@ -164,7 +147,7 @@ class AuthViewModel @Inject constructor(
                 return@launch
             }
 
-            val result = repository.signUp(name.trim(), email, _state.value.phone.trim(), password, recoveryEmail)
+            val result = repository.signUp(name.trim(), email, _state.value.phone.trim(), password)
             result.onSuccess { user ->
                 _state.update { it.copy(isLoading = false, user = user, isLoggedIn = true) }
             }.onFailure { error ->
@@ -190,9 +173,8 @@ class AuthViewModel @Inject constructor(
                 return@launch
             }
             
-            // If user doesn't exist, sign up first (Google email acts as recovery email fallback)
-            val recoveryEmail = if (email.lowercase().endsWith("@gmail.com")) email else "${email.substringBefore("@")}@gmail.com"
-            val signUpResult = repository.signUp(name, email, "", password, recoveryEmail)
+            // If user doesn't exist, sign up first
+            val signUpResult = repository.signUp(name, email, "", password)
             signUpResult.onSuccess { user ->
                 _state.update { it.copy(isLoading = false, user = user, isLoggedIn = true) }
             }.onFailure { error ->
@@ -242,43 +224,43 @@ class AuthViewModel @Inject constructor(
         return error.message ?: defaultMessage
     }
 
-    fun recoverPassword() {
+    fun requestPasswordReset() {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
-            val recoveryEmail = _state.value.recoveryEmail.trim()
+            val resetEmail = _state.value.resetEmail.trim()
 
-            if (recoveryEmail.isBlank() || !recoveryEmail.lowercase().endsWith("@gmail.com")) {
+            if (!isValidEmail(resetEmail)) {
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        error = "Please provide a valid personal recovery email (e.g., name@gmail.com) registered with your account."
+                        error = "Please enter a valid email address registered with your account."
                     )
                 }
                 return@launch
             }
 
-            val result = repository.recoverPassword(recoveryEmail)
+            val result = repository.requestPasswordReset(resetEmail)
             result.onSuccess { info ->
                 _state.update {
                     it.copy(
                         isLoading = false,
                         isForgotPasswordSuccess = true,
-                        email = info.universityEmail,
-                        recoveryEmail = info.recoveryEmail,
-                        recoveryCode = info.verificationCode,
+                        email = info.email,
+                        resetEmail = info.email,
+                        resetVerificationCode = info.verificationCode,
                         isCodeVerified = false,
                         enteredCode = ""
                     )
                 }
             }.onFailure { error ->
-                _state.update { it.copy(isLoading = false, error = getUserFriendlyErrorMessage(error, "Failed to initiate password recovery")) }
+                _state.update { it.copy(isLoading = false, error = getUserFriendlyErrorMessage(error, "Failed to initiate password reset")) }
             }
         }
     }
 
-    fun verifyRecoveryCode() {
+    fun verifyResetCode() {
         val entered = _state.value.enteredCode.trim()
-        val code = _state.value.recoveryCode.trim()
+        val code = _state.value.resetVerificationCode.trim()
         if (entered.length == 6 && entered == code) {
             _state.update { it.copy(isCodeVerified = true, error = null) }
         } else {
@@ -289,7 +271,7 @@ class AuthViewModel @Inject constructor(
     fun updatePasswordInDatabase() {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
-            val email = _state.value.email.trim()
+            val email = _state.value.resetEmail.ifBlank { _state.value.email }.trim()
             val newPass = _state.value.newPasswordText
             val confirmPass = _state.value.confirmNewPasswordText
 
@@ -311,8 +293,8 @@ class AuthViewModel @Inject constructor(
                             isLoading = false,
                             isForgotPasswordSuccess = false,
                             isCodeVerified = false,
-                            recoveryEmail = "",
-                            recoveryCode = "",
+                            resetEmail = "",
+                            resetVerificationCode = "",
                             enteredCode = "",
                             newPasswordText = "",
                             confirmNewPasswordText = "",
@@ -335,8 +317,8 @@ class AuthViewModel @Inject constructor(
             it.copy(
                 isForgotPasswordSuccess = false,
                 isCodeVerified = false,
-                recoveryEmail = "",
-                recoveryCode = "",
+                resetEmail = "",
+                resetVerificationCode = "",
                 enteredCode = "",
                 newPasswordText = "",
                 confirmNewPasswordText = ""

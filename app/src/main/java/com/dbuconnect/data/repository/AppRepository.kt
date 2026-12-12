@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -63,8 +64,8 @@ class AppRepository @Inject constructor(
         return result
     }
 
-    suspend fun signUp(name: String, email: String, phone: String, password: String, recoveryEmail: String): Result<User> {
-        val result = api.signUp(name, email, phone, password, recoveryEmail)
+    suspend fun signUp(name: String, email: String, phone: String, password: String): Result<User> {
+        val result = api.signUp(name, email, phone, password)
         result.onSuccess { user ->
             userDao.insertUser(user)
             dataStore.setLoggedIn(true, user.id)
@@ -73,20 +74,12 @@ class AppRepository @Inject constructor(
         return result
     }
 
-    suspend fun recoverPassword(recoveryEmail: String): Result<com.dbuconnect.data.api.PasswordRecoveryInfo> {
-        return api.recoverPassword(recoveryEmail)
+    suspend fun requestPasswordReset(email: String): Result<com.dbuconnect.data.api.PasswordResetInfo> {
+        return api.requestPasswordReset(email)
     }
 
-    suspend fun getRecoveryEmail(uniEmail: String): Result<String> {
-        return api.getRecoveryEmail(uniEmail)
-    }
-
-    suspend fun getUniversityEmailByRecovery(recoveryEmail: String): Result<String> {
-        return api.getUniversityEmailByRecovery(recoveryEmail)
-    }
-
-    suspend fun resetUserPassword(uniEmail: String, newPassword: String): Result<Boolean> {
-        return api.resetUserPassword(uniEmail, newPassword)
+    suspend fun resetUserPassword(email: String, newPassword: String): Result<Boolean> {
+        return api.resetUserPassword(email, newPassword)
     }
 
     suspend fun logout() {
@@ -262,6 +255,7 @@ class AppRepository @Inject constructor(
     }
 
     fun observeEvents(): Flow<List<Event>> = eventDao.observeEvents()
+        .map { events -> partitionAndSortEvents(events).allOrdered }
 
     suspend fun createEvent(event: Event): Result<Event> {
         val result = api.createEvent(event)
