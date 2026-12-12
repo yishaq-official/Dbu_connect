@@ -319,6 +319,10 @@ class MockApiService @Inject constructor() : DBUApiService {
         delay(1200)
 
         val isAdmin = email.lowercase() == "admin@dbu.edu.et"
+        // Issue #12 demo toggle: an email starting with "incomplete" (e.g. incomplete@gmail.com)
+        // signs in with only the required fields filled, so the completeness nudge shows (40%).
+        // New sign-ups are also incomplete by default (see signUp below).
+        val isDemoIncomplete = !isAdmin && email.trim().lowercase().startsWith("incomplete")
 
         return Result.success(
             User(
@@ -327,9 +331,15 @@ class MockApiService @Inject constructor() : DBUApiService {
                 age = 21,
                 department = "Computer Science",
                 year = 3,
-                bio = if (isAdmin) "DBU Connect Administrator" else "Love coding and campus life!",
-                photos = listOf("https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400"),
-                interests = listOf("Coffee", "Sports", "Music", "Studying", "Volunteering"),
+                bio = when {
+                    isAdmin -> "DBU Connect Administrator"
+                    isDemoIncomplete -> ""
+                    else -> "Love coding and campus life!"
+                },
+                photos = if (isDemoIncomplete) emptyList()
+                    else listOf("https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400"),
+                interests = if (isDemoIncomplete) emptyList()
+                    else listOf("Coffee", "Sports", "Music", "Studying", "Volunteering"),
                 intent = "Friends",
                 email = email,
                 isProfileComplete = true,

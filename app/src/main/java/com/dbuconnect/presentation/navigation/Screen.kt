@@ -26,7 +26,11 @@ sealed class Screen(val route: String) {
         fun createRoute(eventId: String) = "event/$eventId"
     }
     data object Profile : Screen("profile")
-    data object EditProfile : Screen("edit_profile")
+    data object EditProfile : Screen("edit_profile") {
+        // Issue #12: optional step argument; plain "edit_profile" still matches (step = 0)
+        const val ROUTE_PATTERN = "edit_profile?step={step}"
+        fun createRoute(step: Int) = "edit_profile?step=$step"
+    }
     data object Settings : Screen("settings")
     data object Notifications : Screen("notifications")
     data object MatchSuccess : Screen("match_success/{matchId}") {

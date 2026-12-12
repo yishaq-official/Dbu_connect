@@ -41,6 +41,7 @@ import com.dbuconnect.presentation.components.DBUChip
 import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.components.PrimaryButton
 import com.dbuconnect.presentation.components.ProfileGateDialog
+import com.dbuconnect.presentation.components.ProfileNudgeBanner
 import com.dbuconnect.presentation.components.SecondaryButton
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
@@ -56,6 +57,8 @@ fun DiscoverScreen(
     onNavigateToNotifications: () -> Unit,
     // Issue #8: opens profile setup from the limited-browsing prompt
     onCompleteProfile: () -> Unit = {},
+    // Issue #12: opens Edit Profile at the step with the first missing field
+    onImproveProfile: (step: Int) -> Unit = { onCompleteProfile() },
     viewModel: DiscoverViewModel = hiltViewModel(),
     notificationsViewModel: NotificationsViewModel = hiltViewModel()
 ) {
@@ -178,6 +181,9 @@ fun DiscoverScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            // Issue #12: non-blocking completeness nudge (hidden at 100% or when dismissed)
+            ProfileNudgeBanner(onOpenEditProfile = onImproveProfile)
+
             if (hasActiveFilters) {
                 ActiveFiltersStrip(
                     filters = filters,

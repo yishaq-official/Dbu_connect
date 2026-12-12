@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.dbuconnect.presentation.components.DBUChip
+import com.dbuconnect.presentation.components.ProfileNudgeBanner
 import com.dbuconnect.presentation.screens.onboarding.DBULogo
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.ProfileViewModel
@@ -33,6 +34,8 @@ import com.dbuconnect.data.api.getValidPhotoUrl
 fun ProfileScreen(
     onNavigateToEditProfile: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    // Issue #12: opens Edit Profile at the step with the first missing field
+    onImproveProfile: (step: Int) -> Unit = { onNavigateToEditProfile() },
     onLogout: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
@@ -131,7 +134,12 @@ fun ProfileScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Issue #12: non-blocking completeness nudge (hidden at 100% or when dismissed)
+        ProfileNudgeBanner(onOpenEditProfile = onImproveProfile)
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Menu items
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {

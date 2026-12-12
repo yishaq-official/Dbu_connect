@@ -1,5 +1,6 @@
 package com.dbuconnect.presentation.viewmodels
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dbuconnect.data.models.*
@@ -46,15 +47,25 @@ const val PHOTO_SLOT_COUNT = 4
 /** Issue #7: 0 = About you (required), 1 = Photos & interests (optional), 2 = Privacy (optional). */
 const val PROFILE_SETUP_STEP_COUNT = 3
 
-private fun collegeForDepartment(department: String): String =
+/** Issue #12: optional Edit Profile route argument with the step to open. */
+const val EDIT_PROFILE_STEP_ARG = "step"
+
+internal fun collegeForDepartment(department: String): String =
     collegesDepartments.entries.find { it.value.contains(department) }?.key ?: ""
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
-    private val repository: AppRepository
+    private val repository: AppRepository,
+    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(ProfileState())
+    // Issue #12: the completeness nudge can open Edit Profile at the step with the first missing field
+    private val _state = MutableStateFlow(
+        ProfileState(
+            setupStep = (savedStateHandle.get<Int>(EDIT_PROFILE_STEP_ARG) ?: 0)
+                .coerceIn(0, PROFILE_SETUP_STEP_COUNT - 1)
+        )
+    )
     val state: StateFlow<ProfileState> = _state.asStateFlow()
 
     init {
