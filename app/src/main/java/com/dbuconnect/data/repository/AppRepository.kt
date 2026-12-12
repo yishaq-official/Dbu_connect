@@ -12,6 +12,24 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Fetches incoming likes from [remote] and mirrors them into the Room cache.
+ * If the remote call fails, falls back to the cached list (when there is one).
+ */
+internal suspend fun fetchIncomingLikesWithCache(
+    remote: suspend () -> Result<List<ProfileCard>>,
+    cache: IncomingLikeDao
+): Result<List<ProfileCard>> {
+    val result = remote()
+    result.onSuccess { incoming ->
+        cache.deleteAll()
+        cache.insertAll(incoming.mapIndexed { index, card -> card.toIncomingLike(index) })
+    }
+    if (result.isSuccess) return result
+    val cached = cache.getAll().map { it.toProfileCard() }
+    return if (cached.isNotEmpty()) Result.success(cached) else result
+}
+
 interface DiscoverRepository {
     val filterSettings: Flow<FilterSettings>
     suspend fun getDiscoverCards(): Result<List<ProfileCard>>
@@ -31,7 +49,8 @@ class AppRepository @Inject constructor(
     private val matchDao: MatchDao,
     private val messageDao: MessageDao,
     private val eventDao: EventDao,
-    private val notificationDao: NotificationDao
+    private val notificationDao: NotificationDao,
+    private val incomingLikeDao: IncomingLikeDao
 ) : DiscoverRepository {
     // Auth
     suspend fun login(email: String, password: String): Result<User> {
@@ -79,6 +98,7 @@ class AppRepository @Inject constructor(
         eventDao.deleteAll()
         profileCardDao.deleteAll()
         notificationDao.deleteAll()
+        incomingLikeDao.deleteAll()
     }
 
     val isLoggedIn: Flow<Boolean> = dataStore.isLoggedIn
@@ -122,7 +142,10 @@ class AppRepository @Inject constructor(
     }
 
     override suspend fun getPeopleWhoLikedYou(): Result<List<ProfileCard>> {
-        val result = api.getPeopleWhoLikedYou()
+        val result = fetchIncomingLikesWithCache(
+            remote = { api.getPeopleWhoLikedYou() },
+            cache = incomingLikeDao
+        )
         return result.map { incoming ->
             val matchedUserIds = matchDao.observeMatches()
                 .first()
@@ -138,6 +161,7 @@ class AppRepository @Inject constructor(
         val result = api.likeProfile(card.userId)
         result.onSuccess { match ->
             profileCardDao.deleteCard(card.id)
+            incomingLikeDao.deleteByUserId(card.userId)
             match?.let { matchDao.insertMatch(it) }
         }
         return result
@@ -147,6 +171,7 @@ class AppRepository @Inject constructor(
         val result = api.likeProfile(userId)
         result.onSuccess { match ->
             profileCardDao.deleteCardByUserId(userId)
+            incomingLikeDao.deleteByUserId(userId)
             match?.let { matchDao.insertMatch(it) }
         }
         return result
@@ -156,6 +181,7 @@ class AppRepository @Inject constructor(
         val result = api.passProfile(card.userId)
         result.onSuccess {
             profileCardDao.deleteCard(card.id)
+            incomingLikeDao.deleteByUserId(card.userId)
         }
         return result
     }
@@ -164,6 +190,7 @@ class AppRepository @Inject constructor(
         val result = api.passProfile(userId)
         result.onSuccess {
             profileCardDao.deleteCardByUserId(userId)
+            incomingLikeDao.deleteByUserId(userId)
         }
         return result
     }

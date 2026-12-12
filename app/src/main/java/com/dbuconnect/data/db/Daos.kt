@@ -47,6 +47,21 @@ interface ProfileCardDao {
 }
 
 @Dao
+interface IncomingLikeDao {
+    @Query("SELECT * FROM incoming_likes ORDER BY position ASC")
+    suspend fun getAll(): List<IncomingLike>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(likes: List<IncomingLike>)
+
+    @Query("DELETE FROM incoming_likes WHERE userId = :userId")
+    suspend fun deleteByUserId(userId: String)
+
+    @Query("DELETE FROM incoming_likes")
+    suspend fun deleteAll()
+}
+
+@Dao
 interface MatchDao {
     @Query("SELECT * FROM matches ORDER BY createdAt DESC")
     fun observeMatches(): Flow<List<Match>>
