@@ -20,7 +20,9 @@ data class ChatState(
     val messageText: String = "",
     val isLoading: Boolean = true,
     val actionMessage: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    // Issue #8: limited-browsing users must complete their profile to chat
+    val showProfileGate: Boolean = false
 )
 
 @HiltViewModel
@@ -99,6 +101,16 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    private suspend fun isGatedByIncompleteProfile(): Boolean {
+        if (repository.isProfileComplete.first()) return false
+        _state.update { it.copy(showProfileGate = true) }
+        return true
+    }
+
+    fun dismissProfileGate() {
+        _state.update { it.copy(showProfileGate = false) }
+    }
+
     fun updateMessageText(text: String) {
         _state.update { it.copy(messageText = text) }
     }
@@ -108,6 +120,8 @@ class ChatViewModel @Inject constructor(
         if (text.isEmpty()) return
 
         viewModelScope.launch {
+            // Keep the typed text so it isn't lost while they finish their profile
+            if (isGatedByIncompleteProfile()) return@launch
             _state.update { it.copy(messageText = "") }
             val result = repository.sendMessage(matchId, text)
             // Issue #15: update match last message locally for immediate UI feedback
@@ -119,6 +133,7 @@ class ChatViewModel @Inject constructor(
 
     fun sendQuickPrompt(prompt: String) {
         viewModelScope.launch {
+            if (isGatedByIncompleteProfile()) return@launch
             repository.sendMessage(matchId, prompt)
         }
     }

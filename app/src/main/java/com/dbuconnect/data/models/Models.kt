@@ -35,6 +35,49 @@ data class ProfileCard(
     val intent: String = ""
 )
 
+/** Cached "People Who Liked You" entry; [position] preserves the server ordering (newest first). */
+@Entity(tableName = "incoming_likes")
+data class IncomingLike(
+    @PrimaryKey val userId: String,
+    val cardId: String,
+    val photoUrl: String,
+    val name: String,
+    val age: Int,
+    val department: String,
+    val year: Int,
+    val interests: List<String>,
+    val bio: String,
+    val intent: String,
+    val position: Int
+) {
+    fun toProfileCard(): ProfileCard = ProfileCard(
+        id = cardId,
+        userId = userId,
+        photoUrl = photoUrl,
+        name = name,
+        age = age,
+        department = department,
+        year = year,
+        interests = interests,
+        bio = bio,
+        intent = intent
+    )
+}
+
+fun ProfileCard.toIncomingLike(position: Int): IncomingLike = IncomingLike(
+    userId = userId,
+    cardId = id,
+    photoUrl = photoUrl,
+    name = name,
+    age = age,
+    department = department,
+    year = year,
+    interests = interests,
+    bio = bio,
+    intent = intent,
+    position = position
+)
+
 @Entity(tableName = "matches")
 data class Match(
     @PrimaryKey val id: String,
@@ -91,7 +134,7 @@ data class PrivacySettings(
 
 data class FilterSettings(
     val departments: List<String> = emptyList(),
-    val yearRange: IntRange = 1..5,
+    val yearRange: IntRange = 1..8,
     val intent: String = ""
 )
 

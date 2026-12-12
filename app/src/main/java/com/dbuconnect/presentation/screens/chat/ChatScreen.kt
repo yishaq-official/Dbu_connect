@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.dbuconnect.data.models.Message
+import com.dbuconnect.presentation.components.ProfileGateDialog
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.ChatViewModel
 
@@ -34,6 +35,8 @@ import com.dbuconnect.presentation.viewmodels.ChatViewModel
 fun ChatScreen(
     onBack: () -> Unit,
     onStartVideoCall: (String) -> Unit,
+    // Issue #8: opens profile setup from the limited-browsing prompt
+    onCompleteProfile: () -> Unit = {},
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -48,6 +51,17 @@ fun ChatScreen(
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.size - 1)
         }
+    }
+
+    if (state.showProfileGate) {
+        ProfileGateDialog(
+            actionDescription = "start chatting",
+            onCompleteProfile = {
+                viewModel.dismissProfileGate()
+                onCompleteProfile()
+            },
+            onDismiss = { viewModel.dismissProfileGate() }
+        )
     }
 
     LaunchedEffect(state.actionMessage, state.error) {

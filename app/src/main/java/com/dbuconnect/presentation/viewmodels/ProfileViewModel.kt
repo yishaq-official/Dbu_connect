@@ -1,9 +1,12 @@
 package com.dbuconnect.presentation.viewmodels
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dbuconnect.data.models.*
 import com.dbuconnect.data.repository.AppRepository
+import com.dbuconnect.presentation.screens.setup.collegesDepartments
+import com.dbuconnect.presentation.screens.setup.getDepartmentDuration
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -26,19 +29,43 @@ data class ProfileState(
     val editInterests: List<String> = emptyList(),
     val editPhotos: List<String> = emptyList(),
 
+    // Issue #7: setup form state lives here so it survives rotation
+    val setupStep: Int = 0,
+    val selectedCollege: String = "",
+    val photoSlots: List<String?> = List(PHOTO_SLOT_COUNT) { null },
+
     // Validation errors
     val nameError: String? = null,
+    val collegeError: String? = null,
     val departmentError: String? = null,
     val yearError: String? = null,
     val photosError: String? = null
 )
 
+const val PHOTO_SLOT_COUNT = 4
+
+/** Issue #7: 0 = About you (required), 1 = Photos & interests (optional), 2 = Privacy (optional). */
+const val PROFILE_SETUP_STEP_COUNT = 3
+
+/** Issue #12: optional Edit Profile route argument with the step to open. */
+const val EDIT_PROFILE_STEP_ARG = "step"
+
+internal fun collegeForDepartment(department: String): String =
+    collegesDepartments.entries.find { it.value.contains(department) }?.key ?: ""
+
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
-    private val repository: AppRepository
+    private val repository: AppRepository,
+    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(ProfileState())
+    // Issue #12: the completeness nudge can open Edit Profile at the step with the first missing field
+    private val _state = MutableStateFlow(
+        ProfileState(
+            setupStep = (savedStateHandle.get<Int>(EDIT_PROFILE_STEP_ARG) ?: 0)
+                .coerceIn(0, PROFILE_SETUP_STEP_COUNT - 1)
+        )
+    )
     val state: StateFlow<ProfileState> = _state.asStateFlow()
 
     init {
@@ -54,8 +81,11 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
             val user = repository.getCurrentUser()
+            val photos = user?.photos.orEmpty().take(PHOTO_SLOT_COUNT)
             _state.update {
                 it.copy(
+                    selectedCollege = it.selectedCollege.ifBlank { collegeForDepartment(user?.department.orEmpty()) },
+                    photoSlots = photos + List(PHOTO_SLOT_COUNT - photos.size) { null },
                     isLoading = false,
                     user = user,
                     editName = user?.name ?: "",
@@ -72,7 +102,39 @@ class ProfileViewModel @Inject constructor(
 
     fun updateName(name: String) { _state.update { it.copy(editName = name, nameError = null) } }
     fun updateBio(bio: String) { _state.update { it.copy(editBio = bio) } }
-    fun updateDepartment(dept: String) { _state.update { it.copy(editDepartment = dept, departmentError = null) } }
+    fun updateDepartment(dept: String) {
+        _state.update {
+            val maxYear = getDepartmentDuration(dept)
+            it.copy(
+                editDepartment = dept,
+                editYear = if (dept.isNotBlank() && it.editYear > maxYear) maxYear else it.editYear,
+                departmentError = null
+            )
+        }
+    }
+
+    fun selectCollege(college: String) {
+        _state.update {
+            if (college == it.selectedCollege) it
+            else it.copy(selectedCollege = college, editDepartment = "", collegeError = null)
+        }
+    }
+
+    fun setPhotoSlot(index: Int, uri: String?) {
+        if (index !in 0 until PHOTO_SLOT_COUNT) return
+        _state.update { it.copy(photoSlots = it.photoSlots.toMutableList().also { slots -> slots[index] = uri }) }
+    }
+
+    /** Moves forward; leaving the required "About you" step validates it first. */
+    fun goToNextSetupStep() {
+        val step = _state.value.setupStep
+        if (step == 0 && !validateProfile()) return
+        _state.update { it.copy(setupStep = (step + 1).coerceAtMost(PROFILE_SETUP_STEP_COUNT - 1)) }
+    }
+
+    fun goToPreviousSetupStep() {
+        _state.update { it.copy(setupStep = (it.setupStep - 1).coerceAtLeast(0)) }
+    }
     fun updateYear(year: Int) { _state.update { it.copy(editYear = year, yearError = null) } }
     fun updateAge(age: Int) { _state.update { it.copy(editAge = age) } }
     fun updatePhotos(photos: List<String>) { _state.update { it.copy(editPhotos = photos, photosError = null) } }
@@ -86,30 +148,36 @@ class ProfileViewModel @Inject constructor(
     }
 
     /**
-     * Validates required profile fields before save.
-     * Returns true if all required fields are filled.
+     * Validates required profile fields (issue #7) and shows inline errors.
+     * Returns true if name, college, department and year are filled in.
      */
     fun validateProfile(): Boolean {
         val current = _state.value
-        
-        if (current.editName.isBlank()) {
-            val nameVal = current.user?.name ?: "DBU Student"
-            updateName(nameVal)
+        val maxYear = if (current.editDepartment.isNotBlank()) getDepartmentDuration(current.editDepartment) else 8
+        val errors = validateRequiredProfileFields(
+            name = current.editName,
+            college = current.selectedCollege,
+            department = current.editDepartment,
+            year = current.editYear,
+            maxYear = maxYear
+        )
+        _state.update {
+            it.copy(
+                nameError = errors.name,
+                collegeError = errors.college,
+                departmentError = errors.department,
+                yearError = errors.year
+            )
         }
-        if (current.editDepartment.isBlank()) {
-            updateDepartment("Computer Science")
-        }
-        if (current.editYear < 1) {
-            updateYear(3)
-        }
-        if (current.editPhotos.isEmpty()) {
-            updatePhotos(listOf("https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=500"))
-        }
-
-        return true
+        return errors.isValid
     }
 
     fun saveProfile() {
+        if (!validateProfile()) {
+            // Send the user back to the required step so the inline errors are visible
+            _state.update { it.copy(setupStep = 0) }
+            return
+        }
         viewModelScope.launch {
             val current = _state.value
             val user = current.user?.copy(
@@ -119,7 +187,7 @@ class ProfileViewModel @Inject constructor(
                 year = current.editYear,
                 age = current.editAge,
                 interests = current.editInterests,
-                photos = current.editPhotos,
+                photos = current.photoSlots.filterNotNull(),
                 isProfileComplete = true
             ) ?: return@launch
 
@@ -130,6 +198,14 @@ class ProfileViewModel @Inject constructor(
             }.onFailure { error ->
                 _state.update { it.copy(isSaving = false, error = error.message, saveSuccess = false) }
             }
+        }
+    }
+
+    /** Issue #8: skip setup for now; likes and chat stay gated until the profile is complete. */
+    fun startLimitedBrowsing(onStarted: () -> Unit) {
+        viewModelScope.launch {
+            repository.startLimitedBrowsing()
+            onStarted()
         }
     }
 

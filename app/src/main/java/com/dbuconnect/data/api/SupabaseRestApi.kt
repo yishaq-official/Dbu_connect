@@ -1,6 +1,7 @@
 package com.dbuconnect.data.api
 
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Headers
 import retrofit2.http.PATCH
@@ -53,11 +54,20 @@ interface SupabaseRestApi {
     @POST("rest/v1/rpc/get_matches_for_current_user")
     suspend fun getMatchesForCurrentUser(@Body request: EmptyRequest = EmptyRequest()): List<MatchDto>
 
+    @POST("rest/v1/rpc/get_people_who_liked_me")
+    suspend fun getPeopleWhoLikedMe(@Body request: EmptyRequest = EmptyRequest()): List<IncomingLikeDto>
+
     @POST("rest/v1/rpc/like_profile")
     suspend fun likeProfile(@Body request: ProfileActionRequest): List<MatchDto>
 
     @POST("rest/v1/rpc/pass_profile")
     suspend fun passProfile(@Body request: ProfileActionRequest)
+
+    @DELETE("rest/v1/profile_actions")
+    suspend fun deleteProfileAction(
+        @Query("actor_id") actorFilter: String,
+        @Query("target_id") targetFilter: String
+    )
 
     @POST("rest/v1/rpc/update_privacy_settings")
     suspend fun updatePrivacy(@Body request: UpdatePrivacyRequest)

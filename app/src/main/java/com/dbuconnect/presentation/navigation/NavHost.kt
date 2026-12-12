@@ -42,6 +42,7 @@ import com.dbuconnect.data.models.NotificationType
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
 import com.dbuconnect.presentation.viewmodels.StartupViewModel
+import com.dbuconnect.presentation.viewmodels.EDIT_PROFILE_STEP_ARG
 
 @Composable
 private fun StartupRouterScreen(
@@ -56,7 +57,8 @@ private fun StartupRouterScreen(
         val destination = when {
             !state.onboardingCompleted -> Screen.Onboarding.route
             !state.isLoggedIn -> Screen.Login.route
-            !state.isProfileComplete -> Screen.ProfileSetup.route
+            // Issue #8: "Browse first" users go straight to Discover (limited mode)
+            !state.isProfileComplete && !state.isLimitedBrowsing -> Screen.ProfileSetup.route
             else -> Screen.Discover.route
         }
 
@@ -198,6 +200,12 @@ fun DBUConnectNavHost(
                         navController.navigate(Screen.Discover.route) {
                             popUpTo(Screen.ProfileSetup.route) { inclusive = true }
                         }
+                    },
+                    // Issue #8: limited browsing before full profile setup
+                    onBrowseFirst = {
+                        navController.navigate(Screen.Discover.route) {
+                            popUpTo(Screen.ProfileSetup.route) { inclusive = true }
+                        }
                     }
                 )
             }
@@ -217,7 +225,9 @@ fun DBUConnectNavHost(
                     onMatchFound = { matchId ->
                         navController.navigate(Screen.MatchSuccess.createRoute(matchId))
                     },
-                    onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) }
+                    onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) },
+                    onCompleteProfile = { navController.navigate(Screen.EditProfile.route) },
+                    onImproveProfile = { step -> navController.navigate(Screen.EditProfile.createRoute(step)) }
                 )
             }
 
@@ -276,7 +286,8 @@ fun DBUConnectNavHost(
                     onBack = { navController.popBackStack() },
                     onStartVideoCall = { matchId ->
                         navController.navigate(Screen.VideoCall.createRoute(matchId, true))
-                    }
+                    },
+                    onCompleteProfile = { navController.navigate(Screen.EditProfile.route) }
                 )
             }
 
@@ -299,15 +310,17 @@ fun DBUConnectNavHost(
                 arguments = listOf(navArgument("matchId") { type = NavType.StringType })
             ) { backStackEntry ->
                 val matchId = backStackEntry.arguments?.getString("matchId") ?: ""
-                // Get match name/photo from the DiscoverViewModel's last match result
-                // For now we pass the matchId and let the screen show data
+                // Issue #10: MatchSuccessViewModel loads both avatars from Room by matchId.
+                // Both actions land on Discover-or-Chat idempotently, so a double tap or
+                // back press can never pop Discover itself or reopen the celebration.
                 MatchSuccessScreen(
                     onSendMessage = {
                         navController.navigate(Screen.Chat.createRoute(matchId)) {
                             popUpTo(Screen.Discover.route)
+                            launchSingleTop = true
                         }
                     },
-                    onKeepBrowsing = { navController.popBackStack() }
+                    onKeepBrowsing = { navController.popBackStack(Screen.Discover.route, inclusive = false) }
                 )
             }
 
@@ -407,6 +420,7 @@ fun DBUConnectNavHost(
             composable(Screen.Profile.route) {
                 ProfileScreen(
                     onNavigateToEditProfile = { navController.navigate(Screen.EditProfile.route) },
+                    onImproveProfile = { step -> navController.navigate(Screen.EditProfile.createRoute(step)) },
                     onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                     onLogout = {
                         navController.navigate(Screen.Login.route) {
@@ -416,7 +430,16 @@ fun DBUConnectNavHost(
                 )
             }
 
-            composable(Screen.EditProfile.route) {
+            // Issue #12: optional "step" argument (defaults to 0) so the nudge can open the first missing field
+            composable(
+                route = Screen.EditProfile.ROUTE_PATTERN,
+                arguments = listOf(
+                    navArgument(EDIT_PROFILE_STEP_ARG) {
+                        type = NavType.IntType
+                        defaultValue = 0
+                    }
+                )
+            ) {
                 ProfileSetupScreen(
                     onComplete = { navController.popBackStack() },
                     onBack = { navController.popBackStack() }

@@ -6,6 +6,13 @@ This directory contains the SQL backend setup for DBU Connect.
 
 Apply `migrations/001_initial_backend.sql` in the Supabase SQL editor, or run it from a secure terminal with `psql`.
 
+Then apply the later migrations in order:
+
+- `migrations/002_notifications.sql` — in-app notifications table, RPC, and triggers
+- `migrations/003_people_who_liked_me.sql` — `get_people_who_liked_me()` RPC for the Discover "People Who Liked You" list
+
+Until 003 is applied, the app's "People Who Liked You" list stays empty in Supabase mode (it shows the last cached list, if any). Mock mode is unaffected.
+
 Do **not** put the Postgres connection string or database password in the Android app. The mobile app should only use:
 
 - `SUPABASE_URL`

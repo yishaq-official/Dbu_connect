@@ -41,7 +41,8 @@ object AppModule {
                 DBUDatabase.MIGRATION_2_3,
                 DBUDatabase.MIGRATION_3_4,
                 DBUDatabase.MIGRATION_4_5,
-                DBUDatabase.MIGRATION_5_6
+                DBUDatabase.MIGRATION_5_6,
+                DBUDatabase.MIGRATION_6_7
             )
             .build()
     }
@@ -66,6 +67,9 @@ object AppModule {
 
     @Provides
     fun provideStudyGroupDao(db: DBUDatabase): StudyGroupDao = db.studyGroupDao()
+
+    @Provides
+    fun provideIncomingLikeDao(db: DBUDatabase): IncomingLikeDao = db.incomingLikeDao()
 
     @Provides
     @Singleton

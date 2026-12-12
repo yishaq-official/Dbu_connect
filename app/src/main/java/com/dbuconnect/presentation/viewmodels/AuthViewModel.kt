@@ -23,6 +23,10 @@ data class AuthState(
     val confirmNewPasswordText: String = "",
     val isLoading: Boolean = false,
     val error: String? = null,
+    // Issue #7: inline, field-level validation errors
+    val nameError: String? = null,
+    val emailError: String? = null,
+    val passwordError: String? = null,
     val user: User? = null,
     val isLoggedIn: Boolean = false,
     val isSignUpMode: Boolean = false,
@@ -38,15 +42,15 @@ class AuthViewModel @Inject constructor(
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
     fun updateEmail(email: String) {
-        _state.update { it.copy(email = email, error = null) }
+        _state.update { it.copy(email = email, emailError = null, error = null) }
     }
 
     fun updatePassword(password: String) {
-        _state.update { it.copy(password = password, error = null) }
+        _state.update { it.copy(password = password, passwordError = null, error = null) }
     }
 
     fun updateName(name: String) {
-        _state.update { it.copy(name = name, error = null) }
+        _state.update { it.copy(name = name, nameError = null, error = null) }
     }
 
     fun updatePhone(phone: String) {
@@ -54,7 +58,9 @@ class AuthViewModel @Inject constructor(
     }
 
     fun toggleSignUpMode() {
-        _state.update { it.copy(isSignUpMode = !it.isSignUpMode, error = null) }
+        _state.update {
+            it.copy(isSignUpMode = !it.isSignUpMode, error = null, nameError = null, emailError = null, passwordError = null)
+        }
     }
 
     private fun isValidEmail(email: String): Boolean {
@@ -68,23 +74,10 @@ class AuthViewModel @Inject constructor(
             val email = _state.value.email.trim()
             val password = _state.value.password
 
-            if (!isValidEmail(email)) {
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        error = "Please enter a valid email address"
-                    )
-                }
-                return@launch
-            }
-
-            if (password.length < 6) {
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        error = "Password must be at least 6 characters"
-                    )
-                }
+            val emailError = EmailRules.error(email)
+            val passwordError = passwordError(password)
+            if (emailError != null || passwordError != null) {
+                _state.update { it.copy(isLoading = false, emailError = emailError, passwordError = passwordError) }
                 return@launch
             }
 
@@ -121,28 +114,13 @@ class AuthViewModel @Inject constructor(
             val password = _state.value.password
             val name = _state.value.name
 
-            // Validate name
-            if (name.isBlank()) {
-                _state.update { it.copy(isLoading = false, error = "Please enter your full name") }
-                return@launch
-            }
-
-            if (!isValidEmail(email)) {
+            // Issue #7: validate every field at once and show errors inline
+            val nameError = if (name.isBlank()) "Enter your full name" else null
+            val emailError = EmailRules.error(email)
+            val passwordError = passwordError(password)
+            if (nameError != null || emailError != null || passwordError != null) {
                 _state.update {
-                    it.copy(
-                        isLoading = false,
-                        error = "Please enter a valid email address"
-                    )
-                }
-                return@launch
-            }
-
-            if (password.length < 6) {
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        error = "Password must be at least 6 characters"
-                    )
+                    it.copy(isLoading = false, nameError = nameError, emailError = emailError, passwordError = passwordError)
                 }
                 return@launch
             }

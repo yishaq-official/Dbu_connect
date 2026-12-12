@@ -2,6 +2,7 @@ package com.dbuconnect.data.api
 
 import com.dbuconnect.data.models.*
 import kotlinx.coroutines.delay
+import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -9,6 +10,10 @@ import javax.inject.Singleton
 
 @Singleton
 class MockApiService @Inject constructor() : DBUApiService {
+
+    private val swipedUserIds = Collections.synchronizedSet(mutableSetOf<String>())
+    private val sessionMatchedUserIds = Collections.synchronizedSet(mutableSetOf<String>())
+    private val incomingLikeUserIds = setOf("user_4", "user_6", "user_8", "user_9")
 
     private val mockProfiles = listOf(
         ProfileCard(
@@ -314,6 +319,10 @@ class MockApiService @Inject constructor() : DBUApiService {
         delay(1200)
 
         val isAdmin = email.lowercase() == "admin@dbu.edu.et"
+        // Issue #12 demo toggle: an email starting with "incomplete" (e.g. incomplete@gmail.com)
+        // signs in with only the required fields filled, so the completeness nudge shows (40%).
+        // New sign-ups are also incomplete by default (see signUp below).
+        val isDemoIncomplete = !isAdmin && email.trim().lowercase().startsWith("incomplete")
 
         return Result.success(
             User(
@@ -322,9 +331,15 @@ class MockApiService @Inject constructor() : DBUApiService {
                 age = 21,
                 department = "Computer Science",
                 year = 3,
-                bio = if (isAdmin) "DBU Connect Administrator" else "Love coding and campus life!",
-                photos = listOf("https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400"),
-                interests = listOf("Coffee", "Sports", "Music", "Studying", "Volunteering"),
+                bio = when {
+                    isAdmin -> "DBU Connect Administrator"
+                    isDemoIncomplete -> ""
+                    else -> "Love coding and campus life!"
+                },
+                photos = if (isDemoIncomplete) emptyList()
+                    else listOf("https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400"),
+                interests = if (isDemoIncomplete) emptyList()
+                    else listOf("Coffee", "Sports", "Music", "Studying", "Volunteering"),
                 intent = "Friends",
                 email = email,
                 isProfileComplete = true,
@@ -382,6 +397,7 @@ class MockApiService @Inject constructor() : DBUApiService {
     override suspend fun getDiscoverCards(filters: FilterSettings): Result<List<ProfileCard>> {
         delay(800)
         val filtered = mockProfiles.filter { profile ->
+            profile.userId !in swipedUserIds &&
             (filters.intent.isBlank() || profile.intent == filters.intent) &&
             (filters.departments.isEmpty() || profile.department in filters.departments) &&
             (profile.year in filters.yearRange)
@@ -389,10 +405,24 @@ class MockApiService @Inject constructor() : DBUApiService {
         return Result.success(filtered)
     }
 
+    override suspend fun getPeopleWhoLikedYou(): Result<List<ProfileCard>> {
+        delay(300)
+        val existingMatchUserIds = mockMatches.map { it.userBId }.toSet()
+        val incoming = mockProfiles.filter { profile ->
+            profile.userId in incomingLikeUserIds &&
+                profile.userId !in swipedUserIds &&
+                profile.userId !in existingMatchUserIds &&
+                profile.userId !in sessionMatchedUserIds
+        }
+        return Result.success(incoming)
+    }
+
     override suspend fun likeProfile(userId: String): Result<Match?> {
         delay(500)
-        // 30% chance of match
-        return if (Math.random() < 0.3) {
+        swipedUserIds.add(userId)
+        val isIncomingLike = userId in incomingLikeUserIds
+        return if (isIncomingLike || Math.random() < 0.3) {
+            sessionMatchedUserIds.add(userId)
             val match = Match(
                 id = UUID.randomUUID().toString(),
                 userAId = "current_user",
@@ -410,7 +440,19 @@ class MockApiService @Inject constructor() : DBUApiService {
 
     override suspend fun passProfile(userId: String): Result<Unit> {
         delay(200)
+        swipedUserIds.add(userId)
         return Result.success(Unit)
+    }
+
+    override suspend fun undoSwipe(userId: String): Result<Unit> {
+        delay(150)
+        swipedUserIds.remove(userId)
+        return Result.success(Unit)
+    }
+
+    override fun resetSessionState() {
+        swipedUserIds.clear()
+        sessionMatchedUserIds.clear()
     }
 
     override suspend fun getMatches(): Result<List<Match>> {

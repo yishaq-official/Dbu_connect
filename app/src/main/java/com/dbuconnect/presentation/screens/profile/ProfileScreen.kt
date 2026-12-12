@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.dbuconnect.presentation.components.DBUChip
+import com.dbuconnect.presentation.components.ProfileNudgeBanner
 import com.dbuconnect.presentation.screens.onboarding.DBULogo
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.ProfileViewModel
@@ -33,6 +34,8 @@ import com.dbuconnect.data.api.getValidPhotoUrl
 fun ProfileScreen(
     onNavigateToEditProfile: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    // Issue #12: opens Edit Profile at the step with the first missing field
+    onImproveProfile: (step: Int) -> Unit = { onNavigateToEditProfile() },
     onLogout: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
@@ -109,8 +112,10 @@ fun ProfileScreen(
                 color = TextPrimary
             )
 
+            // Issue #8: limited-browsing users may not have a department yet
+            val department = state.user?.department.orEmpty()
             Text(
-                text = "${state.user?.department ?: "Department"} • Year ${state.user?.year ?: 1}",
+                text = if (department.isBlank()) "Profile not finished yet" else "$department • Year ${state.user?.year ?: 1}",
                 fontSize = 14.sp,
                 color = TextSecondary
             )
@@ -122,14 +127,19 @@ fun ProfileScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    state.user!!.interests.forEach { interest ->
+                    state.user?.interests.orEmpty().forEach { interest ->
                         DBUChip(label = interest, selected = true)
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Issue #12: non-blocking completeness nudge (hidden at 100% or when dismissed)
+        ProfileNudgeBanner(onOpenEditProfile = onImproveProfile)
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Menu items
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {

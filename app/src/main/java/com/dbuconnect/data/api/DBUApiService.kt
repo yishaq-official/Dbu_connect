@@ -13,8 +13,11 @@ interface DBUApiService {
     suspend fun requestPasswordReset(email: String): Result<PasswordResetInfo>
     suspend fun resetUserPassword(email: String, newPassword: String): Result<Boolean>
     suspend fun getDiscoverCards(filters: FilterSettings): Result<List<ProfileCard>>
+    suspend fun getPeopleWhoLikedYou(): Result<List<ProfileCard>>
     suspend fun likeProfile(userId: String): Result<Match?>
     suspend fun passProfile(userId: String): Result<Unit>
+    suspend fun undoSwipe(userId: String): Result<Unit>
+    fun resetSessionState() {}
     suspend fun getMatches(): Result<List<Match>>
     suspend fun getMessages(chatId: String): Result<List<Message>>
     suspend fun sendMessage(chatId: String, text: String): Result<Message>

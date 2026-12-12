@@ -26,6 +26,8 @@ import com.dbuconnect.presentation.components.PrimaryButton
 import com.dbuconnect.presentation.screens.onboarding.DBULogo
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.AuthViewModel
+import com.dbuconnect.presentation.viewmodels.EmailRules
+import com.dbuconnect.presentation.viewmodels.MIN_PASSWORD_LENGTH
 
 @Composable
 fun LoginScreen(
@@ -119,6 +121,8 @@ fun LoginScreen(
             leadingIcon = {
                 Icon(Icons.Outlined.Email, contentDescription = null, tint = TextSecondary)
             },
+            isError = state.emailError != null,
+            supportingText = state.emailError?.let { { Text(it, color = StatusError) } },
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = PrimaryGreen,
@@ -149,6 +153,8 @@ fun LoginScreen(
             leadingIcon = {
                 Icon(Icons.Outlined.Lock, contentDescription = null, tint = TextSecondary)
             },
+            isError = state.passwordError != null,
+            supportingText = state.passwordError?.let { { Text(it, color = StatusError) } },
             trailingIcon = {
                 IconButton(onClick = { passwordVisible = !passwordVisible }) {
                     Icon(
@@ -572,32 +578,44 @@ fun SignUpScreen(
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     // Full Name
+                    Text(
+                        text = "Fields marked * are required.",
+                        fontSize = 12.sp,
+                        color = TextTertiary
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
                     FormField(
-                        label = "Full Name",
+                        label = "Full Name *",
                         value = state.name,
                         onValueChange = { viewModel.updateName(it) },
                         placeholder = "John Doe",
-                        leadingIcon = Icons.Outlined.Person
+                        leadingIcon = Icons.Outlined.Person,
+                        error = state.nameError
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Account Email
                     FormField(
-                        label = "Email Address",
+                        label = "Email Address *",
                         value = state.email,
                         onValueChange = { viewModel.updateEmail(it) },
                         placeholder = "name@gmail.com",
                         leadingIcon = Icons.Outlined.Email,
-                        keyboardType = KeyboardType.Email
+                        keyboardType = KeyboardType.Email,
+                        error = state.emailError
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Use an email address you can access", 
-                        fontSize = 12.sp,
-                        color = TextTertiary
-                    )
+                    // Issue #7: explicit email rules, shown before the user submits
+                    if (state.emailError == null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = EmailRules.HINT,
+                            fontSize = 12.sp,
+                            color = TextTertiary
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -616,7 +634,7 @@ fun SignUpScreen(
 
                     // Password
                     Text(
-                        text = "Password",
+                        text = "Password *",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         color = TextPrimary
@@ -629,6 +647,13 @@ fun SignUpScreen(
                         placeholder = { Text("••••••••", color = TextTertiary) },
                         leadingIcon = {
                             Icon(Icons.Outlined.Lock, contentDescription = null, tint = TextSecondary)
+                        },
+                        isError = state.passwordError != null,
+                        supportingText = {
+                            Text(
+                                text = state.passwordError ?: "At least $MIN_PASSWORD_LENGTH characters",
+                                color = if (state.passwordError != null) StatusError else TextTertiary
+                            )
                         },
                         trailingIcon = {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
@@ -705,7 +730,8 @@ private fun FormField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     leadingIcon: ImageVector,
-    keyboardType: KeyboardType = KeyboardType.Text
+    keyboardType: KeyboardType = KeyboardType.Text,
+    error: String? = null
 ) {
     Text(
         text = label,
@@ -722,6 +748,8 @@ private fun FormField(
         leadingIcon = {
             Icon(leadingIcon, contentDescription = null, tint = TextSecondary)
         },
+        isError = error != null,
+        supportingText = error?.let { { Text(it, color = StatusError) } },
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = PrimaryGreen,
