@@ -23,8 +23,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -505,6 +507,13 @@ private fun SwipeableProfileCard(
     val rotation = offsetX / 40f
     val swipeThreshold = 300f
 
+    // Issue #9: light tick via LocalHapticFeedback, which respects the
+    // system's touch-feedback / vibration settings
+    val haptic = LocalHapticFeedback.current
+    val tick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    val likeWithHaptic = { tick(); onLike() }
+    val passWithHaptic = { tick(); onPass() }
+
     val animatedOffsetX by animateFloatAsState(
         targetValue = offsetX,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
@@ -550,7 +559,10 @@ private fun SwipeableProfileCard(
                         }
                     ) { change, dragAmount ->
                         change.consume()
+                        val wasPastThreshold = abs(offsetX) > swipeThreshold
                         offsetX += dragAmount
+                        // Tick once each time the drag crosses into LIKE / PASS territory
+                        if (!wasPastThreshold && abs(offsetX) > swipeThreshold) tick()
                     }
                 }
         ) {
@@ -571,17 +583,20 @@ private fun SwipeableProfileCard(
                             .clip(DbuCardDefaults.Shape)
                     )
 
-                    // Gradient overlay
+                    // Issue #9: bottom-to-top scrim. Clear over the top of the photo, then
+                    // darkening smoothly behind the name, department and bio so white text
+                    // stays readable on bright photos. Fixed black (not a theme colour) so it
+                    // gives the same contrast in light and dark mode.
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color.Black.copy(alpha = 0.2f),
-                                        Color.Black.copy(alpha = 0.85f)
-                                    )
+                                    0.0f to Color.Transparent,
+                                    0.40f to Color.Transparent,
+                                    0.60f to Color.Black.copy(alpha = 0.35f),
+                                    0.80f to Color.Black.copy(alpha = 0.70f),
+                                    1.0f to Color.Black.copy(alpha = 0.90f)
                                 )
                             )
                     )
@@ -717,7 +732,7 @@ private fun SwipeableProfileCard(
         ) {
             // Pass button
             OutlinedIconButton(
-                onClick = onPass,
+                onClick = passWithHaptic,
                 enabled = !isBusy,
                 modifier = Modifier
                     .size(72.dp)
@@ -740,7 +755,7 @@ private fun SwipeableProfileCard(
 
             // Super Like (star) - secondary size
             OutlinedIconButton(
-                onClick = { onLike() },
+                onClick = likeWithHaptic,
                 enabled = !isBusy,
                 modifier = Modifier.size(52.dp),
                 shape = CircleShape,
@@ -759,7 +774,7 @@ private fun SwipeableProfileCard(
 
             // Like button - primary emphasis
             FilledIconButton(
-                onClick = onLike,
+                onClick = likeWithHaptic,
                 enabled = !isBusy,
                 modifier = Modifier
                     .size(72.dp)
@@ -862,6 +877,8 @@ private fun ProfileDetailBottomSheet(
     onPass: () -> Unit,
     onLike: () -> Unit
 ) {
+    // Issue #9: same light tick as the main LIKE / PASS buttons
+    val haptic = LocalHapticFeedback.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -962,12 +979,18 @@ private fun ProfileDetailBottomSheet(
             ) {
                 SecondaryButton(
                     text = "Pass",
-                    onClick = onPass,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onPass()
+                    },
                     modifier = Modifier.weight(1f)
                 )
                 PrimaryButton(
                     text = "Like",
-                    onClick = onLike,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onLike()
+                    },
                     modifier = Modifier.weight(1f)
                 )
             }
