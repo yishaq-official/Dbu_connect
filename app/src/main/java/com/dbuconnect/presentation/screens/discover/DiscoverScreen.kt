@@ -454,6 +454,9 @@ private fun DiscoveryStatusBar(
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = if (likesYouCount > 0) "Liked You ($likesYouCount)" else "Liked You",
+                    // Explicit color: the theme typography would otherwise apply TextPrimary,
+                    // which turns near-white in dark mode on the fixed light-pink container
+                    color = if (likesYouCount > 0) AccentPink else TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
