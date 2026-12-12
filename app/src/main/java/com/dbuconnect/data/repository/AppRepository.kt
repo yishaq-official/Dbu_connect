@@ -16,6 +16,34 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Fetches incoming likes from [remote] and mirrors them into the Room cache.
+ * If the remote call fails, falls back to the cached list (when there is one).
+ */
+internal suspend fun fetchIncomingLikesWithCache(
+    remote: suspend () -> Result<List<ProfileCard>>,
+    cache: IncomingLikeDao
+): Result<List<ProfileCard>> {
+    val result = remote()
+    result.onSuccess { incoming ->
+        cache.deleteAll()
+        cache.insertAll(incoming.mapIndexed { index, card -> card.toIncomingLike(index) })
+    }
+    if (result.isSuccess) return result
+    val cached = cache.getAll().map { it.toProfileCard() }
+    return if (cached.isNotEmpty()) Result.success(cached) else result
+}
+
+interface DiscoverRepository {
+    val filterSettings: Flow<FilterSettings>
+    suspend fun getDiscoverCards(): Result<List<ProfileCard>>
+    suspend fun getPeopleWhoLikedYou(): Result<List<ProfileCard>>
+    suspend fun likeProfile(card: ProfileCard): Result<Match?>
+    suspend fun passProfile(card: ProfileCard): Result<Unit>
+    suspend fun undoSwipe(card: ProfileCard): Result<Unit>
+    suspend fun updateFilterSettings(settings: FilterSettings)
+}
+
 @Singleton
 class AppRepository @Inject constructor(
     private val api: DBUApiService,
@@ -26,8 +54,9 @@ class AppRepository @Inject constructor(
     private val messageDao: MessageDao,
     private val eventDao: EventDao,
     private val notificationDao: NotificationDao,
-    private val studyGroupDao: StudyGroupDao
-) {
+    private val studyGroupDao: StudyGroupDao,
+    private val incomingLikeDao: IncomingLikeDao
+) : DiscoverRepository {
     // Auth
     suspend fun login(email: String, password: String): Result<User> {
         val result = api.login(email, password)
@@ -58,6 +87,7 @@ class AppRepository @Inject constructor(
     }
 
     suspend fun logout() {
+        api.resetSessionState()
         dataStore.clearAll()
         userDao.deleteAll()
         matchDao.deleteAll()
@@ -66,6 +96,7 @@ class AppRepository @Inject constructor(
         profileCardDao.deleteAll()
         notificationDao.deleteAll()
         studyGroupDao.deleteAll()
+        incomingLikeDao.deleteAll()
     }
 
     val isLoggedIn: Flow<Boolean> = dataStore.isLoggedIn
@@ -98,7 +129,7 @@ class AppRepository @Inject constructor(
     }
 
     // Discover
-    suspend fun getDiscoverCards(): Result<List<ProfileCard>> {
+    override suspend fun getDiscoverCards(): Result<List<ProfileCard>> {
         val filters = dataStore.filterSettings.first()
         val result = api.getDiscoverCards(filters)
         result.onSuccess { cards ->
@@ -108,20 +139,66 @@ class AppRepository @Inject constructor(
         return result
     }
 
+    override suspend fun getPeopleWhoLikedYou(): Result<List<ProfileCard>> {
+        val result = fetchIncomingLikesWithCache(
+            remote = { api.getPeopleWhoLikedYou() },
+            cache = incomingLikeDao
+        )
+        return result.map { incoming ->
+            val matchedUserIds = matchDao.observeMatches()
+                .first()
+                .flatMap { listOf(it.userAId, it.userBId) }
+                .toSet()
+            incoming.filter { it.userId !in matchedUserIds }
+        }
+    }
+
     fun observeDiscoverCards(): Flow<List<ProfileCard>> = profileCardDao.observeCards()
 
-    suspend fun likeProfile(userId: String): Result<Match?> {
-        profileCardDao.deleteCard(userId)
-        val result = api.likeProfile(userId)
+    override suspend fun likeProfile(card: ProfileCard): Result<Match?> {
+        val result = api.likeProfile(card.userId)
         result.onSuccess { match ->
+            profileCardDao.deleteCard(card.id)
+            incomingLikeDao.deleteByUserId(card.userId)
             match?.let { matchDao.insertMatch(it) }
         }
         return result
     }
 
+    suspend fun likeProfile(userId: String): Result<Match?> {
+        val result = api.likeProfile(userId)
+        result.onSuccess { match ->
+            profileCardDao.deleteCardByUserId(userId)
+            incomingLikeDao.deleteByUserId(userId)
+            match?.let { matchDao.insertMatch(it) }
+        }
+        return result
+    }
+
+    override suspend fun passProfile(card: ProfileCard): Result<Unit> {
+        val result = api.passProfile(card.userId)
+        result.onSuccess {
+            profileCardDao.deleteCard(card.id)
+            incomingLikeDao.deleteByUserId(card.userId)
+        }
+        return result
+    }
+
     suspend fun passProfile(userId: String): Result<Unit> {
-        profileCardDao.deleteCard(userId)
-        return api.passProfile(userId)
+        val result = api.passProfile(userId)
+        result.onSuccess {
+            profileCardDao.deleteCardByUserId(userId)
+            incomingLikeDao.deleteByUserId(userId)
+        }
+        return result
+    }
+
+    override suspend fun undoSwipe(card: ProfileCard): Result<Unit> {
+        val result = api.undoSwipe(card.userId)
+        result.onSuccess {
+            profileCardDao.insertCard(card)
+        }
+        return result
     }
 
     // Matches
@@ -207,9 +284,9 @@ class AppRepository @Inject constructor(
     }
 
     // Filters
-    val filterSettings: Flow<FilterSettings> = dataStore.filterSettings
+    override val filterSettings: Flow<FilterSettings> = dataStore.filterSettings
 
-    suspend fun updateFilterSettings(settings: FilterSettings) {
+    override suspend fun updateFilterSettings(settings: FilterSettings) {
         dataStore.updateFilterSettings(settings)
     }
 

@@ -8,8 +8,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dbuconnect.data.models.*
 
 @Database(
-    entities = [User::class, ProfileCard::class, Match::class, Message::class, Event::class, Notification::class, StudyGroup::class],
-    version = 6,
+    entities = [User::class, ProfileCard::class, Match::class, Message::class, Event::class, Notification::class, StudyGroup::class, IncomingLike::class],
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -21,6 +21,7 @@ abstract class DBUDatabase : RoomDatabase() {
     abstract fun eventDao(): EventDao
     abstract fun notificationDao(): NotificationDao
     abstract fun studyGroupDao(): StudyGroupDao
+    abstract fun incomingLikeDao(): IncomingLikeDao
 
     companion object {
         /**
@@ -111,6 +112,27 @@ abstract class DBUDatabase : RoomDatabase() {
                         memberCount INTEGER NOT NULL,
                         maxMembers INTEGER NOT NULL,
                         isJoined INTEGER NOT NULL
+                    )"""
+                )
+            }
+        }
+
+        // Issue #5: cache for "People Who Liked You"
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS incoming_likes (
+                        userId TEXT NOT NULL PRIMARY KEY,
+                        cardId TEXT NOT NULL,
+                        photoUrl TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        age INTEGER NOT NULL,
+                        department TEXT NOT NULL,
+                        year INTEGER NOT NULL,
+                        interests TEXT NOT NULL,
+                        bio TEXT NOT NULL,
+                        intent TEXT NOT NULL,
+                        position INTEGER NOT NULL
                     )"""
                 )
             }
