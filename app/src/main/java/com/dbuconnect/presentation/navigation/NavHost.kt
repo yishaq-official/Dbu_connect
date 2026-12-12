@@ -308,15 +308,17 @@ fun DBUConnectNavHost(
                 arguments = listOf(navArgument("matchId") { type = NavType.StringType })
             ) { backStackEntry ->
                 val matchId = backStackEntry.arguments?.getString("matchId") ?: ""
-                // Get match name/photo from the DiscoverViewModel's last match result
-                // For now we pass the matchId and let the screen show data
+                // Issue #10: MatchSuccessViewModel loads both avatars from Room by matchId.
+                // Both actions land on Discover-or-Chat idempotently, so a double tap or
+                // back press can never pop Discover itself or reopen the celebration.
                 MatchSuccessScreen(
                     onSendMessage = {
                         navController.navigate(Screen.Chat.createRoute(matchId)) {
                             popUpTo(Screen.Discover.route)
+                            launchSingleTop = true
                         }
                     },
-                    onKeepBrowsing = { navController.popBackStack() }
+                    onKeepBrowsing = { navController.popBackStack(Screen.Discover.route, inclusive = false) }
                 )
             }
 

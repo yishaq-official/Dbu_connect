@@ -20,6 +20,10 @@ val AccentPink = Color(0xFFE11D48)
 val AccentPinkLight = Color(0xFFFDA4AF)
 val AccentPinkContainer = Color(0xFFFFF1F2)
 
+// Accent Gold - DBU green-and-gold celebration accents (issue #10)
+val AccentGold = Color(0xFFF2B705)
+val AccentGoldLight = Color(0xFFFFE08A)
+
 // Backgrounds
 val BackgroundPrimary: Color
     get() = if (isAppInDarkTheme) DarkBackground else Color(0xFFF8FAFC)
