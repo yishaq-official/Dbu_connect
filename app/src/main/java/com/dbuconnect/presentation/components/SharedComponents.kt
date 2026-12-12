@@ -159,6 +159,13 @@ fun DBUChip(
     )
 }
 
+@Deprecated(
+    message = "Use EmptyStateView for customizable icons, illustrations, and primary/secondary actions.",
+    replaceWith = ReplaceWith(
+        "EmptyStateView(title = title, description = description, primaryActionText = actionText, onPrimaryAction = onAction, modifier = modifier)",
+        "com.dbuconnect.presentation.components.EmptyStateView"
+    )
+)
 @Composable
 fun EmptyState(
     title: String,
@@ -167,57 +174,13 @@ fun EmptyState(
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Spacer(modifier = Modifier.height(48.dp))
-
-        // Icon placeholder
-        Surface(
-            modifier = Modifier.size(96.dp),
-            shape = RoundedCornerShape(50),
-            color = SurfaceMuted
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = null,
-                    modifier = Modifier.size(40.dp),
-                    tint = PrimaryGreen
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = TextPrimary
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
-
-        if (actionText != null && onAction != null) {
-            Spacer(modifier = Modifier.height(24.dp))
-            PrimaryButton(
-                text = actionText,
-                onClick = onAction,
-                modifier = Modifier.width(200.dp)
-            )
-        }
-    }
+    EmptyStateView(
+        title = title,
+        description = description,
+        modifier = modifier,
+        primaryActionText = actionText,
+        onPrimaryAction = onAction
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

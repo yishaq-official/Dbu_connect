@@ -9,7 +9,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -51,6 +54,7 @@ class AppRepository @Inject constructor(
     private val messageDao: MessageDao,
     private val eventDao: EventDao,
     private val notificationDao: NotificationDao,
+    private val studyGroupDao: StudyGroupDao,
     private val incomingLikeDao: IncomingLikeDao
 ) : DiscoverRepository {
     // Auth
@@ -91,6 +95,7 @@ class AppRepository @Inject constructor(
         eventDao.deleteAll()
         profileCardDao.deleteAll()
         notificationDao.deleteAll()
+        studyGroupDao.deleteAll()
         incomingLikeDao.deleteAll()
     }
 
@@ -257,6 +262,8 @@ class AppRepository @Inject constructor(
     fun observeEvents(): Flow<List<Event>> = eventDao.observeEvents()
         .map { events -> partitionAndSortEvents(events).allOrdered }
 
+    fun observeEvent(eventId: String): Flow<Event?> = eventDao.observeEvent(eventId)
+
     suspend fun createEvent(event: Event): Result<Event> {
         val result = api.createEvent(event)
         result.onSuccess { newEvent ->
@@ -265,13 +272,8 @@ class AppRepository @Inject constructor(
         return result
     }
 
-    suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event> {
-        val result = api.rsvpEvent(eventId, status)
-        result.onSuccess { event ->
-            eventDao.updateEvent(event)
-        }
-        return result
-    }
+    suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event> =
+        performOptimisticRsvp(eventId, status, eventDao, api)
 
     // Privacy
     val privacySettings: Flow<PrivacySettings> = dataStore.privacySettings
@@ -328,4 +330,38 @@ class AppRepository @Inject constructor(
         // Sync with remote server asynchronously
         return api.markMessagesAsRead(chatId, currentUserId)
     }
+}
+
+internal suspend fun performOptimisticRsvp(
+    eventId: String,
+    status: RsvpStatus,
+    eventDao: EventDao,
+    api: DBUApiService
+): Result<Event> {
+    val snapshot = eventDao.getEvent(eventId)
+    if (snapshot != null) {
+        eventDao.updateEvent(snapshot.withOptimisticRsvp(status))
+    }
+
+    val result = try {
+        api.rsvpEvent(eventId, status)
+    } catch (cancelled: CancellationException) {
+        if (snapshot != null) {
+            withContext(NonCancellable) {
+                eventDao.updateEvent(snapshot)
+            }
+        }
+        throw cancelled
+    } catch (t: Throwable) {
+        Result.failure(t)
+    }
+
+    result.onSuccess { authoritativeEvent ->
+        eventDao.insertEvents(listOf(authoritativeEvent))
+    }.onFailure {
+        if (snapshot != null) {
+            eventDao.updateEvent(snapshot)
+        }
+    }
+    return result
 }

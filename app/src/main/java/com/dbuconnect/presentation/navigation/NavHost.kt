@@ -26,7 +26,11 @@ import com.dbuconnect.presentation.screens.chat.ChatScreen
 import com.dbuconnect.presentation.screens.chat.VideoCallScreen
 import com.dbuconnect.presentation.screens.discover.DiscoverScreen
 import com.dbuconnect.presentation.screens.discover.FiltersScreen
-import com.dbuconnect.presentation.screens.events.EventsScreen
+import com.dbuconnect.presentation.screens.campus.CampusHubScreen
+import com.dbuconnect.presentation.screens.events.EventDetailScreen
+import com.dbuconnect.presentation.screens.studygroups.CreateStudyGroupScreen
+import com.dbuconnect.presentation.screens.studygroups.StudyGroupsScreen
+import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import com.dbuconnect.presentation.screens.matches.MatchSuccessScreen
 import com.dbuconnect.presentation.screens.matches.MatchesScreen
 import com.dbuconnect.presentation.screens.onboarding.OnboardingScreen
@@ -307,12 +311,89 @@ fun DBUConnectNavHost(
                 )
             }
 
-            // Events
-            composable(Screen.Events.route) {
-                EventsScreen(
+            // Events & Study Groups Campus Hub
+            composable(Screen.Events.route) { backStackEntry ->
+                val createdStudyGroupMessage by backStackEntry.savedStateHandle
+                    .getStateFlow<String?>(KEY_CREATED_STUDY_GROUP_MESSAGE, null)
+                    .collectAsState()
+
+                CampusHubScreen(
                     onNavigateToCreateEvent = {
                         navController.navigate(Screen.CreateEvent.route)
+                    },
+                    onNavigateToEditProfile = {
+                        navController.navigate(Screen.EditProfile.route)
+                    },
+                    onEventClick = { eventId ->
+                        navController.navigate(Screen.EventDetail.createRoute(eventId))
+                    },
+                    onNavigateToCreateStudyGroup = {
+                        navController.navigate(Screen.CreateStudyGroup.route)
+                    },
+                    createdStudyGroupMessage = createdStudyGroupMessage,
+                    onClearCreatedStudyGroupMessage = {
+                        backStackEntry.savedStateHandle.remove<String>(KEY_CREATED_STUDY_GROUP_MESSAGE)
                     }
+                )
+            }
+
+            // Direct Study Groups route
+            composable(Screen.StudyGroups.route) { backStackEntry ->
+                val createdStudyGroupMessage by backStackEntry.savedStateHandle
+                    .getStateFlow<String?>(KEY_CREATED_STUDY_GROUP_MESSAGE, null)
+                    .collectAsState()
+
+                StudyGroupsScreen(
+                    onBack = { navController.popBackStack() },
+                    onNavigateToEditProfile = {
+                        navController.navigate(Screen.EditProfile.route)
+                    },
+                    onNavigateToCreateStudyGroup = {
+                        navController.navigate(Screen.CreateStudyGroup.route)
+                    },
+                    createdGroupMessage = createdStudyGroupMessage,
+                    onClearCreatedGroupMessage = {
+                        backStackEntry.savedStateHandle.remove<String>(KEY_CREATED_STUDY_GROUP_MESSAGE)
+                    }
+                )
+            }
+
+            composable(Screen.CreateStudyGroup.route) {
+                CreateStudyGroupScreen(
+                    onBack = { navController.popBackStack() },
+                    onGroupCreated = { created ->
+                        val label = if (created.courseCode.isNotBlank()) {
+                            "${created.courseCode} • ${created.title}"
+                        } else {
+                            created.title
+                        }
+                        navController.previousBackStackEntry?.savedStateHandle?.set(
+                            KEY_CREATED_STUDY_GROUP_MESSAGE,
+                            "Created $label — you're a member!"
+                        )
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            composable(
+                route = Screen.EventDetail.route,
+                arguments = listOf(navArgument("eventId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val eventId = backStackEntry.arguments?.getString("eventId") ?: ""
+                val parentEntry = remember(backStackEntry) {
+                    runCatching { navController.getBackStackEntry(Screen.Events.route) }.getOrNull()
+                }
+                val eventsViewModel: EventsViewModel = if (parentEntry != null) {
+                    hiltViewModel(parentEntry)
+                } else {
+                    hiltViewModel()
+                }
+
+                EventDetailScreen(
+                    eventId = eventId,
+                    onBack = { navController.popBackStack() },
+                    viewModel = eventsViewModel
                 )
             }
 
@@ -356,3 +437,5 @@ fun DBUConnectNavHost(
         }
     }
 }
+
+private const val KEY_CREATED_STUDY_GROUP_MESSAGE = "created_study_group_message"

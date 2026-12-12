@@ -1,0 +1,179 @@
+package com.dbuconnect.data.repository
+
+import com.dbuconnect.data.api.DBUApiService
+import com.dbuconnect.data.datastore.AppDataStore
+import com.dbuconnect.data.db.StudyGroupDao
+import com.dbuconnect.data.models.StudyGroup
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Filters [groups] by optional [department], [courseQuery] (matched against courseCode, title, and
+ * description), and [joinedOnly], preserving joined-first alphabetical ordering.
+ */
+fun filterStudyGroups(
+    groups: List<StudyGroup>,
+    department: String? = null,
+    courseQuery: String = "",
+    joinedOnly: Boolean = false
+): List<StudyGroup> {
+    val normalizedDept = department?.trim().orEmpty()
+    val normalizedQuery = courseQuery.trim()
+
+    return groups
+        .filter { group ->
+            val matchesDepartment = normalizedDept.isEmpty() ||
+                group.department.equals(normalizedDept, ignoreCase = true)
+            val matchesQuery = normalizedQuery.isEmpty() ||
+                group.courseCode.contains(normalizedQuery, ignoreCase = true) ||
+                group.title.contains(normalizedQuery, ignoreCase = true) ||
+                group.description.contains(normalizedQuery, ignoreCase = true)
+            val matchesJoined = !joinedOnly || group.isJoined
+            matchesDepartment && matchesQuery && matchesJoined
+        }
+        .sortedWith(compareByDescending<StudyGroup> { it.isJoined }.thenBy { it.title.lowercase() })
+}
+
+/**
+ * Returns an optimistic copy of this [StudyGroup] for joining (`join = true`) or leaving
+ * (`join = false`), adjusting [memberCount] safely.
+ */
+fun StudyGroup.withOptimisticMembership(join: Boolean): StudyGroup = when {
+    join && !isJoined -> copy(isJoined = true, memberCount = memberCount + 1)
+    !join && isJoined -> copy(isJoined = false, memberCount = (memberCount - 1).coerceAtLeast(0))
+    else -> this
+}
+
+@Singleton
+class StudyGroupRepository @Inject constructor(
+    private val api: DBUApiService,
+    private val dataStore: AppDataStore,
+    private val studyGroupDao: StudyGroupDao
+) {
+    fun observeStudyGroups(
+        department: String? = null,
+        courseQuery: String = "",
+        joinedOnly: Boolean = false
+    ): Flow<List<StudyGroup>> = studyGroupDao.observeStudyGroups()
+        .map { groups ->
+            filterStudyGroups(
+                groups = groups,
+                department = department,
+                courseQuery = courseQuery,
+                joinedOnly = joinedOnly
+            )
+        }
+
+    fun observeStudyGroup(id: String): Flow<StudyGroup?> = studyGroupDao.observeStudyGroup(id)
+
+    suspend fun refreshStudyGroups(): Result<List<StudyGroup>> =
+        refreshStudyGroupsWithDao(studyGroupDao, api)
+
+    suspend fun createStudyGroup(
+        title: String,
+        courseCode: String,
+        department: String,
+        description: String,
+        meetingTime: String,
+        location: String,
+        maxMembers: Int = 8
+    ): Result<StudyGroup> {
+        val currentUserId = dataStore.userId.first().orEmpty()
+        val draft = StudyGroup(
+            id = "",
+            title = title.trim(),
+            courseCode = courseCode.trim().uppercase(),
+            department = department.trim(),
+            description = description.trim(),
+            meetingTime = meetingTime.trim(),
+            location = location.trim(),
+            creatorId = currentUserId,
+            memberCount = 1,
+            maxMembers = maxMembers.coerceIn(2, 100),
+            isJoined = true
+        )
+        return createStudyGroupWithDao(draft, studyGroupDao, api)
+    }
+
+    suspend fun joinStudyGroup(groupId: String): Result<StudyGroup> =
+        performStudyGroupMembershipUpdate(groupId, join = true, studyGroupDao = studyGroupDao, api = api)
+
+    suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup> =
+        performStudyGroupMembershipUpdate(groupId, join = false, studyGroupDao = studyGroupDao, api = api)
+
+    suspend fun toggleMembership(group: StudyGroup): Result<StudyGroup> =
+        if (group.isJoined) leaveStudyGroup(group.id) else joinStudyGroup(group.id)
+}
+
+internal suspend fun refreshStudyGroupsWithDao(
+    studyGroupDao: StudyGroupDao,
+    api: DBUApiService
+): Result<List<StudyGroup>> {
+    val result = api.getStudyGroups()
+    result.onSuccess { groups ->
+        studyGroupDao.deleteAll()
+        studyGroupDao.insertStudyGroups(groups)
+    }
+    return result
+}
+
+internal suspend fun createStudyGroupWithDao(
+    draft: StudyGroup,
+    studyGroupDao: StudyGroupDao,
+    api: DBUApiService
+): Result<StudyGroup> {
+    if (draft.title.isBlank() || draft.courseCode.isBlank() || draft.department.isBlank() ||
+        draft.meetingTime.isBlank() || draft.location.isBlank()
+    ) {
+        return Result.failure(IllegalArgumentException("Please fill in all required study group fields."))
+    }
+    val result = api.createStudyGroup(draft)
+    result.onSuccess { created ->
+        studyGroupDao.insertStudyGroups(listOf(created))
+    }
+    return result
+}
+
+internal suspend fun performStudyGroupMembershipUpdate(
+    groupId: String,
+    join: Boolean,
+    studyGroupDao: StudyGroupDao,
+    api: DBUApiService
+): Result<StudyGroup> {
+    val snapshot = studyGroupDao.getStudyGroup(groupId)
+    if (join && snapshot != null && !snapshot.isJoined && snapshot.memberCount >= snapshot.maxMembers) {
+        return Result.failure(IllegalStateException("This study group is already full."))
+    }
+
+    if (snapshot != null) {
+        studyGroupDao.updateStudyGroup(snapshot.withOptimisticMembership(join))
+    }
+
+    val result = try {
+        if (join) api.joinStudyGroup(groupId) else api.leaveStudyGroup(groupId)
+    } catch (cancelled: CancellationException) {
+        if (snapshot != null) {
+            withContext(NonCancellable) {
+                studyGroupDao.updateStudyGroup(snapshot)
+            }
+        }
+        throw cancelled
+    } catch (t: Throwable) {
+        Result.failure(t)
+    }
+
+    result.onSuccess { authoritative ->
+        studyGroupDao.insertStudyGroups(listOf(authoritative))
+    }.onFailure {
+        if (snapshot != null) {
+            studyGroupDao.updateStudyGroup(snapshot)
+        }
+    }
+    return result
+}

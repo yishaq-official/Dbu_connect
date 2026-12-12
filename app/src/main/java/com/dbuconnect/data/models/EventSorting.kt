@@ -1,5 +1,14 @@
 package com.dbuconnect.data.models
 
+import java.util.concurrent.TimeUnit
+
+enum class EventFilter(val label: String) {
+    ALL("All"),
+    THIS_WEEK("This Week"),
+    MY_DEPARTMENT("My Department"),
+    GOING("Going")
+}
+
 /**
  * Partitioned and chronologically sorted campus events.
  *
@@ -14,13 +23,65 @@ data class SortedEvents(
         get() = upcoming + past
 }
 
+private val DEPARTMENT_ALIASES: Map<String, List<String>> = mapOf(
+    "computer science" to listOf("cs", "computing"),
+    "software engineering" to listOf("se", "swe", "software"),
+    "information technology" to listOf("it"),
+    "information systems" to listOf("is"),
+    "electrical and computer engineering" to listOf("ece"),
+    "medicine (mbbs)" to listOf("medicine", "mbbs", "medical")
+)
+
+private val DEPARTMENT_STOP_WORDS = setOf("and", "the", "for", "of", "in")
+
 fun Event.effectiveEndTime(): Long = endTime ?: dateTime
+
+/**
+ * Returns a copy of this [Event] updated optimistically for [targetStatus],
+ * adjusting [attendeeCount] when transitioning into or out of [RsvpStatus.GOING].
+ */
+fun Event.withOptimisticRsvp(targetStatus: RsvpStatus): Event {
+    val delta = when {
+        rsvpStatus != RsvpStatus.GOING && targetStatus == RsvpStatus.GOING -> 1
+        rsvpStatus == RsvpStatus.GOING && targetStatus != RsvpStatus.GOING -> -1
+        else -> 0
+    }
+    return copy(
+        rsvpStatus = targetStatus,
+        attendeeCount = (attendeeCount + delta).coerceAtLeast(0)
+    )
+}
 
 fun Event.isPast(nowMillis: Long = System.currentTimeMillis()): Boolean =
     effectiveEndTime() < nowMillis
 
 fun Event.isOngoing(nowMillis: Long = System.currentTimeMillis()): Boolean =
     dateTime <= nowMillis && endTime != null && endTime >= nowMillis
+
+fun Event.isWithinNextSevenDays(nowMillis: Long = System.currentTimeMillis()): Boolean {
+    val weekEndMillis = nowMillis + TimeUnit.DAYS.toMillis(7)
+    return effectiveEndTime() >= nowMillis && dateTime <= weekEndMillis
+}
+
+fun Event.matchesDepartment(department: String?): Boolean {
+    val normalizedDept = department?.trim()?.lowercase().orEmpty()
+    if (normalizedDept.isBlank()) return false
+
+    val aliases = DEPARTMENT_ALIASES[normalizedDept].orEmpty()
+    val significantWords = normalizedDept
+        .split(Regex("[^a-z0-9]+"))
+        .filter { it.length >= 3 && it !in DEPARTMENT_STOP_WORDS }
+    val searchTerms = (listOf(normalizedDept) + aliases + significantWords).distinct()
+
+    if (tags.any { tag -> searchTerms.any { term -> tag.trim().equals(term, ignoreCase = true) } }) {
+        return true
+    }
+
+    val searchableBody = "${title.lowercase()} ${description.lowercase()}"
+    return searchTerms.any { term ->
+        Regex("\\b${Regex.escape(term)}\\b").containsMatchIn(searchableBody)
+    }
+}
 
 /**
  * Splits [events] into upcoming/ongoing vs. past events relative to [nowMillis],
@@ -35,4 +96,35 @@ fun partitionAndSortEvents(
         upcoming = upcoming.sortedWith(compareBy<Event> { it.dateTime }.thenBy { it.title }),
         past = past.sortedWith(compareByDescending<Event> { it.dateTime }.thenBy { it.title })
     )
+}
+
+/**
+ * Filters [events] by [filter], optional [selectedTag], and [userDepartment],
+ * then partitions and sorts the matching events chronologically.
+ */
+fun filterAndSortEvents(
+    events: List<Event>,
+    filter: EventFilter,
+    userDepartment: String?,
+    selectedTag: String? = null,
+    nowMillis: Long = System.currentTimeMillis()
+): SortedEvents {
+    if (filter == EventFilter.MY_DEPARTMENT && userDepartment.isNullOrBlank()) {
+        return SortedEvents(emptyList(), emptyList())
+    }
+
+    val filteredByPrimary = when (filter) {
+        EventFilter.ALL -> events
+        EventFilter.THIS_WEEK -> events.filter { it.isWithinNextSevenDays(nowMillis) }
+        EventFilter.MY_DEPARTMENT -> events.filter { it.matchesDepartment(userDepartment) }
+        EventFilter.GOING -> events.filter { it.rsvpStatus == RsvpStatus.GOING }
+    }
+
+    val filtered = if (selectedTag != null) {
+        filteredByPrimary.filter { it.tags.contains(selectedTag) }
+    } else {
+        filteredByPrimary
+    }
+
+    return partitionAndSortEvents(filtered, nowMillis)
 }

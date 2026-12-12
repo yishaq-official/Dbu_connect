@@ -68,6 +68,7 @@ class DiscoverScreenUiTest {
             messageDao = db.messageDao(),
             eventDao = db.eventDao(),
             notificationDao = db.notificationDao(),
+            studyGroupDao = db.studyGroupDao(),
             incomingLikeDao = db.incomingLikeDao()
         )
         discoverViewModel = DiscoverViewModel(repository)

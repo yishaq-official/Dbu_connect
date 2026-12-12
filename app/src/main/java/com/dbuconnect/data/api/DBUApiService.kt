@@ -32,4 +32,8 @@ interface DBUApiService {
     suspend fun getNotifications(): Result<List<Notification>>
     suspend fun markNotificationAsReadRemote(id: String): Result<Unit>
     suspend fun markAllNotificationsAsReadRemote(userId: String): Result<Unit>
+    suspend fun getStudyGroups(): Result<List<StudyGroup>>
+    suspend fun createStudyGroup(group: StudyGroup): Result<StudyGroup>
+    suspend fun joinStudyGroup(groupId: String): Result<StudyGroup>
+    suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup>
 }

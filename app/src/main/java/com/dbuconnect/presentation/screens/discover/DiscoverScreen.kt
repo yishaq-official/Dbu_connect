@@ -36,6 +36,7 @@ import com.dbuconnect.data.models.FilterSettings
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DBUChip
+import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.components.PrimaryButton
 import com.dbuconnect.presentation.components.SecondaryButton
 import com.dbuconnect.presentation.theme.*
@@ -540,8 +541,10 @@ private fun SwipeableProfileCard(
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(16.dp),
-                shadowElevation = 4.dp
+                shape = DbuCardDefaults.Shape,
+                color = DbuCardDefaults.containerColor(),
+                shadowElevation = DbuCardDefaults.FeaturedElevation,
+                border = DbuCardDefaults.border()
             ) {
                 Box {
                     AsyncImage(
@@ -550,7 +553,7 @@ private fun SwipeableProfileCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(DbuCardDefaults.Shape)
                     )
 
                     // Gradient overlay
@@ -594,7 +597,7 @@ private fun SwipeableProfileCard(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
-                            .padding(20.dp)
+                            .padding(DbuCardDefaults.FeaturedContentPadding)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

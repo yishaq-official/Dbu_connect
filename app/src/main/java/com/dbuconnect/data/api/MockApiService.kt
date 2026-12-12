@@ -484,9 +484,12 @@ class MockApiService @Inject constructor() : DBUApiService {
 
     override suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event> {
         delay(400)
-        val event = mockEvents.find { it.id == eventId }
-            ?: return Result.failure(Exception("Event not found"))
-        return Result.success(event.copy(rsvpStatus = status))
+        val index = mockEvents.indexOfFirst { it.id == eventId }
+        if (index == -1) return Result.failure(Exception("Event not found"))
+
+        val updated = mockEvents[index].withOptimisticRsvp(status)
+        mockEvents = mockEvents.toMutableList().apply { set(index, updated) }
+        return Result.success(updated)
     }
 
     override suspend fun updateProfile(user: User): Result<User> {
@@ -544,4 +547,135 @@ class MockApiService @Inject constructor() : DBUApiService {
     override suspend fun markNotificationAsReadRemote(id: String): Result<Unit> = Result.success(Unit)
 
     override suspend fun markAllNotificationsAsReadRemote(userId: String): Result<Unit> = Result.success(Unit)
+
+    private var mockStudyGroups = listOf(
+        StudyGroup(
+            id = "sg_1",
+            title = "Data Structures & Algorithms Prep",
+            courseCode = "CS204",
+            department = "Computer Science",
+            description = "Weekly problem-solving on trees, graphs, and dynamic programming ahead of midterms.",
+            meetingTime = "Mon & Wed • 4:00 PM",
+            location = "Main Library Room 204",
+            creatorId = "user_1",
+            memberCount = 5,
+            maxMembers = 8,
+            isJoined = true
+        ),
+        StudyGroup(
+            id = "sg_2",
+            title = "Software Architecture & Design Patterns",
+            courseCode = "SE302",
+            department = "Software Engineering",
+            description = "Reviewing MVVM, clean architecture, and UML case studies with past exam questions.",
+            meetingTime = "Tue & Thu • 3:30 PM",
+            location = "ICT Center Lab 2",
+            creatorId = "user_2",
+            memberCount = 4,
+            maxMembers = 10,
+            isJoined = false
+        ),
+        StudyGroup(
+            id = "sg_3",
+            title = "Signals & Systems Problem Solving",
+            courseCode = "ECE210",
+            department = "Electrical and Computer Engineering",
+            description = "Focused Fourier and Laplace transform practice group.",
+            meetingTime = "Wed & Fri • 2:00 PM",
+            location = "Engineering Block B-12",
+            creatorId = "user_3",
+            memberCount = 6,
+            maxMembers = 6,
+            isJoined = false
+        ),
+        StudyGroup(
+            id = "sg_4",
+            title = "Structural Analysis II Review",
+            courseCode = "CE305",
+            department = "Civil Engineering",
+            description = "Solving beam deflection, truss analysis, and indeterminate structure assignments together.",
+            meetingTime = "Sat • 10:00 AM",
+            location = "Engineering Study Hall 3",
+            creatorId = "user_4",
+            memberCount = 3,
+            maxMembers = 8,
+            isJoined = false
+        ),
+        StudyGroup(
+            id = "sg_5",
+            title = "Clinical Anatomy Peer Review",
+            courseCode = "MBBS201",
+            department = "Medicine (MBBS)",
+            description = "Flashcard drills and anatomy atlas review for second-year medical students.",
+            meetingTime = "Mon, Wed & Fri • 6:00 PM",
+            location = "Asrat Woldeyes Reading Hall",
+            creatorId = "user_0",
+            memberCount = 7,
+            maxMembers = 10,
+            isJoined = true
+        ),
+        StudyGroup(
+            id = "sg_6",
+            title = "Database Systems & SQL Lab",
+            courseCode = "IT204",
+            department = "Information Technology",
+            description = "Normalization exercises, indexing, and PostgreSQL query tuning practice.",
+            meetingTime = "Thu • 4:30 PM",
+            location = "ICT Center Lab 1",
+            creatorId = "user_5",
+            memberCount = 4,
+            maxMembers = 8,
+            isJoined = false
+        )
+    )
+
+    override suspend fun getStudyGroups(): Result<List<StudyGroup>> {
+        delay(500)
+        return Result.success(mockStudyGroups.sortedWith(compareByDescending<StudyGroup> { it.isJoined }.thenBy { it.title }))
+    }
+
+    override suspend fun createStudyGroup(group: StudyGroup): Result<StudyGroup> {
+        delay(600)
+        val created = group.copy(
+            id = "sg_${System.currentTimeMillis()}",
+            courseCode = group.courseCode.trim().uppercase(),
+            creatorId = group.creatorId.ifBlank { "current_user" },
+            memberCount = 1,
+            isJoined = true
+        )
+        mockStudyGroups = listOf(created) + mockStudyGroups
+        return Result.success(created)
+    }
+
+    override suspend fun joinStudyGroup(groupId: String): Result<StudyGroup> =
+        updateMockStudyGroupMembership(groupId, join = true)
+
+    override suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup> =
+        updateMockStudyGroupMembership(groupId, join = false)
+
+    private suspend fun updateMockStudyGroupMembership(groupId: String, join: Boolean): Result<StudyGroup> {
+        delay(350)
+        val index = mockStudyGroups.indexOfFirst { it.id == groupId }
+        if (index == -1) return Result.failure(Exception("Study group not found"))
+
+        val current = mockStudyGroups[index]
+        val updated = if (join) {
+            if (current.isJoined) {
+                current
+            } else {
+                if (current.memberCount >= current.maxMembers) {
+                    return Result.failure(Exception("This study group is already full."))
+                }
+                current.copy(isJoined = true, memberCount = current.memberCount + 1)
+            }
+        } else {
+            if (!current.isJoined) {
+                current
+            } else {
+                current.copy(isJoined = false, memberCount = (current.memberCount - 1).coerceAtLeast(0))
+            }
+        }
+        mockStudyGroups = mockStudyGroups.toMutableList().apply { set(index, updated) }
+        return Result.success(updated)
+    }
 }

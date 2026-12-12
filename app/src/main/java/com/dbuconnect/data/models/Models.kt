@@ -161,3 +161,18 @@ data class Notification(
     val timestamp: Long,
     val isRead: Boolean = false
 )
+
+@Entity(tableName = "study_groups")
+data class StudyGroup(
+    @PrimaryKey val id: String,
+    val title: String,
+    val courseCode: String,
+    val department: String,
+    val description: String = "",
+    val meetingTime: String,
+    val location: String,
+    val creatorId: String = "",
+    val memberCount: Int = 1,
+    val maxMembers: Int = 8,
+    val isJoined: Boolean = false
+)

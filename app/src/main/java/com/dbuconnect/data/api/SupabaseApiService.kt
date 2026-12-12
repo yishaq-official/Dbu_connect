@@ -9,6 +9,7 @@ import com.dbuconnect.data.models.MessageStatus
 import com.dbuconnect.data.models.PrivacySettings
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.data.models.RsvpStatus
+import com.dbuconnect.data.models.StudyGroup
 import com.dbuconnect.data.models.User
 import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.NotificationType
@@ -254,7 +255,7 @@ class SupabaseApiService private constructor(
     override suspend fun getEvents(): Result<List<Event>> = runCatching {
         val remote = runCatching { api.getEventsForCurrentUser().map { it.toEvent() } }.getOrNull() ?: emptyList()
         if (remote.isEmpty()) {
-            MockApiService().getEvents().getOrThrow()
+            mockApiService.getEvents().getOrThrow()
         } else {
             remote
         }
@@ -269,7 +270,7 @@ class SupabaseApiService private constructor(
 
     override suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event> = runCatching {
         if (eventId.startsWith("event_")) {
-            MockApiService().rsvpEvent(eventId, status).getOrThrow()
+            mockApiService.rsvpEvent(eventId, status).getOrThrow()
         } else {
             api.rsvpEvent(RsvpEventRequest(eventId, status.name)).firstOrNull()?.toEvent()
                 ?: error("Event not found")
@@ -318,6 +319,51 @@ class SupabaseApiService private constructor(
 
     override suspend fun markAllNotificationsAsReadRemote(userId: String): Result<Unit> = runCatching {
         api.markAllNotificationsAsRead("eq.$userId", mapOf("is_read" to true))
+    }
+
+    override suspend fun getStudyGroups(): Result<List<StudyGroup>> = runCatching {
+        val remote = runCatching {
+            api.getStudyGroupsForCurrentUser().map { it.toStudyGroup() }
+        }.getOrNull() ?: emptyList()
+        if (remote.isEmpty()) {
+            mockApiService.getStudyGroups().getOrThrow()
+        } else {
+            remote
+        }
+    }
+
+    override suspend fun createStudyGroup(group: StudyGroup): Result<StudyGroup> = runCatching {
+        api.createStudyGroup(
+            CreateStudyGroupRequest(
+                title = group.title,
+                courseCode = group.courseCode,
+                department = group.department,
+                description = group.description,
+                meetingTime = group.meetingTime,
+                location = group.location,
+                maxMembers = group.maxMembers
+            )
+        ).firstOrNull()?.toStudyGroup() ?: error("Failed to create study group")
+    }
+
+    override suspend fun joinStudyGroup(groupId: String): Result<StudyGroup> = runCatching {
+        if (groupId.startsWith("sg_")) {
+            mockApiService.joinStudyGroup(groupId).getOrThrow()
+        } else {
+            api.joinStudyGroup(StudyGroupActionRequest(groupId))
+                .firstOrNull()?.toStudyGroup()
+                ?: error("Study group not found")
+        }
+    }
+
+    override suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup> = runCatching {
+        if (groupId.startsWith("sg_")) {
+            mockApiService.leaveStudyGroup(groupId).getOrThrow()
+        } else {
+            api.leaveStudyGroup(StudyGroupActionRequest(groupId))
+                .firstOrNull()?.toStudyGroup()
+                ?: error("Study group not found")
+        }
     }
 
     private suspend fun createProfileFromAuth(authUser: SupabaseAuthUser, phone: String): User {
