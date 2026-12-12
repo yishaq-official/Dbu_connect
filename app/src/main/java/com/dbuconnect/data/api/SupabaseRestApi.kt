@@ -54,6 +54,9 @@ interface SupabaseRestApi {
     @POST("rest/v1/rpc/get_matches_for_current_user")
     suspend fun getMatchesForCurrentUser(@Body request: EmptyRequest = EmptyRequest()): List<MatchDto>
 
+    @POST("rest/v1/rpc/get_people_who_liked_me")
+    suspend fun getPeopleWhoLikedMe(@Body request: EmptyRequest = EmptyRequest()): List<IncomingLikeDto>
+
     @POST("rest/v1/rpc/like_profile")
     suspend fun likeProfile(@Body request: ProfileActionRequest): List<MatchDto>
 

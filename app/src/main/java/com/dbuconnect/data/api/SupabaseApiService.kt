@@ -201,10 +201,10 @@ class SupabaseApiService private constructor(
         }
     }
 
-    // Live Supabase support for "People Who Liked You" is pending backend verification
-    // (002_notifications.sql deployment). Never expose MockApiService sample likes in Supabase mode.
-    override suspend fun getPeopleWhoLikedYou(): Result<List<ProfileCard>> {
-        return Result.success(emptyList())
+    // Requires supabase/migrations/003_people_who_liked_me.sql. Never falls back to
+    // MockApiService sample likes in Supabase mode; on failure the repository serves the Room cache.
+    override suspend fun getPeopleWhoLikedYou(): Result<List<ProfileCard>> = runCatching {
+        api.getPeopleWhoLikedMe().map { it.toProfileCard() }
     }
 
     override suspend fun likeProfile(userId: String): Result<Match?> = runCatching {

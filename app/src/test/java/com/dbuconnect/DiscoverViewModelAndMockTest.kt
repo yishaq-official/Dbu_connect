@@ -1,5 +1,6 @@
 package com.dbuconnect
 
+import com.dbuconnect.data.api.IncomingLikeDto
 import com.dbuconnect.data.api.MockApiService
 import com.dbuconnect.data.api.SupabaseApiService
 import com.dbuconnect.data.api.SupabaseRestApi
@@ -404,7 +405,7 @@ class DiscoverViewModelAndMockTest {
     }
 
     @Test
-    fun supabaseApiServiceDoesNotExposeMockIncomingLikes() = runBlocking {
+    fun supabaseApiServiceDoesNotFallBackToMockIncomingLikes() = runBlocking {
         val mockApi = MockApiService()
         val stubRestApi = Proxy.newProxyInstance(
             SupabaseRestApi::class.java.classLoader,
@@ -419,8 +420,51 @@ class DiscoverViewModelAndMockTest {
         )
 
         assertTrue(mockApi.getPeopleWhoLikedYou().getOrThrow().isNotEmpty())
-        val supabaseLikes = supabaseApi.getPeopleWhoLikedYou().getOrThrow()
-        assertTrue(supabaseLikes.isEmpty())
+        // RPC unavailable (e.g. migration 003 not applied): fail instead of leaking mock likes
+        val supabaseLikes = supabaseApi.getPeopleWhoLikedYou()
+        assertTrue(supabaseLikes.isFailure)
+    }
+
+    @Test
+    fun supabaseApiServiceMapsPeopleWhoLikedMeRpcRows() = runBlocking {
+        val calledMethods = mutableListOf<String>()
+        val stubRestApi = Proxy.newProxyInstance(
+            SupabaseRestApi::class.java.classLoader,
+            arrayOf(SupabaseRestApi::class.java)
+        ) { _, method, _ ->
+            calledMethods.add(method.name)
+            when (method.name) {
+                "getPeopleWhoLikedMe" -> listOf(
+                    IncomingLikeDto(
+                        id = "a1",
+                        name = "Hana",
+                        age = 21,
+                        department = "Law",
+                        year = 2,
+                        bio = "Hi",
+                        photos = listOf("https://example.com/a1.jpg"),
+                        interests = listOf("Books"),
+                        intent = "Friends",
+                        likedAt = 2L
+                    ),
+                    // liker hides department and year
+                    IncomingLikeDto(id = "b2", name = "Abel", department = "", year = null)
+                )
+                else -> error("Unexpected network call to ${method.name}")
+            }
+        } as SupabaseRestApi
+
+        val supabaseApi = SupabaseApiService(api = stubRestApi, mockApiService = MockApiService())
+        val likes = supabaseApi.getPeopleWhoLikedYou().getOrThrow()
+
+        assertEquals(listOf("getPeopleWhoLikedMe"), calledMethods)
+        assertEquals(listOf("a1", "b2"), likes.map { it.userId })
+        assertEquals("https://example.com/a1.jpg", likes[0].photoUrl)
+        assertEquals("Law", likes[0].department)
+        assertEquals(2, likes[0].year)
+        assertEquals("", likes[1].department)
+        assertEquals(0, likes[1].year)
+        assertTrue(likes[1].interests.isEmpty())
     }
 
     @Test

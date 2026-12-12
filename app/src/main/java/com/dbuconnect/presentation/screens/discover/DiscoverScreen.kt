@@ -830,8 +830,11 @@ private fun DiscoverEmptyState(
     }
 }
 
-private fun ProfileCard.departmentYearLabel(): String =
-    if (department.isNotBlank()) "$department • Year $year" else "Year $year"
+// year <= 0 means the student hides their year (privacy settings)
+private fun ProfileCard.departmentYearLabel(): String = listOfNotNull(
+    department.takeIf { it.isNotBlank() },
+    "Year $year".takeIf { year > 0 }
+).joinToString(" • ")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

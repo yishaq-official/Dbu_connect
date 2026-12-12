@@ -120,6 +120,34 @@ data class ProfileDto(
     )
 }
 
+/** Row returned by the get_people_who_liked_me RPC (supabase/migrations/003). */
+data class IncomingLikeDto(
+    val id: String,
+    val name: String = "",
+    val age: Int = 18,
+    val department: String? = null,
+    // null when the liker hides their year
+    val year: Int? = null,
+    val bio: String? = null,
+    val photos: List<String>? = null,
+    val interests: List<String>? = null,
+    val intent: String? = null,
+    @SerializedName("liked_at") val likedAt: Long = 0
+) {
+    fun toProfileCard(): ProfileCard = ProfileCard(
+        id = id,
+        userId = id,
+        photoUrl = getValidPhotoUrl(photos?.firstOrNull(), id, name),
+        name = name,
+        age = age,
+        department = department.orEmpty(),
+        year = year ?: 0,
+        interests = interests.orEmpty(),
+        bio = bio.orEmpty(),
+        intent = intent.orEmpty()
+    )
+}
+
 fun User.toProfileDto(): ProfileDto = ProfileDto(
     id = id,
     name = name,
