@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +31,7 @@ import com.dbuconnect.presentation.components.PrimaryButton
 import com.dbuconnect.presentation.components.SecondaryButton
 import com.dbuconnect.presentation.screens.onboarding.DBULogo
 import com.dbuconnect.presentation.theme.*
+import com.dbuconnect.presentation.viewmodels.PROFILE_SETUP_STEP_COUNT
 import com.dbuconnect.presentation.viewmodels.ProfileViewModel
 
 // College -> Department mapping for DBU
@@ -129,28 +131,14 @@ fun ProfileSetupScreen(
         }
     }
 
-    // Step management: 0=Photos, 1=Basic Info (required), 2=Interests (optional), 3=Privacy (optional)
-    var currentStep by remember { mutableIntStateOf(0) }
-    val totalSteps = 4
-
-    // Photo URIs
-    var photoUris by remember { mutableStateOf(listOf<Uri?>( null, null, null, null)) }
-
-    // College/Department state
-    var selectedCollege by remember { mutableStateOf("") }
-    var expandedCollege by remember { mutableStateOf(false) }
-    var expandedDept by remember { mutableStateOf(false) }
-    var expandedYear by remember { mutableStateOf(false) }
-
-    // Auto-resolve college from loaded department (for Edit Profile mode)
-    LaunchedEffect(state.editDepartment) {
-        if (state.editDepartment.isNotEmpty() && selectedCollege.isEmpty()) {
-            val college = collegesDepartments.entries.find { it.value.contains(state.editDepartment) }?.key
-            if (college != null) {
-                selectedCollege = college
-            }
-        }
-    }
+    // Issue #7: step, college and photos live in ProfileViewModel (survive rotation).
+    // Only the open/closed state of the selector sheets is kept here.
+    val currentStep = state.setupStep
+    val totalSteps = PROFILE_SETUP_STEP_COUNT
+    val isLastStep = currentStep == totalSteps - 1
+    var expandedCollege by rememberSaveable { mutableStateOf(false) }
+    var expandedDept by rememberSaveable { mutableStateOf(false) }
+    var expandedYear by rememberSaveable { mutableStateOf(false) }
 
     val duration = getDepartmentDuration(state.editDepartment)
     val years = (1..duration).toList()
@@ -159,6 +147,7 @@ fun ProfileSetupScreen(
         "Photography", "Travel", "Gaming", "Art", "Reading",
         "Dancing", "Fitness", "Technology", "Cooking", "Movies"
     )
+    val stepTitles = listOf("About you", "Photos & interests", "Privacy")
 
     val progress = (currentStep + 1).toFloat() / totalSteps
 
@@ -177,7 +166,7 @@ fun ProfileSetupScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (currentStep > 0) {
-                IconButton(onClick = { currentStep-- }) {
+                IconButton(onClick = { viewModel.goToPreviousSetupStep() }) {
                     Icon(Icons.Outlined.ArrowBack, contentDescription = "Back", tint = TextPrimary)
                 }
             } else if (onBack != null) {
@@ -188,22 +177,11 @@ fun ProfileSetupScreen(
                 Spacer(modifier = Modifier.width(48.dp))
             }
             Spacer(modifier = Modifier.weight(1f))
-            // Skip button (visible on steps that are optional or have optional data)
-            val isStepOptional = currentStep == 0 || currentStep == 2 || currentStep == 3
-            if (isStepOptional) {
+            // Steps after "About you" are optional and can be skipped
+            if (currentStep > 0) {
                 TextButton(
                     onClick = {
-                        when (currentStep) {
-                            0 -> currentStep = 1
-                            2 -> currentStep = 3
-                            3 -> {
-                                val photoStrings = photoUris.filterNotNull().map { it.toString() }
-                                viewModel.updatePhotos(photoStrings)
-                                if (viewModel.validateProfile()) {
-                                    viewModel.saveProfile()
-                                }
-                            }
-                        }
+                        if (isLastStep) viewModel.saveProfile() else viewModel.goToNextSetupStep()
                     }
                 ) {
                     Text("Skip", color = PrimaryGreen, fontSize = 14.sp)
@@ -228,7 +206,7 @@ fun ProfileSetupScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Step ${currentStep + 1} of $totalSteps",
+                text = "Step ${currentStep + 1} of $totalSteps · ${stepTitles[currentStep]}",
                 fontSize = 13.sp,
                 color = TextSecondary,
                 textAlign = TextAlign.Center,
@@ -249,16 +227,9 @@ fun ProfileSetupScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             when (currentStep) {
-                0 -> PhotoUploadStep(
-                    photoUris = photoUris,
-                    onPhotoUrisChanged = { photoUris = it },
-                    error = state.photosError
-                )
-                1 -> BasicInfoStep(
+                0 -> BasicInfoStep(
                     state = state,
                     viewModel = viewModel,
-                    selectedCollege = selectedCollege,
-                    onCollegeSelected = { selectedCollege = it },
                     expandedCollege = expandedCollege,
                     onExpandedCollegeChange = { expandedCollege = it },
                     expandedDept = expandedDept,
@@ -267,12 +238,20 @@ fun ProfileSetupScreen(
                     onExpandedYearChange = { expandedYear = it },
                     years = years
                 )
-                2 -> InterestsStep(
-                    state = state,
-                    viewModel = viewModel,
-                    allInterests = allInterests
-                )
-                3 -> PrivacyStep(
+                1 -> {
+                    PhotoUploadStep(
+                        photoSlots = state.photoSlots,
+                        onPhotoSelected = { index, uri -> viewModel.setPhotoSlot(index, uri) },
+                        error = state.photosError
+                    )
+                    Spacer(modifier = Modifier.height(32.dp))
+                    InterestsStep(
+                        state = state,
+                        viewModel = viewModel,
+                        allInterests = allInterests
+                    )
+                }
+                2 -> PrivacyStep(
                     state = state,
                     viewModel = viewModel
                 )
@@ -303,7 +282,7 @@ fun ProfileSetupScreen(
             if (currentStep > 0) {
                 SecondaryButton(
                     text = "Previous",
-                    onClick = { currentStep-- },
+                    onClick = { viewModel.goToPreviousSetupStep() },
                     modifier = Modifier.weight(1f)
                 )
             } else if (onBack != null) {
@@ -313,42 +292,19 @@ fun ProfileSetupScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
-            if (currentStep < totalSteps - 1) {
+            if (!isLastStep) {
                 PrimaryButton(
                     text = "Next",
-                    onClick = {
-                        // Validate before moving to next step
-                        when (currentStep) {
-                            0 -> {
-                                // Update photos first so validation can check
-                                val photoStrings = photoUris.filterNotNull().map { it.toString() }
-                                viewModel.updatePhotos(photoStrings)
-                                if (photoStrings.isEmpty()) {
-                                    viewModel.updatePhotos(emptyList()) // trigger error
-                                    // Don't block — photos are optional for next step
-                                }
-                                currentStep++
-                            }
-                            else -> currentStep++
-                        }
-                    },
+                    // Leaving step 1 validates the required fields (inline errors)
+                    onClick = { viewModel.goToNextSetupStep() },
                     modifier = Modifier.weight(1f)
                 )
             } else {
                 PrimaryButton(
                     text = "Save & Continue",
-                    onClick = {
-                        // Convert photo URIs to string list for the profile
-                        val photoStrings = photoUris.filterNotNull().map { it.toString() }
-                        viewModel.updatePhotos(photoStrings)
-
-                        // Validate required fields (issue #7)
-                        if (viewModel.validateProfile()) {
-                            // saveProfile() is async; navigation happens via
-                            // LaunchedEffect on saveSuccess (issue #6)
-                            viewModel.saveProfile()
-                        }
-                    },
+                    // saveProfile() validates, then navigation happens via
+                    // LaunchedEffect on saveSuccess (issue #6)
+                    onClick = { viewModel.saveProfile() },
                     isLoading = state.isSaving,
                     modifier = Modifier.weight(1f)
                 )
@@ -357,21 +313,23 @@ fun ProfileSetupScreen(
     }
 }
 
-// ──────────────────── Step 0: Photo Upload ────────────────────
+// ──────────────────── Step 2a: Photos (Optional) ────────────────────
 
 @Composable
 private fun PhotoUploadStep(
-    photoUris: List<Uri?>,
-    onPhotoUrisChanged: (List<Uri?>) -> Unit,
+    photoSlots: List<String?>,
+    onPhotoSelected: (index: Int, uri: String?) -> Unit,
     error: String? = null
 ) {
     Text(
-        text = "Upload Your Photos",
+        text = "Your Photos",
         fontSize = 24.sp,
         fontWeight = FontWeight.SemiBold,
         color = TextPrimary,
         textAlign = TextAlign.Center
     )
+    Spacer(modifier = Modifier.height(4.dp))
+    OptionalBadge()
     Spacer(modifier = Modifier.height(8.dp))
     Text(
         text = "Add up to 4 photos to your profile. Your first photo will be your main profile picture.",
@@ -394,23 +352,15 @@ private fun PhotoUploadStep(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
         ) {
-            PhotoSlot(index = 0, uri = photoUris[0], isMain = true) { uri ->
-                onPhotoUrisChanged(photoUris.toMutableList().also { it[0] = uri })
-            }
-            PhotoSlot(index = 1, uri = photoUris[1]) { uri ->
-                onPhotoUrisChanged(photoUris.toMutableList().also { it[1] = uri })
-            }
+            PhotoSlot(index = 0, uri = photoSlots[0], isMain = true) { uri -> onPhotoSelected(0, uri) }
+            PhotoSlot(index = 1, uri = photoSlots[1]) { uri -> onPhotoSelected(1, uri) }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
         ) {
-            PhotoSlot(index = 2, uri = photoUris[2]) { uri ->
-                onPhotoUrisChanged(photoUris.toMutableList().also { it[2] = uri })
-            }
-            PhotoSlot(index = 3, uri = photoUris[3]) { uri ->
-                onPhotoUrisChanged(photoUris.toMutableList().also { it[3] = uri })
-            }
+            PhotoSlot(index = 2, uri = photoSlots[2]) { uri -> onPhotoSelected(2, uri) }
+            PhotoSlot(index = 3, uri = photoSlots[3]) { uri -> onPhotoSelected(3, uri) }
         }
     }
 }
@@ -418,14 +368,14 @@ private fun PhotoUploadStep(
 @Composable
 private fun PhotoSlot(
     index: Int,
-    uri: Uri?,
+    uri: String?,
     isMain: Boolean = false,
-    onPhotoSelected: (Uri) -> Unit
+    onPhotoSelected: (String) -> Unit
 ) {
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { selectedUri: Uri? ->
-        selectedUri?.let { onPhotoSelected(it) }
+        selectedUri?.let { onPhotoSelected(it.toString()) }
     }
 
     Surface(
@@ -486,15 +436,13 @@ private fun PhotoSlot(
     }
 }
 
-// ──────────────────── Step 1: Basic Info ────────────────────
+// ──────────────────── Step 1: About you (Required) ────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BasicInfoStep(
     state: com.dbuconnect.presentation.viewmodels.ProfileState,
     viewModel: ProfileViewModel,
-    selectedCollege: String,
-    onCollegeSelected: (String) -> Unit,
     expandedCollege: Boolean,
     onExpandedCollegeChange: (Boolean) -> Unit,
     expandedDept: Boolean,
@@ -503,10 +451,11 @@ private fun BasicInfoStep(
     onExpandedYearChange: (Boolean) -> Unit,
     years: List<Int>
 ) {
+    val selectedCollege = state.selectedCollege
     val departmentsForCollege = collegesDepartments[selectedCollege] ?: emptyList()
 
     Text(
-        text = "Basic Information",
+        text = "About You",
         fontSize = 24.sp,
         fontWeight = FontWeight.SemiBold,
         color = TextPrimary,
@@ -517,6 +466,13 @@ private fun BasicInfoStep(
         text = "Tell us about yourself so others can find you.",
         fontSize = 14.sp,
         color = TextSecondary,
+        textAlign = TextAlign.Center
+    )
+    Spacer(modifier = Modifier.height(4.dp))
+    Text(
+        text = "Fields marked * are required. Everything else is optional.",
+        fontSize = 12.sp,
+        color = TextTertiary,
         textAlign = TextAlign.Center
     )
 
@@ -552,6 +508,8 @@ private fun BasicInfoStep(
             modifier = Modifier.fillMaxWidth(),
             label = { Text("College *") },
             placeholder = { Text("Select College", color = TextTertiary) },
+            isError = state.collegeError != null,
+            supportingText = state.collegeError?.let { { Text(it, color = StatusError) } },
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, null, tint = TextSecondary) },
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -572,11 +530,8 @@ private fun BasicInfoStep(
         DBUSelectorBottomSheet(
             title = "Select College",
             items = collegesDepartments.keys.toList(),
-            onItemSelected = { college ->
-                onCollegeSelected(college)
-                // Reset department when college changes
-                viewModel.updateDepartment("")
-            },
+            // Resets the department when the college changes
+            onItemSelected = { college -> viewModel.selectCollege(college) },
             onDismiss = { onExpandedCollegeChange(false) }
         )
     }
@@ -624,13 +579,8 @@ private fun BasicInfoStep(
         DBUSelectorBottomSheet(
             title = "Select Department",
             items = departmentsForCollege,
-            onItemSelected = { dept ->
-                viewModel.updateDepartment(dept)
-                val maxYears = getDepartmentDuration(dept)
-                if (state.editYear > maxYears) {
-                    viewModel.updateYear(maxYears)
-                }
-            },
+            // Also clamps the year to the department's duration
+            onItemSelected = { dept -> viewModel.updateDepartment(dept) },
             onDismiss = { onExpandedDeptChange(false) }
         )
     }
@@ -699,7 +649,7 @@ private fun BasicInfoStep(
     )
 }
 
-// ──────────────────── Step 2: Interests (Optional) ────────────────────
+// ──────────────────── Step 2b: Interests (Optional) ────────────────────
 
 @Composable
 private fun InterestsStep(
@@ -926,3 +876,18 @@ private fun DBUSelectorBottomSheet(
     }
 }
 
+@Composable
+private fun OptionalBadge() {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = PrimaryGreenContainer
+    ) {
+        Text(
+            text = "Optional",
+            fontSize = 12.sp,
+            color = PrimaryGreen,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+        )
+    }
+}
