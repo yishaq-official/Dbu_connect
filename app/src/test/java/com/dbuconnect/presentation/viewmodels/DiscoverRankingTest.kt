@@ -1,0 +1,132 @@
+package com.dbuconnect.presentation.viewmodels
+
+import com.dbuconnect.data.models.ConnectionStatus
+import com.dbuconnect.data.models.FilterSettings
+import com.dbuconnect.data.models.ProfileCard
+import com.dbuconnect.data.models.User
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DiscoverRankingTest {
+
+    private fun currentUser(
+        department: String = "Computer Science",
+        year: Int = 3,
+        interests: List<String> = listOf("Technology", "Coffee", "Music")
+    ) = User(
+        id = "current_user",
+        name = "Dani M.",
+        age = 21,
+        department = department,
+        year = year,
+        bio = "",
+        photos = emptyList(),
+        interests = interests,
+        intent = "Friends"
+    )
+
+    private fun student(
+        userId: String,
+        name: String,
+        department: String = "Economics",
+        year: Int = 2,
+        interests: List<String> = emptyList(),
+        intent: String = "Friends",
+        bio: String = "DBU student",
+        status: ConnectionStatus = ConnectionStatus.NONE,
+        isHidden: Boolean = false
+    ) = ProfileCard(
+        id = "card_$userId",
+        userId = userId,
+        photoUrl = "",
+        name = name,
+        age = 21,
+        department = department,
+        year = year,
+        interests = interests,
+        bio = bio,
+        intent = intent,
+        connectionStatus = status,
+        isHidden = isHidden
+    )
+
+    @Test
+    fun `filterAndRankStudents prioritizes incoming requests same department year and shared interests`() {
+        val me = currentUser()
+        val otherDept = student("u1", "Zebra", department = "Economics", year = 2)
+        val sameDept = student("u2", "Abel", department = "Computer Science", year = 3, interests = listOf("Technology", "Coffee"))
+        val incomingReq = student("u3", "Senait", department = "Law", year = 4, status = ConnectionStatus.REQUEST_RECEIVED)
+        val hiddenStudent = student("u4", "Hidden", department = "Computer Science", year = 3, isHidden = true)
+
+        val ranked = filterAndRankStudents(
+            students = listOf(otherDept, sameDept, incomingReq, hiddenStudent),
+            currentUser = me
+        )
+
+        assertEquals(listOf("u3", "u2", "u1"), ranked.map { it.userId })
+        assertFalse(ranked.any { it.userId == "u4" })
+    }
+
+    @Test
+    fun `filterAndRankStudents filters by searchQuery and quickFilter accurately`() {
+        val me = currentUser()
+        val students = listOf(
+            student("u1", "Kirubel Worku", department = "Computer Science", year = 3, interests = listOf("Algorithms"), intent = "Study Buddy"),
+            student("u2", "Gelila Birhanu", department = "Medicine (MBBS)", year = 3, status = ConnectionStatus.CONNECTED),
+            student("u3", "Kidist Lemma", department = "Environmental Science", year = 2, bio = "Green campus hiking")
+        )
+
+        val searchByBio = filterAndRankStudents(students, me, searchQuery = "hiking")
+        assertEquals(listOf("u3"), searchByBio.map { it.userId })
+
+        val searchByInterest = filterAndRankStudents(students, me, searchQuery = "algorithms")
+        assertEquals(listOf("u1"), searchByInterest.map { it.userId })
+
+        val myDeptOnly = filterAndRankStudents(students, me, quickFilter = DiscoverQuickFilter.MY_DEPARTMENT)
+        assertEquals(listOf("u1"), myDeptOnly.map { it.userId })
+
+        val sameYearOnly = filterAndRankStudents(students, me, quickFilter = DiscoverQuickFilter.SAME_YEAR)
+        assertEquals(listOf("u1", "u2"), sameYearOnly.map { it.userId })
+
+        val studyBuddiesOnly = filterAndRankStudents(students, me, quickFilter = DiscoverQuickFilter.STUDY_BUDDIES)
+        assertEquals(listOf("u1"), studyBuddiesOnly.map { it.userId })
+
+        val friendsOnly = filterAndRankStudents(students, me, quickFilter = DiscoverQuickFilter.FRIENDS)
+        assertEquals(listOf("u2"), friendsOnly.map { it.userId })
+    }
+
+    @Test
+    fun `buildDiscoverSections splits into non-overlapping hybrid sections and collapses when filtered`() {
+        val me = currentUser()
+        val students = (1..9).map { index ->
+            student(
+                userId = "u$index",
+                name = "Student $index",
+                department = if (index <= 3) "Computer Science" else "Engineering",
+                year = if (index % 2 == 0) 3 else 2,
+                interests = if (index <= 4) listOf("Technology") else listOf("Sports")
+            )
+        }
+
+        val hybrid = buildDiscoverSections(students, me)
+        assertEquals(3, hybrid.departmentHighlights.size)
+        assertEquals(4, hybrid.gridHighlights.size)
+        assertEquals(2, hybrid.directoryStudents.size)
+
+        val allIds = (hybrid.departmentHighlights + hybrid.gridHighlights + hybrid.directoryStudents)
+            .map { it.userId }
+        assertEquals(9, allIds.toSet().size)
+
+        val searched = buildDiscoverSections(
+            students = students,
+            currentUser = me,
+            searchQuery = "Student",
+            filterSettings = FilterSettings()
+        )
+        assertTrue(searched.departmentHighlights.isEmpty())
+        assertTrue(searched.gridHighlights.isEmpty())
+        assertEquals(9, searched.directoryStudents.size)
+    }
+}
