@@ -83,12 +83,18 @@ internal fun filterAndRankStudents(
 
     return students
         .filter { student ->
+            val isDefaultYearRange = filterSettings.yearRange == 1..5
+            val matchesYear = if (isDefaultYearRange) {
+                student.year == 0 || student.year in 1..8
+            } else {
+                student.year in filterSettings.yearRange
+            }
             !student.isHidden &&
                 (filterSettings.intent.isBlank() ||
                     student.intent.equals(filterSettings.intent, ignoreCase = true)) &&
                 (filterSettings.departments.isEmpty() ||
                     filterSettings.departments.any { it.equals(student.department, ignoreCase = true) }) &&
-                (student.year in filterSettings.yearRange)
+                matchesYear
         }
         .filter { student ->
             when (quickFilter) {

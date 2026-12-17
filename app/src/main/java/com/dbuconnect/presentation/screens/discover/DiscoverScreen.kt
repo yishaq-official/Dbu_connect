@@ -669,26 +669,28 @@ private fun SpotlightStudentCard(
                         )
                     )
             )
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = Color.Black.copy(alpha = 0.6f),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-            ) {
-                Text(
-                    text = "Yr ${student.year}",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
+            if (student.year > 0) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.Black.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                ) {
+                    Text(
+                        text = "Yr ${student.year}",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
             }
         }
 
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = "${student.name}, ${student.age}",
+                text = formatStudentTitle(student.name, student.age),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
@@ -696,7 +698,7 @@ private fun SpotlightStudentCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = student.department,
+                text = student.department.ifBlank { "DBU Student" },
                 fontSize = 12.sp,
                 color = TextSecondary,
                 maxLines = 1,
@@ -779,7 +781,7 @@ private fun DiscoverGridCard(
 
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = "${student.name}, ${student.age}",
+                text = formatStudentTitle(student.name, student.age),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
@@ -787,7 +789,7 @@ private fun DiscoverGridCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${student.department} • Yr ${student.year}",
+                text = formatDiscoverAcademicInfo(student.department, student.year, shortYear = true),
                 fontSize = 12.sp,
                 color = TextSecondary,
                 maxLines = 1,
@@ -840,7 +842,7 @@ private fun DiscoverDirectoryCard(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${student.name}, ${student.age}",
+                    text = formatStudentTitle(student.name, student.age),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
@@ -848,7 +850,7 @@ private fun DiscoverDirectoryCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${student.department} • Year ${student.year}",
+                    text = formatDiscoverAcademicInfo(student.department, student.year, shortYear = false),
                     fontSize = 13.sp,
                     color = TextSecondary,
                     maxLines = 1,
@@ -1218,13 +1220,13 @@ private fun StudentProfileSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "${student.name}, ${student.age}",
+                        text = formatStudentTitle(student.name, student.age),
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                     Text(
-                        text = "${student.department} • Year ${student.year}",
+                        text = formatDiscoverAcademicInfo(student.department, student.year, shortYear = false),
                         fontSize = 14.sp,
                         color = TextSecondary
                     )
@@ -1495,6 +1497,24 @@ private val previewDiscoverStudents = listOf(
         connectionStatus = ConnectionStatus.NONE
     )
 )
+
+private fun formatStudentTitle(name: String, age: Int): String =
+    if (age > 0) "$name, $age" else name
+
+private fun formatDiscoverAcademicInfo(
+    department: String,
+    year: Int,
+    shortYear: Boolean
+): String {
+    val cleanDept = department.trim()
+    val yearLabel = if (shortYear) "Yr $year" else "Year $year"
+    return when {
+        cleanDept.isNotEmpty() && year > 0 -> "$cleanDept • $yearLabel"
+        cleanDept.isNotEmpty() -> cleanDept
+        year > 0 -> yearLabel
+        else -> "DBU Student"
+    }
+}
 
 @Preview(name = "Discover Hybrid Light", showBackground = true, heightDp = 900)
 @Composable

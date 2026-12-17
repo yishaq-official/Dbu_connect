@@ -98,6 +98,27 @@ class DiscoverRankingTest {
     }
 
     @Test
+    fun `filterAndRankStudents keeps hidden year and senior students under default filter`() {
+        val me = currentUser()
+        val hiddenYearStudent = student("u_hidden_yr", "Sami", department = "", year = 0)
+        val medSixthYear = student("u_med6", "Hanna", department = "Medicine (MBBS)", year = 6)
+
+        val defaultRanked = filterAndRankStudents(
+            students = listOf(hiddenYearStudent, medSixthYear),
+            currentUser = me,
+            filterSettings = FilterSettings()
+        )
+        assertEquals(listOf("u_med6", "u_hidden_yr"), defaultRanked.map { it.userId })
+
+        val narrowedYearRange = filterAndRankStudents(
+            students = listOf(hiddenYearStudent, medSixthYear),
+            currentUser = me,
+            filterSettings = FilterSettings(yearRange = 2..4)
+        )
+        assertTrue(narrowedYearRange.isEmpty())
+    }
+
+    @Test
     fun `buildDiscoverSections splits into non-overlapping hybrid sections and collapses when filtered`() {
         val me = currentUser()
         val students = (1..9).map { index ->

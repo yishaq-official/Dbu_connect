@@ -156,32 +156,28 @@ class SupabaseApiService @Inject constructor(
 
     override suspend fun getDiscoverCards(filters: FilterSettings): Result<List<ProfileCard>> = runCatching {
         val currentUserId = dataStore.userId.first()
-        val rpcCards = runCatching {
-            api.getDiscoverStudentsForCurrentUser().map { it.toProfileCard() }
-        }.getOrNull()
-
-        val sourceCards = rpcCards ?: run {
-            val remoteProfiles = runCatching {
-                api.getProfiles(
-                    idFilter = currentUserId?.let { "neq.$it" },
-                    completeFilter = "eq.true"
-                )
-            }.getOrNull() ?: emptyList()
-            remoteProfiles.map { it.toProfileCard() }
+        if (isDemoSession(currentUserId)) {
+            return@runCatching mockApiService.getDiscoverCards(filters).getOrThrow()
         }
 
-        val filtered = sourceCards
+        val sourceCards = api.getDiscoverStudentsForCurrentUser().map { it.toProfileCard() }
+        val isDefaultYearRange = filters.yearRange == 1..5
+
+        sourceCards
             .asSequence()
-            .filter { card -> filters.intent.isBlank() || card.intent == filters.intent }
-            .filter { card -> filters.departments.isEmpty() || card.department in filters.departments }
-            .filter { card -> card.year in filters.yearRange }
+            .filter { card -> filters.intent.isBlank() || card.intent.equals(filters.intent, ignoreCase = true) }
+            .filter { card ->
+                filters.departments.isEmpty() ||
+                    filters.departments.any { it.equals(card.department, ignoreCase = true) }
+            }
+            .filter { card ->
+                if (isDefaultYearRange) {
+                    card.year == 0 || card.year in 1..8
+                } else {
+                    card.year in filters.yearRange
+                }
+            }
             .toList()
-
-        if (filtered.isEmpty()) {
-            mockApiService.getDiscoverCards(filters).getOrThrow()
-        } else {
-            filtered
-        }
     }
 
     override suspend fun likeProfile(userId: String): Result<Match?> = runCatching {
@@ -228,36 +224,19 @@ class SupabaseApiService @Inject constructor(
     }
 
     override suspend fun getFriendRequests(): Result<List<FriendRequest>> = runCatching {
-        val remote = runCatching {
-            api.getFriendRequestsForCurrentUser().map { it.toFriendRequest() }
-        }.getOrNull() ?: emptyList()
-
-        if (remote.isEmpty()) {
-            val hasRemoteStudents = runCatching {
-                api.getDiscoverStudentsForCurrentUser().isNotEmpty()
-            }.getOrDefault(false)
-            if (hasRemoteStudents) {
-                emptyList()
-            } else {
-                mockApiService.getFriendRequests().getOrThrow()
-            }
-        } else {
-            remote
+        val currentUserId = dataStore.userId.first()
+        if (isDemoSession(currentUserId)) {
+            return@runCatching mockApiService.getFriendRequests().getOrThrow()
         }
+        api.getFriendRequestsForCurrentUser().map { it.toFriendRequest() }
     }
 
     override suspend fun getMatches(): Result<List<Match>> = runCatching {
-        val remote = runCatching {
-            api.getMatchesForCurrentUser().map { it.toMatch() }
-        }.getOrNull() ?: emptyList()
-        if (remote.isEmpty()) {
-            val hasRemoteStudents = runCatching {
-                api.getDiscoverStudentsForCurrentUser().isNotEmpty()
-            }.getOrDefault(false)
-            if (hasRemoteStudents) emptyList() else mockApiService.getMatches().getOrDefault(emptyList())
-        } else {
-            remote
+        val currentUserId = dataStore.userId.first()
+        if (isDemoSession(currentUserId)) {
+            return@runCatching mockApiService.getMatches().getOrThrow()
         }
+        api.getMatchesForCurrentUser().map { it.toMatch() }
     }
 
     override suspend fun getMessages(chatId: String): Result<List<Message>> = runCatching {
@@ -410,17 +389,11 @@ class SupabaseApiService @Inject constructor(
     }
 
     override suspend fun getNotifications(): Result<List<Notification>> = runCatching {
-        val remote = runCatching {
-            api.getNotifications().map { it.toNotification() }
-        }.getOrNull() ?: emptyList()
-        if (remote.isEmpty()) {
-            val hasRemoteStudents = runCatching {
-                api.getDiscoverStudentsForCurrentUser().isNotEmpty()
-            }.getOrDefault(false)
-            if (hasRemoteStudents) emptyList() else mockApiService.getNotifications().getOrDefault(emptyList())
-        } else {
-            remote
+        val currentUserId = dataStore.userId.first()
+        if (isDemoSession(currentUserId)) {
+            return@runCatching mockApiService.getNotifications().getOrThrow()
         }
+        api.getNotifications().map { it.toNotification() }
     }
 
     override suspend fun markNotificationAsReadRemote(id: String): Result<Unit> = runCatching {
@@ -497,6 +470,9 @@ class SupabaseApiService @Inject constructor(
 
         return api.createProfile(profile).firstOrNull()?.toUser() ?: profile.toUser()
     }
+
+    private fun isDemoSession(userId: String?): Boolean =
+        userId.isNullOrBlank() || userId == "current_user" || userId == "admin_user"
 
     private suspend fun currentUser(): User {
         val userId = dataStore.userId.first() ?: error("No signed-in user")
