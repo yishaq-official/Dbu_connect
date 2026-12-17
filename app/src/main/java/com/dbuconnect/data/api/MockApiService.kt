@@ -10,7 +10,7 @@ import javax.inject.Singleton
 @Singleton
 class MockApiService @Inject constructor() : DBUApiService {
 
-    private val mockProfiles = listOf(
+    private var mockProfiles = listOf(
         ProfileCard(
             id = "card_0",
             userId = "user_0",
@@ -22,7 +22,9 @@ class MockApiService @Inject constructor() : DBUApiService {
             interests = listOf("Music", "Fitness", "Reading", "Coffee"),
             distance = 0.8f,
             bio = "Medical student at Asrat Woldeyes campus. Usually at the library studying or listening to classic music. Let's grab hot tea to survive the chilly Debre Berhan weather!",
-            intent = "Friends"
+            intent = "Friends",
+            photos = listOf("https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=400"),
+            connectionStatus = ConnectionStatus.CONNECTED
         ),
         ProfileCard(
             id = "card_1",
@@ -35,7 +37,9 @@ class MockApiService @Inject constructor() : DBUApiService {
             interests = listOf("Technology", "Coffee", "Gaming", "Studying"),
             distance = 1.2f,
             bio = "Software Engineering senior. Usually coding at the Computing Lab or finding the best Macchiato spot on campus. Let's team up for final projects!",
-            intent = "Study Buddy"
+            intent = "Study Buddy",
+            photos = listOf("https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400"),
+            connectionStatus = ConnectionStatus.CONNECTED
         ),
         ProfileCard(
             id = "card_2",
@@ -48,7 +52,9 @@ class MockApiService @Inject constructor() : DBUApiService {
             interests = listOf("Reading", "Photography", "Art", "Travel"),
             distance = 0.5f,
             bio = "Sophomore studying Accounting. Love reading Ethiopian fiction and photography. Let's find beautiful spots around DBU to take cool pictures!",
-            intent = "Friends"
+            intent = "Friends",
+            photos = listOf("https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=400"),
+            connectionStatus = ConnectionStatus.CONNECTED
         ),
         ProfileCard(
             id = "card_3",
@@ -61,7 +67,9 @@ class MockApiService @Inject constructor() : DBUApiService {
             interests = listOf("Sports", "Coffee", "Travel", "Movies"),
             distance = 2.1f,
             bio = "Civil Engineering graduating student. Passionate about structural design. Love football, hiking around the beautiful Debre Berhan hills, and deep conversations.",
-            intent = "Dating"
+            intent = "Networking",
+            photos = listOf("https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400"),
+            connectionStatus = ConnectionStatus.CONNECTED
         ),
         ProfileCard(
             id = "card_4",
@@ -74,7 +82,10 @@ class MockApiService @Inject constructor() : DBUApiService {
             interests = listOf("Volunteering", "Reading", "Debate", "Studying"),
             distance = 1.5f,
             bio = "Future lawyer. Love debating, volunteering, and learning about human rights. Looking for friends who enjoy good books and warm tea on campus.",
-            intent = "Friends"
+            intent = "Friends",
+            photos = listOf("https://images.unsplash.com/photo-1534751516642-a131ffd10b7f?w=400"),
+            connectionStatus = ConnectionStatus.REQUEST_RECEIVED,
+            pendingRequestId = "req_incoming_1"
         ),
         ProfileCard(
             id = "card_5",
@@ -87,7 +98,9 @@ class MockApiService @Inject constructor() : DBUApiService {
             interests = listOf("Technology", "Coffee", "Debate", "Gaming"),
             distance = 0.9f,
             bio = "Computer Science junior. Building dynamic mobile apps. Let's debate about tech or find the best spots to grab a snack near DBU main gate!",
-            intent = "Study Buddy"
+            intent = "Study Buddy",
+            photos = listOf("https://images.unsplash.com/photo-1489980508314-941910ded1f4?w=400"),
+            connectionStatus = ConnectionStatus.NONE
         ),
         ProfileCard(
             id = "card_6",
@@ -100,7 +113,9 @@ class MockApiService @Inject constructor() : DBUApiService {
             interests = listOf("Nature", "Volunteering", "Travel", "Movies"),
             distance = 1.1f,
             bio = "Nature lover studying Environmental Science. Passionate about green campus initiatives. Let's hang out near the DBU main quad or plant some trees!",
-            intent = "Friends"
+            intent = "Friends",
+            photos = listOf("https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=400"),
+            connectionStatus = ConnectionStatus.NONE
         ),
         ProfileCard(
             id = "card_7",
@@ -113,7 +128,9 @@ class MockApiService @Inject constructor() : DBUApiService {
             interests = listOf("Sports", "Music", "Fitness", "Nature"),
             distance = 1.7f,
             bio = "Mechanical Engineering senior. Loves sports, playing acoustic guitar, and fitness. Always up for an outdoor running session in the cold DB morning air!",
-            intent = "Dating"
+            intent = "Friends",
+            photos = listOf("https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?w=400"),
+            connectionStatus = ConnectionStatus.NONE
         ),
         ProfileCard(
             id = "card_8",
@@ -126,7 +143,10 @@ class MockApiService @Inject constructor() : DBUApiService {
             interests = listOf("Music", "Cooking", "Studying", "Coffee"),
             distance = 0.6f,
             bio = "Pharmacy student. Almost done! Love baking, listening to classic Ethiopian music, and chatting about healthcare. Let's be friends!",
-            intent = "Study Buddy"
+            intent = "Study Buddy",
+            photos = listOf("https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=400"),
+            connectionStatus = ConnectionStatus.REQUEST_RECEIVED,
+            pendingRequestId = "req_incoming_2"
         ),
         ProfileCard(
             id = "card_9",
@@ -139,11 +159,13 @@ class MockApiService @Inject constructor() : DBUApiService {
             interests = listOf("Gaming", "Movies", "Sports", "Coffee"),
             distance = 1.4f,
             bio = "Economics junior. Let's talk about finance, watch action movies, or play a quick FIFA match. Looking for chill friends around DBU!",
-            intent = "Friends"
+            intent = "Friends",
+            photos = listOf("https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=400"),
+            connectionStatus = ConnectionStatus.NONE
         )
     )
 
-    private val mockMatches = listOf(
+    private var mockMatches = listOf(
         Match(
             id = "match_0",
             userAId = "current_user",
@@ -485,36 +507,207 @@ class MockApiService @Inject constructor() : DBUApiService {
         return Result.success(Unit)
     }
 
-    override suspend fun getNotifications(): Result<List<Notification>> = Result.success(
-        listOf(
-            Notification(
-                id = "notif_1",
-                type = NotificationType.MUTUAL_LIKE,
-                title = "It's a Match! 🎉",
-                message = "You and Gelila liked each other! Start chatting now.",
-                fromUserId = "user_0",
-                fromUserName = "Gelila",
-                fromUserPhoto = "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=500",
-                timestamp = System.currentTimeMillis() - 600000,
-                isRead = false
-            ),
-            Notification(
-                id = "notif_2",
-                type = NotificationType.NEW_MESSAGE,
-                title = "Gelila",
-                message = "It was good! Yours?",
-                fromUserId = "user_0",
-                fromUserName = "Gelila",
-                fromUserPhoto = "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=500",
-                timestamp = System.currentTimeMillis() - 540000,
-                isRead = false
-            )
+    private var mockFriendRequests = listOf(
+        FriendRequest(
+            id = "req_incoming_1",
+            senderId = "user_4",
+            receiverId = "current_user",
+            otherUserId = "user_4",
+            otherUserName = "Senait Hailu",
+            otherUserPhotoUrl = "https://images.unsplash.com/photo-1534751516642-a131ffd10b7f?w=400",
+            department = "Law (LLB)",
+            year = 4,
+            note = "Hey! Would love to connect and grab warm tea near the main library.",
+            status = FriendRequestStatus.PENDING,
+            isIncoming = true,
+            createdAt = System.currentTimeMillis() - 900_000L
+        ),
+        FriendRequest(
+            id = "req_incoming_2",
+            senderId = "user_8",
+            receiverId = "current_user",
+            otherUserId = "user_8",
+            otherUserName = "Eyerusalem Negash",
+            otherUserPhotoUrl = "https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=400",
+            department = "Pharmacy",
+            year = 4,
+            note = "Saw we share studying and coffee interests!",
+            status = FriendRequestStatus.PENDING,
+            isIncoming = true,
+            createdAt = System.currentTimeMillis() - 3_600_000L
         )
     )
 
-    override suspend fun markNotificationAsReadRemote(id: String): Result<Unit> = Result.success(Unit)
+    private var mockNotifications = listOf(
+        Notification(
+            id = "notif_req_1",
+            type = NotificationType.FRIEND_REQUEST,
+            title = "New Connection Request",
+            message = "Senait Hailu: \"Hey! Would love to connect and grab warm tea near the main library.\"",
+            fromUserId = "user_4",
+            fromUserName = "Senait Hailu",
+            fromUserPhoto = "https://images.unsplash.com/photo-1534751516642-a131ffd10b7f?w=400",
+            relatedId = "req_incoming_1",
+            timestamp = System.currentTimeMillis() - 900_000L,
+            isRead = false
+        ),
+        Notification(
+            id = "notif_1",
+            type = NotificationType.REQUEST_ACCEPTED,
+            title = "Connection Accepted",
+            message = "Gelila Birhanu accepted your friend request — say hi!",
+            fromUserId = "user_0",
+            fromUserName = "Gelila Birhanu",
+            fromUserPhoto = "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=500",
+            relatedId = "match_0",
+            timestamp = System.currentTimeMillis() - 1_800_000L,
+            isRead = false
+        ),
+        Notification(
+            id = "notif_2",
+            type = NotificationType.NEW_MESSAGE,
+            title = "Gelila Birhanu",
+            message = "It was good! Yours?",
+            fromUserId = "user_0",
+            fromUserName = "Gelila Birhanu",
+            fromUserPhoto = "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=500",
+            relatedId = "match_0",
+            timestamp = System.currentTimeMillis() - 540_000L,
+            isRead = false
+        )
+    )
 
-    override suspend fun markAllNotificationsAsReadRemote(userId: String): Result<Unit> = Result.success(Unit)
+    override suspend fun getNotifications(): Result<List<Notification>> =
+        Result.success(mockNotifications.sortedByDescending { it.timestamp })
+
+    override suspend fun markNotificationAsReadRemote(id: String): Result<Unit> {
+        mockNotifications = mockNotifications.map { if (it.id == id) it.copy(isRead = true) else it }
+        return Result.success(Unit)
+    }
+
+    override suspend fun markAllNotificationsAsReadRemote(userId: String): Result<Unit> {
+        mockNotifications = mockNotifications.map { it.copy(isRead = true) }
+        return Result.success(Unit)
+    }
+
+    override suspend fun getFriendRequests(): Result<List<FriendRequest>> {
+        delay(300)
+        return Result.success(
+            mockFriendRequests
+                .filter { it.status == FriendRequestStatus.PENDING }
+                .sortedByDescending { it.createdAt }
+        )
+    }
+
+    override suspend fun sendFriendRequest(userId: String, note: String): Result<FriendRequest> {
+        delay(300)
+        val profile = mockProfiles.find { it.userId == userId }
+            ?: return Result.failure(Exception("Student not found"))
+
+        val incoming = mockFriendRequests.find {
+            it.otherUserId == userId && it.isIncoming && it.status == FriendRequestStatus.PENDING
+        }
+        if (incoming != null) {
+            respondFriendRequest(incoming.id, accept = true)
+            return Result.success(incoming.copy(status = FriendRequestStatus.ACCEPTED))
+        }
+
+        val existing = mockFriendRequests.find {
+            it.otherUserId == userId && !it.isIncoming && it.status == FriendRequestStatus.PENDING
+        }
+        if (existing != null) {
+            return Result.success(existing)
+        }
+
+        val created = FriendRequest(
+            id = "req_${System.currentTimeMillis()}",
+            senderId = "current_user",
+            receiverId = userId,
+            otherUserId = userId,
+            otherUserName = profile.name,
+            otherUserPhotoUrl = profile.photoUrl,
+            department = profile.department,
+            year = profile.year,
+            note = note.trim(),
+            status = FriendRequestStatus.PENDING,
+            isIncoming = false,
+            createdAt = System.currentTimeMillis()
+        )
+        mockFriendRequests = listOf(created) + mockFriendRequests
+        mockProfiles = mockProfiles.map {
+            if (it.userId == userId) {
+                it.copy(connectionStatus = ConnectionStatus.REQUEST_SENT, pendingRequestId = created.id)
+            } else {
+                it
+            }
+        }
+        return Result.success(created)
+    }
+
+    override suspend fun cancelFriendRequest(userId: String): Result<Unit> {
+        delay(250)
+        mockFriendRequests = mockFriendRequests.filterNot {
+            it.otherUserId == userId && !it.isIncoming && it.status == FriendRequestStatus.PENDING
+        }
+        mockProfiles = mockProfiles.map {
+            if (it.userId == userId && it.connectionStatus == ConnectionStatus.REQUEST_SENT) {
+                it.copy(connectionStatus = ConnectionStatus.NONE, pendingRequestId = null)
+            } else {
+                it
+            }
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?> {
+        delay(300)
+        val request = mockFriendRequests.find { it.id == requestId && it.status == FriendRequestStatus.PENDING }
+            ?: return Result.failure(Exception("Friend request not found"))
+
+        mockFriendRequests = mockFriendRequests.filterNot { it.id == requestId }
+        mockNotifications = mockNotifications.map {
+            if (it.relatedId == requestId && it.type == NotificationType.FRIEND_REQUEST) {
+                it.copy(isRead = true)
+            } else {
+                it
+            }
+        }
+
+        if (!accept) {
+            mockProfiles = mockProfiles.map {
+                if (it.userId == request.otherUserId) {
+                    it.copy(connectionStatus = ConnectionStatus.NONE, pendingRequestId = null)
+                } else {
+                    it
+                }
+            }
+            return Result.success(null)
+        }
+
+        val existingMatch = mockMatches.find {
+            it.userBId == request.otherUserId || it.userAId == request.otherUserId
+        }
+        val createdMatch = existingMatch ?: Match(
+            id = "match_${System.currentTimeMillis()}",
+            userAId = "current_user",
+            userBId = request.otherUserId,
+            userName = request.otherUserName,
+            userPhotoUrl = request.otherUserPhotoUrl,
+            createdAt = System.currentTimeMillis(),
+            isNew = true
+        ).also { created ->
+            mockMatches = listOf(created) + mockMatches
+        }
+
+        mockProfiles = mockProfiles.map {
+            if (it.userId == request.otherUserId) {
+                it.copy(connectionStatus = ConnectionStatus.CONNECTED, pendingRequestId = null)
+            } else {
+                it
+            }
+        }
+        return Result.success(createdMatch)
+    }
 
     private var mockStudyGroups = listOf(
         StudyGroup(

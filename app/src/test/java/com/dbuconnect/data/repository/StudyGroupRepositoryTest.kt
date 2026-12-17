@@ -6,6 +6,7 @@ import com.dbuconnect.data.api.PasswordResetInfo
 import com.dbuconnect.data.db.StudyGroupDao
 import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.FilterSettings
+import com.dbuconnect.data.models.FriendRequest
 import com.dbuconnect.data.models.Match
 import com.dbuconnect.data.models.Message
 import com.dbuconnect.data.models.Notification
@@ -76,6 +77,10 @@ class StudyGroupRepositoryTest {
             leaveCalls += 1
             return onLeave(groupId)
         }
+        override suspend fun sendFriendRequest(userId: String, note: String): Result<FriendRequest> = error("Unused")
+        override suspend fun cancelFriendRequest(userId: String): Result<Unit> = error("Unused")
+        override suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?> = error("Unused")
+        override suspend fun getFriendRequests(): Result<List<FriendRequest>> = error("Unused")
 
         override suspend fun login(email: String, password: String): Result<User> = error("Unused")
         override suspend fun signUp(name: String, email: String, phone: String, password: String): Result<User> = error("Unused")

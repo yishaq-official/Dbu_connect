@@ -5,6 +5,7 @@ import com.dbuconnect.data.api.PasswordResetInfo
 import com.dbuconnect.data.db.EventDao
 import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.FilterSettings
+import com.dbuconnect.data.models.FriendRequest
 import com.dbuconnect.data.models.Match
 import com.dbuconnect.data.models.Message
 import com.dbuconnect.data.models.Notification
@@ -86,6 +87,10 @@ class AppRepositoryRsvpTest {
         override suspend fun createStudyGroup(group: StudyGroup): Result<StudyGroup> = error("Unused")
         override suspend fun joinStudyGroup(groupId: String): Result<StudyGroup> = error("Unused")
         override suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup> = error("Unused")
+        override suspend fun sendFriendRequest(userId: String, note: String): Result<FriendRequest> = error("Unused")
+        override suspend fun cancelFriendRequest(userId: String): Result<Unit> = error("Unused")
+        override suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?> = error("Unused")
+        override suspend fun getFriendRequests(): Result<List<FriendRequest>> = error("Unused")
     }
 
     private fun sampleEvent(

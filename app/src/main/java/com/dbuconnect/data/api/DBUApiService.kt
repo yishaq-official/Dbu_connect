@@ -33,4 +33,8 @@ interface DBUApiService {
     suspend fun createStudyGroup(group: StudyGroup): Result<StudyGroup>
     suspend fun joinStudyGroup(groupId: String): Result<StudyGroup>
     suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup>
+    suspend fun sendFriendRequest(userId: String, note: String = ""): Result<FriendRequest>
+    suspend fun cancelFriendRequest(userId: String): Result<Unit>
+    suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?>
+    suspend fun getFriendRequests(): Result<List<FriendRequest>>
 }

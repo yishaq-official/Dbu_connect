@@ -118,4 +118,19 @@ interface SupabaseRestApi {
 
     @POST("rest/v1/rpc/leave_study_group")
     suspend fun leaveStudyGroup(@Body request: StudyGroupActionRequest): List<StudyGroupDto>
+
+    @POST("rest/v1/rpc/get_discover_students_for_current_user")
+    suspend fun getDiscoverStudentsForCurrentUser(@Body request: EmptyRequest = EmptyRequest()): List<DiscoverStudentDto>
+
+    @POST("rest/v1/rpc/get_friend_requests_for_current_user")
+    suspend fun getFriendRequestsForCurrentUser(@Body request: EmptyRequest = EmptyRequest()): List<FriendRequestDto>
+
+    @POST("rest/v1/rpc/send_friend_request")
+    suspend fun sendFriendRequest(@Body request: SendFriendRequestBody): List<FriendRequestDto>
+
+    @POST("rest/v1/rpc/cancel_friend_request")
+    suspend fun cancelFriendRequest(@Body request: CancelFriendRequestBody)
+
+    @POST("rest/v1/rpc/respond_friend_request")
+    suspend fun respondFriendRequest(@Body request: RespondFriendRequestBody): List<MatchDto>
 }

@@ -1,6 +1,9 @@
 package com.dbuconnect.data.api
 
+import com.dbuconnect.data.models.ConnectionStatus
 import com.dbuconnect.data.models.Event
+import com.dbuconnect.data.models.FriendRequest
+import com.dbuconnect.data.models.FriendRequestStatus
 import com.dbuconnect.data.models.Match
 import com.dbuconnect.data.models.Message
 import com.dbuconnect.data.models.MessageStatus
@@ -97,18 +100,118 @@ data class ProfileDto(
         isAdmin = isAdmin
     )
 
-    fun toProfileCard(): ProfileCard = ProfileCard(
-        id = id,
-        userId = id,
-        photoUrl = getValidPhotoUrl(photos.firstOrNull(), id, name),
-        name = name,
-        age = age,
-        department = department,
-        year = year,
-        interests = interests,
-        bio = bio,
-        intent = intent
-    )
+    fun toProfileCard(): ProfileCard {
+        val validPhotos = photos.mapIndexed { index, url ->
+            getValidPhotoUrl(url, "${id}_$index", name)
+        }.ifEmpty {
+            listOf(getValidPhotoUrl(null, id, name))
+        }
+        return ProfileCard(
+            id = id,
+            userId = id,
+            photoUrl = validPhotos.first(),
+            name = name,
+            age = age,
+            department = department,
+            year = year,
+            interests = interests,
+            bio = bio,
+            intent = intent,
+            photos = validPhotos
+        )
+    }
+}
+
+data class DiscoverStudentDto(
+    val id: String,
+    @SerializedName("user_id") val userId: String = id,
+    @SerializedName("photo_url") val photoUrl: String = "",
+    val photos: List<String> = emptyList(),
+    val name: String,
+    val age: Int = 20,
+    val department: String = "",
+    val year: Int = 1,
+    val interests: List<String> = emptyList(),
+    val bio: String = "",
+    val intent: String = "Friends",
+    @SerializedName("connection_status") val connectionStatus: String = "NONE",
+    @SerializedName("pending_request_id") val pendingRequestId: String? = null
+) {
+    fun toProfileCard(): ProfileCard {
+        val resolvedUserId = userId.ifBlank { id }
+        val validPhotos = photos.mapIndexed { index, url ->
+            getValidPhotoUrl(url, "${resolvedUserId}_$index", name)
+        }.ifEmpty {
+            listOf(getValidPhotoUrl(photoUrl.takeIf { it.isNotBlank() }, resolvedUserId, name))
+        }
+        val parsedStatus = runCatching {
+            ConnectionStatus.valueOf(connectionStatus)
+        }.getOrDefault(ConnectionStatus.NONE)
+        return ProfileCard(
+            id = id,
+            userId = resolvedUserId,
+            photoUrl = validPhotos.first(),
+            name = name,
+            age = age,
+            department = department,
+            year = year,
+            interests = interests,
+            bio = bio,
+            intent = intent,
+            photos = validPhotos,
+            connectionStatus = parsedStatus,
+            pendingRequestId = pendingRequestId
+        )
+    }
+}
+
+data class SendFriendRequestBody(
+    @SerializedName("target_user_id") val targetUserId: String,
+    @SerializedName("request_note") val requestNote: String = ""
+)
+
+data class CancelFriendRequestBody(
+    @SerializedName("target_user_id") val targetUserId: String
+)
+
+data class RespondFriendRequestBody(
+    @SerializedName("target_request_id") val targetRequestId: String,
+    @SerializedName("accept_request") val acceptRequest: Boolean
+)
+
+data class FriendRequestDto(
+    val id: String,
+    @SerializedName("sender_id") val senderId: String,
+    @SerializedName("receiver_id") val receiverId: String,
+    @SerializedName("other_user_id") val otherUserId: String = senderId,
+    @SerializedName("other_user_name") val otherUserName: String = "",
+    @SerializedName("other_user_photo_url") val otherUserPhotoUrl: String = "",
+    val department: String = "",
+    val year: Int = 1,
+    val note: String = "",
+    val status: String = "PENDING",
+    @SerializedName("is_incoming") val isIncoming: Boolean = true,
+    @SerializedName("created_at") val createdAt: Long = System.currentTimeMillis()
+) {
+    fun toFriendRequest(): FriendRequest {
+        val parsedStatus = runCatching {
+            FriendRequestStatus.valueOf(status)
+        }.getOrDefault(FriendRequestStatus.PENDING)
+        return FriendRequest(
+            id = id,
+            senderId = senderId,
+            receiverId = receiverId,
+            otherUserId = otherUserId.ifBlank { senderId },
+            otherUserName = otherUserName,
+            otherUserPhotoUrl = getValidPhotoUrl(otherUserPhotoUrl.takeIf { it.isNotBlank() }, otherUserId, otherUserName),
+            department = department,
+            year = year,
+            note = note,
+            status = parsedStatus,
+            isIncoming = isIncoming,
+            createdAt = createdAt
+        )
+    }
 }
 
 fun User.toProfileDto(): ProfileDto = ProfileDto(
