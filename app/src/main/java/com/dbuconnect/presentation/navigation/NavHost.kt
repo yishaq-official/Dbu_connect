@@ -414,6 +414,9 @@ fun DBUConnectNavHost(
                 ProfileScreen(
                     onNavigateToEditProfile = { navController.navigate(Screen.EditProfile.route) },
                     onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
+                    onNavigateToFriends = { navigateToMainTab(navController, Screen.Friends.route) },
+                    onNavigateToStudyGroups = { navController.navigate(Screen.StudyGroups.route) },
+                    onNavigateToEvents = { navigateToMainTab(navController, Screen.Events.route) },
                     onLogout = {
                         navController.navigate(Screen.Login.route) {
                             popUpTo(0) { inclusive = true }
@@ -441,6 +444,19 @@ fun DBUConnectNavHost(
                 )
             }
         }
+    }
+}
+
+private fun navigateToMainTab(
+    navController: NavHostController,
+    route: String
+) {
+    navController.navigate(route) {
+        popUpTo(navController.graph.findStartDestination().id) {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 
