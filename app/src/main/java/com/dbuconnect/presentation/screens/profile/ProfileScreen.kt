@@ -49,11 +49,20 @@ fun ProfileScreen(
     onNavigateToFriends: () -> Unit = {},
     onNavigateToStudyGroups: () -> Unit = {},
     onNavigateToEvents: () -> Unit = {},
+    profileUpdatedMessage: String? = null,
+    onClearProfileUpdatedMessage: () -> Unit = {},
     onLogout: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(profileUpdatedMessage) {
+        val message = profileUpdatedMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        onClearProfileUpdatedMessage()
+    }
 
     var showPreviewSheet by remember { mutableStateOf(false) }
     var showNotificationDialog by remember { mutableStateOf(false) }
@@ -130,6 +139,7 @@ fun ProfileScreen(
     ProfileContent(
         state = state,
         isDarkMode = isAppInDarkTheme,
+        snackbarHostState = snackbarHostState,
         onPreviewProfile = { if (state.user != null) showPreviewSheet = true },
         onNavigateToEditProfile = onNavigateToEditProfile,
         onNavigateToSettings = onNavigateToSettings,
@@ -149,6 +159,7 @@ fun ProfileScreen(
 fun ProfileContent(
     state: ProfileState,
     isDarkMode: Boolean,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onPreviewProfile: () -> Unit,
     onNavigateToEditProfile: () -> Unit,
     onNavigateToSettings: () -> Unit,
@@ -220,6 +231,7 @@ fun ProfileContent(
                 HorizontalDivider(color = BorderDefault.copy(alpha = 0.45f))
             }
         },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         containerColor = BackgroundPrimary
     ) { paddingValues ->
         if (state.isLoading && state.user == null) {

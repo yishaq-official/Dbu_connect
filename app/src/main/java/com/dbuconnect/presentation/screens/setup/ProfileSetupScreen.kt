@@ -73,6 +73,12 @@ val collegesDepartments = linkedMapOf(
     )
 )
 
+val dbuAllInterests = listOf(
+    "Studying", "Coffee", "Sports", "Music", "Volunteering",
+    "Photography", "Travel", "Gaming", "Art", "Reading",
+    "Dancing", "Fitness", "Technology", "Cooking", "Movies"
+)
+
 fun getDepartmentDuration(dept: String): Int {
     return when (dept) {
         "Medicine (MBBS)" -> 8
@@ -154,11 +160,7 @@ fun ProfileSetupScreen(
 
     val duration = getDepartmentDuration(state.editDepartment)
     val years = (1..duration).toList()
-    val allInterests = listOf(
-        "Studying", "Coffee", "Sports", "Music", "Volunteering",
-        "Photography", "Travel", "Gaming", "Art", "Reading",
-        "Dancing", "Fitness", "Technology", "Cooking", "Movies"
-    )
+    val allInterests = dbuAllInterests
 
     val progress = (currentStep + 1).toFloat() / totalSteps
 
@@ -867,7 +869,7 @@ private fun PrivacyToggleRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DBUSelectorBottomSheet(
+fun DBUSelectorBottomSheet(
     title: String,
     items: List<String>,
     onItemSelected: (String) -> Unit,

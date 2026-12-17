@@ -33,6 +33,7 @@ import com.dbuconnect.presentation.screens.studygroups.CreateStudyGroupScreen
 import com.dbuconnect.presentation.screens.studygroups.StudyGroupsScreen
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import com.dbuconnect.presentation.screens.onboarding.OnboardingScreen
+import com.dbuconnect.presentation.screens.profile.EditProfileScreen
 import com.dbuconnect.presentation.screens.profile.ProfileScreen
 import com.dbuconnect.presentation.screens.profile.SettingsScreen
 import com.dbuconnect.presentation.screens.setup.ProfileSetupScreen
@@ -410,13 +411,21 @@ fun DBUConnectNavHost(
             }
 
             // Profile
-            composable(Screen.Profile.route) {
+            composable(Screen.Profile.route) { backStackEntry ->
+                val profileUpdatedMessage by backStackEntry.savedStateHandle
+                    .getStateFlow<String?>(KEY_PROFILE_UPDATED_MESSAGE, null)
+                    .collectAsState()
+
                 ProfileScreen(
                     onNavigateToEditProfile = { navController.navigate(Screen.EditProfile.route) },
                     onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                     onNavigateToFriends = { navigateToMainTab(navController, Screen.Friends.route) },
                     onNavigateToStudyGroups = { navController.navigate(Screen.StudyGroups.route) },
                     onNavigateToEvents = { navigateToMainTab(navController, Screen.Events.route) },
+                    profileUpdatedMessage = profileUpdatedMessage,
+                    onClearProfileUpdatedMessage = {
+                        backStackEntry.savedStateHandle.remove<String>(KEY_PROFILE_UPDATED_MESSAGE)
+                    },
                     onLogout = {
                         navController.navigate(Screen.Login.route) {
                             popUpTo(0) { inclusive = true }
@@ -426,9 +435,15 @@ fun DBUConnectNavHost(
             }
 
             composable(Screen.EditProfile.route) {
-                ProfileSetupScreen(
-                    onComplete = { navController.popBackStack() },
-                    onBack = { navController.popBackStack() }
+                EditProfileScreen(
+                    onBack = { navController.popBackStack() },
+                    onSaved = {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(
+                            KEY_PROFILE_UPDATED_MESSAGE,
+                            "Profile updated"
+                        )
+                        navController.popBackStack()
+                    }
                 )
             }
 
@@ -461,3 +476,4 @@ private fun navigateToMainTab(
 }
 
 private const val KEY_CREATED_STUDY_GROUP_MESSAGE = "created_study_group_message"
+private const val KEY_PROFILE_UPDATED_MESSAGE = "profile_updated_message"
