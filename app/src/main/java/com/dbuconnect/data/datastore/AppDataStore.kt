@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.dbuconnect.data.models.FilterSettings
+import com.dbuconnect.data.models.NotificationPreferences
 import com.dbuconnect.data.models.PrivacySettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,12 @@ class AppDataStore @Inject constructor(
         val SHOW_DEPT = booleanPreferencesKey("show_dept")
         val SHOW_YEAR = booleanPreferencesKey("show_year")
         val HIDE_PROFILE = booleanPreferencesKey("hide_profile")
+
+        // Notification preferences
+        val NOTIF_DIRECT_MESSAGES = booleanPreferencesKey("notif_direct_messages")
+        val NOTIF_FRIEND_REQUESTS = booleanPreferencesKey("notif_friend_requests")
+        val NOTIF_REQUEST_ACCEPTED = booleanPreferencesKey("notif_request_accepted")
+        val NOTIF_EVENTS_GROUPS = booleanPreferencesKey("notif_events_groups")
 
         // Filters
         val FILTER_INTENT = stringPreferencesKey("filter_intent")
@@ -114,6 +121,25 @@ class AppDataStore @Inject constructor(
             prefs[Keys.SHOW_DEPT] = settings.showDepartment
             prefs[Keys.SHOW_YEAR] = settings.showYear
             prefs[Keys.HIDE_PROFILE] = settings.hideProfile
+        }
+    }
+
+    // Notification Preferences
+    val notificationPreferences: Flow<NotificationPreferences> = context.dataStore.data.map { prefs ->
+        NotificationPreferences(
+            directMessages = prefs[Keys.NOTIF_DIRECT_MESSAGES] ?: true,
+            friendRequests = prefs[Keys.NOTIF_FRIEND_REQUESTS] ?: true,
+            requestAccepted = prefs[Keys.NOTIF_REQUEST_ACCEPTED] ?: true,
+            eventsAndGroups = prefs[Keys.NOTIF_EVENTS_GROUPS] ?: true
+        )
+    }
+
+    suspend fun updateNotificationPreferences(preferences: NotificationPreferences) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.NOTIF_DIRECT_MESSAGES] = preferences.directMessages
+            prefs[Keys.NOTIF_FRIEND_REQUESTS] = preferences.friendRequests
+            prefs[Keys.NOTIF_REQUEST_ACCEPTED] = preferences.requestAccepted
+            prefs[Keys.NOTIF_EVENTS_GROUPS] = preferences.eventsAndGroups
         }
     }
 

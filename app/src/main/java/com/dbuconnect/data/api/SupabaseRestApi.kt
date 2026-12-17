@@ -133,4 +133,13 @@ interface SupabaseRestApi {
 
     @POST("rest/v1/rpc/respond_friend_request")
     suspend fun respondFriendRequest(@Body request: RespondFriendRequestBody): List<MatchDto>
+
+    @POST("rest/v1/rpc/get_blocked_users_for_current_user")
+    suspend fun getBlockedUsers(@Body request: EmptyRequest = EmptyRequest()): List<BlockedUserDto>
+
+    @POST("rest/v1/rpc/unblock_user")
+    suspend fun unblockUser(@Body request: ProfileActionRequest)
+
+    @POST("rest/v1/support_feedback")
+    suspend fun submitSupportFeedback(@Body request: SupportFeedbackRequest)
 }

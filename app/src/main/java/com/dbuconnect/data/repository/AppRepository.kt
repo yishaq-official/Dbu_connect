@@ -1,23 +1,30 @@
 package com.dbuconnect.data.repository
 
+import android.content.Context
+import android.net.Uri
 import com.dbuconnect.data.api.DBUApiService
+import com.dbuconnect.data.api.SupabaseConfig
 import com.dbuconnect.data.datastore.AppDataStore
 import com.dbuconnect.data.db.*
 import com.dbuconnect.data.models.*
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class AppRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val api: DBUApiService,
     private val dataStore: AppDataStore,
     private val userDao: UserDao,
@@ -206,8 +213,62 @@ class AppRepository @Inject constructor(
     }
 
     suspend fun blockUser(userId: String): Result<Unit> {
-        return api.blockUser(userId)
+        val result = api.blockUser(userId)
+        result.onSuccess {
+            val card = profileCardDao.getCardByUserId(userId)
+            if (card != null) {
+                profileCardDao.updateCard(card.copy(isHidden = true))
+            }
+        }
+        return result
     }
+
+    suspend fun getBlockedUsers(): Result<List<BlockedUser>> = api.getBlockedUsers()
+
+    suspend fun unblockUser(userId: String): Result<Unit> {
+        val result = api.unblockUser(userId)
+        result.onSuccess {
+            val card = profileCardDao.getCardByUserId(userId)
+            if (card != null && card.isHidden) {
+                profileCardDao.updateCard(card.copy(isHidden = false))
+            }
+        }
+        return result
+    }
+
+    suspend fun uploadProfilePhoto(uriString: String): Result<String> {
+        val trimmed = uriString.trim()
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            return Result.success(trimmed)
+        }
+        if (!SupabaseConfig.isConfigured) {
+            return Result.success(trimmed)
+        }
+        val userId = dataStore.userId.first().orEmpty()
+        if (userId.isBlank() || userId == "current_user" || userId == "admin_user") {
+            return Result.success(trimmed)
+        }
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val uri = Uri.parse(trimmed)
+                val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
+                val extension = when {
+                    mimeType.contains("png", ignoreCase = true) -> "png"
+                    mimeType.contains("webp", ignoreCase = true) -> "webp"
+                    else -> "jpg"
+                }
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Could not read selected photo")
+                if (bytes.size > 5 * 1024 * 1024) {
+                    error("Selected photo exceeds the 5 MB limit")
+                }
+                api.uploadProfilePhoto(userId, bytes, mimeType, extension).getOrThrow()
+            }
+        }
+    }
+
+    suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> =
+        api.submitSupportFeedback(category, message)
 
     // Messages
     suspend fun refreshMessages(chatId: String): Result<List<Message>> {
@@ -260,12 +321,17 @@ class AppRepository @Inject constructor(
     suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event> =
         performOptimisticRsvp(eventId, status, eventDao, api)
 
-    // Privacy
+    // Privacy & Notification Preferences
     val privacySettings: Flow<PrivacySettings> = dataStore.privacySettings
+    val notificationPreferences: Flow<NotificationPreferences> = dataStore.notificationPreferences
 
-    suspend fun updatePrivacySettings(settings: PrivacySettings) {
+    suspend fun updatePrivacySettings(settings: PrivacySettings): Result<Unit> {
         dataStore.updatePrivacySettings(settings)
-        api.updatePrivacy(settings)
+        return api.updatePrivacy(settings)
+    }
+
+    suspend fun updateNotificationPreferences(preferences: NotificationPreferences) {
+        dataStore.updateNotificationPreferences(preferences)
     }
 
     // Filters
@@ -276,8 +342,16 @@ class AppRepository @Inject constructor(
     }
 
     // Notifications
-    fun observeNotifications(): Flow<List<Notification>> = notificationDao.observeNotifications()
-    fun observeUnreadNotificationCount(): Flow<Int> = notificationDao.observeUnreadCount()
+    fun observeNotifications(): Flow<List<Notification>> = combine(
+        notificationDao.observeNotifications(),
+        dataStore.notificationPreferences
+    ) { notifications, prefs ->
+        filterNotificationsByPreferences(notifications, prefs)
+    }
+
+    fun observeUnreadNotificationCount(): Flow<Int> = observeNotifications().map { list ->
+        list.count { !it.isRead }
+    }
 
     suspend fun addNotification(notification: Notification) {
         notificationDao.insertNotification(notification)

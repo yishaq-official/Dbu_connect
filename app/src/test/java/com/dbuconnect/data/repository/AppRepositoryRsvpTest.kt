@@ -3,6 +3,7 @@ package com.dbuconnect.data.repository
 import com.dbuconnect.data.api.DBUApiService
 import com.dbuconnect.data.api.PasswordResetInfo
 import com.dbuconnect.data.db.EventDao
+import com.dbuconnect.data.models.BlockedUser
 import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.FilterSettings
 import com.dbuconnect.data.models.FriendRequest
@@ -91,6 +92,10 @@ class AppRepositoryRsvpTest {
         override suspend fun cancelFriendRequest(userId: String): Result<Unit> = error("Unused")
         override suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?> = error("Unused")
         override suspend fun getFriendRequests(): Result<List<FriendRequest>> = error("Unused")
+        override suspend fun uploadProfilePhoto(userId: String, bytes: ByteArray, mimeType: String, extension: String): Result<String> = error("Unused")
+        override suspend fun getBlockedUsers(): Result<List<BlockedUser>> = error("Unused")
+        override suspend fun unblockUser(userId: String): Result<Unit> = error("Unused")
+        override suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> = error("Unused")
     }
 
     private fun sampleEvent(

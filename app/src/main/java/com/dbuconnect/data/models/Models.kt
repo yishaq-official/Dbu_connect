@@ -122,6 +122,39 @@ data class PrivacySettings(
     val hideProfile: Boolean = false
 )
 
+data class NotificationPreferences(
+    val directMessages: Boolean = true,
+    val friendRequests: Boolean = true,
+    val requestAccepted: Boolean = true,
+    val eventsAndGroups: Boolean = true
+)
+
+data class BlockedUser(
+    val id: String,
+    val name: String,
+    val department: String = "",
+    val year: Int = 1,
+    val photoUrl: String = "",
+    val blockedAt: Long = 0L
+)
+
+fun filterNotificationsByPreferences(
+    notifications: List<Notification>,
+    prefs: NotificationPreferences
+): List<Notification> = notifications.filter { notification ->
+    when (notification.type) {
+        NotificationType.NEW_MESSAGE -> prefs.directMessages
+        NotificationType.FRIEND_REQUEST,
+        NotificationType.PROFILE_LIKED -> prefs.friendRequests
+        NotificationType.REQUEST_ACCEPTED,
+        NotificationType.MUTUAL_LIKE -> prefs.requestAccepted
+        NotificationType.EVENT_REMINDER -> prefs.eventsAndGroups
+        NotificationType.INCOMING_CALL,
+        NotificationType.CALL_ACCEPTED,
+        NotificationType.CALL_REJECTED -> true
+    }
+}
+
 data class FilterSettings(
     val departments: List<String> = emptyList(),
     val yearRange: IntRange = 1..5,

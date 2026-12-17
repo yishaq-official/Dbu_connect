@@ -492,6 +492,9 @@ class MockApiService @Inject constructor() : DBUApiService {
         return Result.success(Unit)
     }
 
+    private var mockBlockedUsers = listOf<BlockedUser>()
+    private var mockSupportFeedback = listOf<Pair<String, String>>()
+
     override suspend fun reportUser(userId: String, reason: String, details: String): Result<Unit> {
         delay(300)
         return Result.success(Unit)
@@ -499,6 +502,48 @@ class MockApiService @Inject constructor() : DBUApiService {
 
     override suspend fun blockUser(userId: String): Result<Unit> {
         delay(300)
+        val profile = mockProfiles.find { it.userId == userId }
+        if (profile != null && mockBlockedUsers.none { it.id == userId }) {
+            mockBlockedUsers = listOf(
+                BlockedUser(
+                    id = profile.userId,
+                    name = profile.name,
+                    department = profile.department,
+                    year = profile.year,
+                    photoUrl = profile.photoUrl,
+                    blockedAt = System.currentTimeMillis()
+                )
+            ) + mockBlockedUsers
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun getBlockedUsers(): Result<List<BlockedUser>> {
+        delay(250)
+        return Result.success(mockBlockedUsers)
+    }
+
+    override suspend fun unblockUser(userId: String): Result<Unit> {
+        delay(250)
+        mockBlockedUsers = mockBlockedUsers.filterNot { it.id == userId }
+        return Result.success(Unit)
+    }
+
+    override suspend fun uploadProfilePhoto(
+        userId: String,
+        bytes: ByteArray,
+        mimeType: String,
+        extension: String
+    ): Result<String> {
+        delay(300)
+        if (bytes.isEmpty()) return Result.failure(IllegalArgumentException("Empty image file"))
+        return Result.success("https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=500")
+    }
+
+    override suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> {
+        delay(300)
+        if (message.isBlank()) return Result.failure(IllegalArgumentException("Please enter feedback details"))
+        mockSupportFeedback = mockSupportFeedback + (category to message.trim())
         return Result.success(Unit)
     }
 

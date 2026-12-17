@@ -1,5 +1,6 @@
 package com.dbuconnect.data.api
 
+import com.dbuconnect.data.models.BlockedUser
 import com.dbuconnect.data.models.ConnectionStatus
 import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.FriendRequest
@@ -435,3 +436,28 @@ data class StudyGroupDto(
         isJoined = isJoined
     )
 }
+
+data class BlockedUserDto(
+    val id: String,
+    val name: String,
+    val department: String = "",
+    val year: Int = 1,
+    @SerializedName("photo_url") val photoUrl: String = "",
+    @SerializedName("blocked_at") val blockedAt: Long = 0L
+) {
+    fun toBlockedUser(): BlockedUser = BlockedUser(
+        id = id,
+        name = name,
+        department = department,
+        year = year,
+        photoUrl = getValidPhotoUrl(photoUrl.takeIf { it.isNotBlank() }, id, name),
+        blockedAt = blockedAt
+    )
+}
+
+data class SupportFeedbackRequest(
+    @SerializedName("user_id") val userId: String,
+    val category: String,
+    val message: String,
+    @SerializedName("app_version") val appVersion: String = "1.0.0"
+)

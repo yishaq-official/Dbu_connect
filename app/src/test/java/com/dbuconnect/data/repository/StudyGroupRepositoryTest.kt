@@ -4,6 +4,7 @@ import com.dbuconnect.data.api.DBUApiService
 import com.dbuconnect.data.api.MockApiService
 import com.dbuconnect.data.api.PasswordResetInfo
 import com.dbuconnect.data.db.StudyGroupDao
+import com.dbuconnect.data.models.BlockedUser
 import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.FilterSettings
 import com.dbuconnect.data.models.FriendRequest
@@ -81,6 +82,10 @@ class StudyGroupRepositoryTest {
         override suspend fun cancelFriendRequest(userId: String): Result<Unit> = error("Unused")
         override suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?> = error("Unused")
         override suspend fun getFriendRequests(): Result<List<FriendRequest>> = error("Unused")
+        override suspend fun uploadProfilePhoto(userId: String, bytes: ByteArray, mimeType: String, extension: String): Result<String> = error("Unused")
+        override suspend fun getBlockedUsers(): Result<List<BlockedUser>> = error("Unused")
+        override suspend fun unblockUser(userId: String): Result<Unit> = error("Unused")
+        override suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> = error("Unused")
 
         override suspend fun login(email: String, password: String): Result<User> = error("Unused")
         override suspend fun signUp(name: String, email: String, phone: String, password: String): Result<User> = error("Unused")

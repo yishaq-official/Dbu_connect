@@ -1,6 +1,7 @@
 package com.dbuconnect.data.api
 
 import com.dbuconnect.data.datastore.AppDataStore
+import com.dbuconnect.data.models.BlockedUser
 import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.FilterSettings
 import com.dbuconnect.data.models.FriendRequest
@@ -14,8 +15,13 @@ import com.dbuconnect.data.models.StudyGroup
 import com.dbuconnect.data.models.User
 import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.NotificationType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,7 +30,8 @@ import javax.inject.Singleton
 class SupabaseApiService @Inject constructor(
     private val api: SupabaseRestApi,
     private val dataStore: AppDataStore,
-    private val mockApiService: MockApiService
+    private val mockApiService: MockApiService,
+    private val okHttpClient: OkHttpClient
 ) : DBUApiService {
 
     override suspend fun login(email: String, password: String): Result<User> = runCatching {
@@ -322,7 +329,74 @@ class SupabaseApiService @Inject constructor(
     }
 
     override suspend fun blockUser(userId: String): Result<Unit> = runCatching {
-        api.blockUser(ProfileActionRequest(userId))
+        if (userId.startsWith("user_")) {
+            mockApiService.blockUser(userId).getOrThrow()
+        } else {
+            api.blockUser(ProfileActionRequest(userId))
+        }
+    }
+
+    override suspend fun getBlockedUsers(): Result<List<BlockedUser>> = runCatching {
+        val remote = runCatching {
+            api.getBlockedUsers().map { it.toBlockedUser() }
+        }.getOrNull() ?: emptyList()
+        if (remote.isEmpty()) {
+            mockApiService.getBlockedUsers().getOrDefault(emptyList())
+        } else {
+            remote
+        }
+    }
+
+    override suspend fun unblockUser(userId: String): Result<Unit> = runCatching {
+        if (userId.startsWith("user_")) {
+            mockApiService.unblockUser(userId).getOrThrow()
+        } else {
+            api.unblockUser(ProfileActionRequest(userId))
+        }
+    }
+
+    override suspend fun uploadProfilePhoto(
+        userId: String,
+        bytes: ByteArray,
+        mimeType: String,
+        extension: String
+    ): Result<String> = runCatching {
+        withContext(Dispatchers.IO) {
+            val cleanExt = extension.trimStart('.').ifBlank { "jpg" }
+            val fileName = "avatar_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.$cleanExt"
+            val objectPath = "$userId/$fileName"
+            val uploadUrl = "${SupabaseConfig.url}/storage/v1/object/profile-photos/$objectPath"
+            val body = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
+            val request = Request.Builder()
+                .url(uploadUrl)
+                .post(body)
+                .addHeader("x-upsert", "true")
+                .addHeader("Content-Type", mimeType)
+                .build()
+
+            okHttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val errorText = response.body?.string().orEmpty()
+                    error("Photo upload failed (${response.code}): ${errorText.ifBlank { response.message }}")
+                }
+            }
+            "${SupabaseConfig.url}/storage/v1/object/public/profile-photos/$objectPath"
+        }
+    }
+
+    override suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> = runCatching {
+        val userId = dataStore.userId.first().orEmpty()
+        if (userId.isBlank() || userId == "current_user" || userId == "admin_user") {
+            mockApiService.submitSupportFeedback(category, message).getOrThrow()
+        } else {
+            api.submitSupportFeedback(
+                SupportFeedbackRequest(
+                    userId = userId,
+                    category = category,
+                    message = message.trim()
+                )
+            )
+        }
     }
 
     override suspend fun markMessagesAsRead(chatId: String, currentUserId: String): Result<Unit> = runCatching {
