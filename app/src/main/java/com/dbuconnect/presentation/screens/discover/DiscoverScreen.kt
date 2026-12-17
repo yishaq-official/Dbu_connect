@@ -478,7 +478,12 @@ internal fun DiscoverFeedBody(
                                             onConnect = { onConnect(student) },
                                             onCancelRequest = { onCancelRequest(student) },
                                             onAccept = { onAcceptRequest(student) },
-                                            onMessage = { onMessage(student) }
+                                            onMessage = { onMessage(student) },
+                                            modifier = if (sections.departmentHighlights.size == 1) {
+                                                Modifier.fillParentMaxWidth()
+                                            } else {
+                                                Modifier.width(178.dp)
+                                            }
                                         )
                                     }
                                 }
@@ -638,13 +643,14 @@ private fun SpotlightStudentCard(
     onConnect: () -> Unit,
     onCancelRequest: () -> Unit,
     onAccept: () -> Unit,
-    onMessage: () -> Unit
+    onMessage: () -> Unit,
+    modifier: Modifier = Modifier.width(178.dp)
 ) {
     val accentGreen = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
 
     DbuCard(
         onClick = onClick,
-        modifier = Modifier.width(178.dp),
+        modifier = modifier,
         contentPadding = PaddingValues(0.dp)
     ) {
         Box(

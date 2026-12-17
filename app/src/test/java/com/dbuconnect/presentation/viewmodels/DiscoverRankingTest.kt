@@ -150,4 +150,22 @@ class DiscoverRankingTest {
         assertTrue(searched.gridHighlights.isEmpty())
         assertEquals(9, searched.directoryStudents.size)
     }
+
+    @Test
+    fun `buildDiscoverSections preserves hybrid cards and grid for small cohorts`() {
+        val me = currentUser()
+        val twoStudents = listOf(
+            student("u1", "Abel", department = "Computer Science"),
+            student("u2", "Hanna", department = "Law (LLB)")
+        )
+        val twoSections = buildDiscoverSections(twoStudents, me)
+        assertEquals(2, twoSections.gridHighlights.size)
+        assertTrue(twoSections.directoryStudents.isEmpty())
+
+        val fiveStudents = (1..5).map { idx -> student("u$idx", "Student $idx") }
+        val fiveSections = buildDiscoverSections(fiveStudents, me)
+        assertEquals(2, fiveSections.departmentHighlights.size)
+        assertEquals(2, fiveSections.gridHighlights.size)
+        assertEquals(1, fiveSections.directoryStudents.size)
+    }
 }
