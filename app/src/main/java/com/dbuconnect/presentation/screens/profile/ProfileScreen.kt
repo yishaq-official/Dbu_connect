@@ -1,7 +1,6 @@
 package com.dbuconnect.presentation.screens.profile
 
 import android.content.res.Configuration
-import android.widget.Toast
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -48,6 +47,7 @@ import com.dbuconnect.presentation.viewmodels.ProfileViewModel
 fun ProfileScreen(
     onNavigateToEditProfile: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    onNavigateToHelpSupport: () -> Unit = {},
     onNavigateToFriends: () -> Unit = {},
     onNavigateToStudyGroups: () -> Unit = {},
     onNavigateToEvents: () -> Unit = {},
@@ -74,7 +74,6 @@ fun ProfileScreen(
 
     var showPreviewSheet by remember { mutableStateOf(false) }
     var showNotificationDialog by remember { mutableStateOf(false) }
-    var showHelpDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
@@ -95,9 +94,6 @@ fun ProfileScreen(
             onSave = { updated -> viewModel.updateNotificationPreferences(updated) },
             onDismiss = { showNotificationDialog = false }
         )
-    }
-    if (showHelpDialog) {
-        HelpSupportDialog(onDismiss = { showHelpDialog = false })
     }
     if (showAboutDialog) {
         AboutDbuConnectDialog(onDismiss = { showAboutDialog = false })
@@ -125,7 +121,7 @@ fun ProfileScreen(
         onNavigateToEvents = onNavigateToEvents,
         onOpenNotifications = { showNotificationDialog = true },
         onToggleDarkMode = { ThemeManager.toggleDarkMode(context) },
-        onOpenHelp = { showHelpDialog = true },
+        onOpenHelp = onNavigateToHelpSupport,
         onOpenAbout = { showAboutDialog = true },
         onRequestLogout = { showLogoutDialog = true }
     )
@@ -1252,165 +1248,6 @@ internal fun NotificationPreferencesDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cancel", color = TextSecondary)
-            }
-        },
-        containerColor = BackgroundWhite,
-        shape = RoundedCornerShape(16.dp)
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun HelpSupportDialog(
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    var feedbackText by remember { mutableStateOf("") }
-    var expandedFaqIndex by remember { mutableIntStateOf(-1) }
-
-    val faqs = listOf(
-        "How do connections work?" to "Send a connection request from Discover (with an optional intro note). Once the student accepts in Notifications or Requests, you become friends and can chat immediately in the Friends tab.",
-        "Can I hide my profile?" to "Yes! Go to the Privacy Center from your profile home page and toggle 'Hide Profile'. You won't appear in Discover, but you can still message existing friends.",
-        "How can I report a user?" to "To report someone, tap the three dots in the top-right corner of their profile or chat screen and select Report, or email us at support@dbu.edu.et."
-    )
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Help & Support",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // FAQs Section
-                Text(
-                    text = "Frequently Asked Questions",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryGreen
-                )
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    faqs.forEachIndexed { index, (question, answer) ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    expandedFaqIndex = if (expandedFaqIndex == index) -1 else index
-                                },
-                            colors = CardDefaults.cardColors(containerColor = SurfaceMuted),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = question,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = TextPrimary,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Icon(
-                                        imageVector = if (expandedFaqIndex == index) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                        contentDescription = null,
-                                        tint = TextSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                if (expandedFaqIndex == index) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = answer,
-                                        fontSize = 12.sp,
-                                        color = TextSecondary,
-                                        lineHeight = 16.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                HorizontalDivider(color = BorderDefault)
-
-                // Contact Section
-                Text(
-                    text = "Contact Support",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryGreen
-                )
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Email, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "support@dbu.edu.et", fontSize = 13.sp, color = TextPrimary)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Phone, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "+251 11 284 7799", fontSize = 13.sp, color = TextPrimary)
-                    }
-                }
-
-                HorizontalDivider(color = BorderDefault)
-
-                // Send Feedback Section
-                Text(
-                    text = "Send Us Feedback",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryGreen
-                )
-
-                OutlinedTextField(
-                    value = feedbackText,
-                    onValueChange = { feedbackText = it },
-                    placeholder = { Text("Tell us how we can improve...", fontSize = 12.sp, color = TextTertiary) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(80.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = PrimaryGreen,
-                        unfocusedBorderColor = BorderDefault
-                    )
-                )
-
-                Button(
-                    onClick = {
-                        if (feedbackText.isNotBlank()) {
-                            Toast.makeText(context, "Thank you for your feedback!", Toast.LENGTH_SHORT).show()
-                            feedbackText = ""
-                            onDismiss()
-                        }
-                    },
-                    enabled = feedbackText.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text("Submit Feedback", color = Color.White)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = TextSecondary)
             }
         },
         containerColor = BackgroundWhite,

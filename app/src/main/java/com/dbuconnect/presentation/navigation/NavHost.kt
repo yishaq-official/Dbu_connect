@@ -35,6 +35,7 @@ import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import com.dbuconnect.presentation.screens.onboarding.OnboardingScreen
 import com.dbuconnect.presentation.screens.profile.BlockedUsersScreen
 import com.dbuconnect.presentation.screens.profile.EditProfileScreen
+import com.dbuconnect.presentation.screens.profile.HelpSupportScreen
 import com.dbuconnect.presentation.screens.profile.ProfileScreen
 import com.dbuconnect.presentation.screens.profile.SettingsScreen
 import com.dbuconnect.presentation.screens.setup.ProfileSetupScreen
@@ -420,6 +421,7 @@ fun DBUConnectNavHost(
                 ProfileScreen(
                     onNavigateToEditProfile = { navController.navigate(Screen.EditProfile.route) },
                     onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
+                    onNavigateToHelpSupport = { navController.navigate(Screen.HelpSupport.route) },
                     onNavigateToFriends = { navigateToMainTab(navController, Screen.Friends.route) },
                     onNavigateToStudyGroups = { navController.navigate(Screen.StudyGroups.route) },
                     onNavigateToEvents = { navigateToMainTab(navController, Screen.Events.route) },
@@ -463,6 +465,12 @@ fun DBUConnectNavHost(
 
             composable(Screen.BlockedUsers.route) {
                 BlockedUsersScreen(
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Screen.HelpSupport.route) {
+                HelpSupportScreen(
                     onBack = { navController.popBackStack() }
                 )
             }
