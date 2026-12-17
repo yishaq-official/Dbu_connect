@@ -25,6 +25,7 @@ class AppDataStore @Inject constructor(
         val LOGGED_IN = booleanPreferencesKey("logged_in")
         val USER_ID = stringPreferencesKey("user_id")
         val AUTH_TOKEN = stringPreferencesKey("auth_token")
+        val REFRESH_TOKEN = stringPreferencesKey("refresh_token")
         val PROFILE_COMPLETE = booleanPreferencesKey("profile_complete")
         val SELECTED_INTENT = stringPreferencesKey("selected_intent")
 
@@ -70,6 +71,10 @@ class AppDataStore @Inject constructor(
         prefs[Keys.AUTH_TOKEN]
     }
 
+    val refreshToken: Flow<String?> = context.dataStore.data.map { prefs ->
+        prefs[Keys.REFRESH_TOKEN]
+    }
+
     val isProfileComplete: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[Keys.PROFILE_COMPLETE] ?: false
     }
@@ -91,6 +96,16 @@ class AppDataStore @Inject constructor(
                 prefs.remove(Keys.AUTH_TOKEN)
             } else {
                 prefs[Keys.AUTH_TOKEN] = token
+            }
+        }
+    }
+
+    suspend fun setRefreshToken(token: String?) {
+        context.dataStore.edit { prefs ->
+            if (token.isNullOrBlank()) {
+                prefs.remove(Keys.REFRESH_TOKEN)
+            } else {
+                prefs[Keys.REFRESH_TOKEN] = token
             }
         }
     }

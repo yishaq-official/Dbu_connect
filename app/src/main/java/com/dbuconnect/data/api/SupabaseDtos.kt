@@ -38,6 +38,7 @@ data class ResetUserPasswordRequest(
 
 data class SupabaseAuthResponse(
     @SerializedName("access_token") val accessToken: String?,
+    @SerializedName("refresh_token") val refreshToken: String? = null,
     val user: SupabaseAuthUser?
 )
 

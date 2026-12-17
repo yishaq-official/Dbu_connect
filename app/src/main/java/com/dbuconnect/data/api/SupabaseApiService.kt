@@ -37,6 +37,7 @@ class SupabaseApiService @Inject constructor(
     override suspend fun login(email: String, password: String): Result<User> = runCatching {
         val auth = api.login(EmailPasswordRequest(email, password))
         dataStore.setAuthToken(auth.accessToken)
+        dataStore.setRefreshToken(auth.refreshToken)
 
         val authUser = auth.user ?: error("Supabase did not return a user")
         api.getProfiles(idFilter = "eq.${authUser.id}")
@@ -69,6 +70,7 @@ class SupabaseApiService @Inject constructor(
         val loginResult = runCatching {
             val auth = api.login(EmailPasswordRequest(email, password))
             dataStore.setAuthToken(auth.accessToken)
+            dataStore.setRefreshToken(auth.refreshToken)
             val authUser = auth.user ?: error("Supabase did not return a user")
             api.getProfiles(idFilter = "eq.${authUser.id}")
                 .firstOrNull()
