@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dbuconnect.data.models.FriendRequestStatus
 import com.dbuconnect.data.models.Notification
+import com.dbuconnect.data.models.NotificationPreferences
 import com.dbuconnect.data.repository.AppRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -20,6 +21,9 @@ class NotificationsViewModel @Inject constructor(
 
     val unreadCount: StateFlow<Int> = repository.observeUnreadNotificationCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val notificationPreferences: StateFlow<NotificationPreferences> = repository.notificationPreferences
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationPreferences())
 
     val activePendingRequestIds: StateFlow<Set<String>> = repository.observeFriendRequests()
         .map { requests ->

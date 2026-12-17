@@ -159,7 +159,11 @@ fun SettingsScreen(
     }
 
     if (showNotificationDialog) {
-        NotificationPreferencesDialog(onDismiss = { showNotificationDialog = false })
+        NotificationPreferencesDialog(
+            currentPreferences = state.notificationPreferences,
+            onSave = { updated -> viewModel.updateNotificationPreferences(updated) },
+            onDismiss = { showNotificationDialog = false }
+        )
     }
 
     if (showLogoutDialog) {

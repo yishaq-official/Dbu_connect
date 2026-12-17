@@ -42,6 +42,7 @@ fun NotificationsScreen(
 ) {
     val notifications by viewModel.notifications.collectAsState()
     val unreadCount by viewModel.unreadCount.collectAsState()
+    val notificationPreferences by viewModel.notificationPreferences.collectAsState()
     val activePendingRequestIds by viewModel.activePendingRequestIds.collectAsState()
     val pendingNotificationIds by viewModel.pendingNotificationIds.collectAsState()
     val actionFeedback by viewModel.actionFeedback.collectAsState()
@@ -117,6 +118,10 @@ fun NotificationsScreen(
         containerColor = BackgroundWhite
     ) { paddingValues ->
         if (notifications.isEmpty()) {
+            val allMuted = !notificationPreferences.directMessages &&
+                !notificationPreferences.friendRequests &&
+                !notificationPreferences.requestAccepted &&
+                !notificationPreferences.eventsAndGroups
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -124,9 +129,13 @@ fun NotificationsScreen(
                 contentAlignment = Alignment.Center
             ) {
                 EmptyStateView(
-                    icon = Icons.Outlined.NotificationsOff,
-                    title = "No notifications yet",
-                    description = "When classmates send connection requests, accept your invites, or message you, you'll see it here!"
+                    icon = if (allMuted) Icons.Outlined.NotificationsPaused else Icons.Outlined.NotificationsOff,
+                    title = if (allMuted) "Notifications are muted" else "No notifications yet",
+                    description = if (allMuted) {
+                        "All notification categories are turned off in your Notification Preferences."
+                    } else {
+                        "When classmates send connection requests, accept your invites, or message you, you'll see it here!"
+                    }
                 )
             }
         } else {

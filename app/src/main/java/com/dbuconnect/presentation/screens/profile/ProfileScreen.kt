@@ -66,6 +66,12 @@ fun ProfileScreen(
         onClearProfileUpdatedMessage()
     }
 
+    LaunchedEffect(state.actionMessage) {
+        val message = state.actionMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.clearActionMessage()
+    }
+
     var showPreviewSheet by remember { mutableStateOf(false) }
     var showNotificationDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
@@ -84,7 +90,11 @@ fun ProfileScreen(
         )
     }
     if (showNotificationDialog) {
-        NotificationPreferencesDialog(onDismiss = { showNotificationDialog = false })
+        NotificationPreferencesDialog(
+            currentPreferences = state.notificationPreferences,
+            onSave = { updated -> viewModel.updateNotificationPreferences(updated) },
+            onDismiss = { showNotificationDialog = false }
+        )
     }
     if (showHelpDialog) {
         HelpSupportDialog(onDismiss = { showHelpDialog = false })
@@ -1130,6 +1140,7 @@ private fun NotificationToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1137,6 +1148,7 @@ private fun NotificationToggleRow(
             Text(text = title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
             Text(text = description, fontSize = 12.sp, color = TextSecondary)
         }
+        Spacer(modifier = Modifier.width(8.dp))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
@@ -1152,12 +1164,22 @@ private fun NotificationToggleRow(
 
 @Composable
 internal fun NotificationPreferencesDialog(
+    currentPreferences: NotificationPreferences,
+    onSave: (NotificationPreferences) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var directMessages by remember { mutableStateOf(true) }
-    var newMatches by remember { mutableStateOf(true) }
-    var eventInvites by remember { mutableStateOf(true) }
-    var likesActivity by remember { mutableStateOf(false) }
+    var directMessages by remember(currentPreferences) {
+        mutableStateOf(currentPreferences.directMessages)
+    }
+    var friendRequests by remember(currentPreferences) {
+        mutableStateOf(currentPreferences.friendRequests)
+    }
+    var requestAccepted by remember(currentPreferences) {
+        mutableStateOf(currentPreferences.requestAccepted)
+    }
+    var eventsAndGroups by remember(currentPreferences) {
+        mutableStateOf(currentPreferences.eventsAndGroups)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1174,8 +1196,8 @@ internal fun NotificationPreferencesDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 NotificationToggleRow(
                     title = "Direct Messages",
@@ -1184,28 +1206,52 @@ internal fun NotificationPreferencesDialog(
                     onCheckedChange = { directMessages = it }
                 )
                 NotificationToggleRow(
-                    title = "New Connections",
-                    description = "Get notified when a classmate accepts your connection request",
-                    checked = newMatches,
-                    onCheckedChange = { newMatches = it }
-                )
-                NotificationToggleRow(
-                    title = "Event Invitations",
-                    description = "Get notified about campus events and RSVPs",
-                    checked = eventInvites,
-                    onCheckedChange = { eventInvites = it }
-                )
-                NotificationToggleRow(
                     title = "Friend Requests",
                     description = "Get notified when someone sends you a connection request",
-                    checked = likesActivity,
-                    onCheckedChange = { likesActivity = it }
+                    checked = friendRequests,
+                    onCheckedChange = { friendRequests = it }
+                )
+                NotificationToggleRow(
+                    title = "Accepted Connections",
+                    description = "Get notified when a classmate accepts your connection request",
+                    checked = requestAccepted,
+                    onCheckedChange = { requestAccepted = it }
+                )
+                NotificationToggleRow(
+                    title = "Events & Study Groups",
+                    description = "Get notified about campus events, reminders, and study groups",
+                    checked = eventsAndGroups,
+                    onCheckedChange = { eventsAndGroups = it }
+                )
+                Text(
+                    text = "Muted categories stay hidden from your Notifications list and unread badge.",
+                    fontSize = 11.sp,
+                    color = TextTertiary,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = {
+                    onSave(
+                        NotificationPreferences(
+                            directMessages = directMessages,
+                            friendRequests = friendRequests,
+                            requestAccepted = requestAccepted,
+                            eventsAndGroups = eventsAndGroups
+                        )
+                    )
+                    onDismiss()
+                }
+            ) {
                 Text("Save", color = PrimaryGreen, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = TextSecondary)
             }
         },
         containerColor = BackgroundWhite,
