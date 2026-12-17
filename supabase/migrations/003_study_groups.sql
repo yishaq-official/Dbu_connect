@@ -118,27 +118,42 @@ begin
 
     return query
     select
-        sg.id,
-        sg.title,
-        sg.course_code,
-        sg.department,
-        sg.description,
-        sg.meeting_time,
-        sg.location,
-        sg.creator_id,
-        count(all_members.user_id)::integer as member_count,
-        sg.max_members,
-        exists (
-            select 1
-            from public.study_group_members my_membership
-            where my_membership.group_id = sg.id
-              and my_membership.user_id = current_user_id
-        ) as is_joined
-    from public.study_groups sg
-    left join public.study_group_members all_members
-      on all_members.group_id = sg.id
-    group by sg.id
-    order by is_joined desc, sg.created_at desc;
+        sub.id,
+        sub.title,
+        sub.course_code,
+        sub.department,
+        sub.description,
+        sub.meeting_time,
+        sub.location,
+        sub.creator_id,
+        sub.member_count,
+        sub.max_members,
+        sub.is_joined
+    from (
+        select
+            sg.id,
+            sg.title,
+            sg.course_code,
+            sg.department,
+            sg.description,
+            sg.meeting_time,
+            sg.location,
+            sg.creator_id,
+            count(all_members.user_id)::integer as member_count,
+            sg.max_members,
+            exists (
+                select 1
+                from public.study_group_members my_membership
+                where my_membership.group_id = sg.id
+                  and my_membership.user_id = current_user_id
+            ) as is_joined,
+            sg.created_at
+        from public.study_groups sg
+        left join public.study_group_members all_members
+          on all_members.group_id = sg.id
+        group by sg.id
+    ) sub
+    order by sub.is_joined desc, sub.created_at desc;
 end;
 $$;
 
