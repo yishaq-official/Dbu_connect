@@ -33,6 +33,7 @@ import com.dbuconnect.presentation.screens.studygroups.CreateStudyGroupScreen
 import com.dbuconnect.presentation.screens.studygroups.StudyGroupsScreen
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import com.dbuconnect.presentation.screens.onboarding.OnboardingScreen
+import com.dbuconnect.presentation.screens.profile.BlockedUsersScreen
 import com.dbuconnect.presentation.screens.profile.EditProfileScreen
 import com.dbuconnect.presentation.screens.profile.ProfileScreen
 import com.dbuconnect.presentation.screens.profile.SettingsScreen
@@ -451,11 +452,18 @@ fun DBUConnectNavHost(
             composable(Screen.Settings.route) {
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
+                    onNavigateToBlockedUsers = { navController.navigate(Screen.BlockedUsers.route) },
                     onLogout = {
                         navController.navigate(Screen.Login.route) {
                             popUpTo(0) { inclusive = true }
                         }
                     }
+                )
+            }
+
+            composable(Screen.BlockedUsers.route) {
+                BlockedUsersScreen(
+                    onBack = { navController.popBackStack() }
                 )
             }
         }

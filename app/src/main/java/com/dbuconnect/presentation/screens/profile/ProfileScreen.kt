@@ -9,6 +9,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -91,48 +93,13 @@ fun ProfileScreen(
         AboutDbuConnectDialog(onDismiss = { showAboutDialog = false })
     }
     if (showLogoutDialog) {
-        AlertDialog(
-            onDismissRequest = { showLogoutDialog = false },
-            icon = {
-                Icon(
-                    imageVector = Icons.Outlined.Logout,
-                    contentDescription = null,
-                    tint = StatusError
-                )
-            },
-            title = {
-                Text(
-                    text = "Log Out of DBU Connect?",
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = "You can sign back in anytime with your email and password.",
-                    color = TextSecondary,
-                    fontSize = 14.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showLogoutDialog = false
-                        viewModel.logout()
-                        onLogout()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = StatusError)
-                ) {
-                    Text("Log Out", color = Color.White, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }) {
-                    Text("Cancel", color = TextSecondary)
-                }
-            },
-            containerColor = BackgroundWhite,
-            shape = RoundedCornerShape(16.dp)
+        LogoutConfirmationDialog(
+            onDismiss = { showLogoutDialog = false },
+            onConfirm = {
+                showLogoutDialog = false
+                viewModel.logout()
+                onLogout()
+            }
         )
     }
 
@@ -366,7 +333,7 @@ fun ProfileContent(
                 ProfileSectionLabel("Support")
                 DbuCard(contentPadding = PaddingValues(0.dp)) {
                     ProfileMenuRow(
-                        icon = Icons.Outlined.HelpOutline,
+                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
                         title = "Help & Support",
                         subtitle = "FAQs, contact campus support & feedback",
                         onClick = onOpenHelp
@@ -394,7 +361,7 @@ fun ProfileContent(
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusError)
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Logout,
+                        imageVector = Icons.AutoMirrored.Outlined.Logout,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -718,7 +685,7 @@ private fun CampusStatItem(
 }
 
 @Composable
-private fun ProfileSectionLabel(title: String) {
+internal fun ProfileSectionLabel(title: String) {
     Text(
         text = title,
         fontSize = 13.sp,
@@ -729,7 +696,7 @@ private fun ProfileSectionLabel(title: String) {
 }
 
 @Composable
-private fun ProfileMenuRow(
+internal fun ProfileMenuRow(
     icon: ImageVector,
     title: String,
     subtitle: String? = null,
@@ -1017,7 +984,7 @@ private fun buildAcademicLine(department: String, year: Int): String = when {
     else -> "Set your department & academic year"
 }
 
-private fun activeNotificationSummary(prefs: NotificationPreferences): String {
+internal fun activeNotificationSummary(prefs: NotificationPreferences): String {
     val enabled = listOf(
         prefs.directMessages,
         prefs.friendRequests,
@@ -1105,213 +1072,53 @@ private fun ProfileContentDarkPreview() {
     }
 }
 
-@Composable
-fun SettingsScreen(
-    onBack: () -> Unit,
-    onLogout: () -> Unit,
-    viewModel: ProfileViewModel = hiltViewModel()
-) {
-    val state by viewModel.state.collectAsState()
-    val privacy = state.privacySettings
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BackgroundWhite)
-            .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-    ) {
-        // Top bar with back button
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = "Back", tint = TextPrimary)
-            }
-            Spacer(modifier = Modifier.weight(1f))
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Header
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            DBULogo()
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = "Settings & Privacy",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextPrimary,
-            modifier = Modifier.padding(horizontal = 24.dp)
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            Text(
-                text = "Account",
-                fontSize = 13.sp,
-                color = TextSecondary,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-            )
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, BorderDefault),
-                color = BackgroundWhite
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Outlined.Person, contentDescription = null, tint = TextSecondary)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text("Account", fontSize = 16.sp, color = TextPrimary)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = "Visibility",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextSecondary,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-            )
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, BorderDefault),
-                color = BackgroundWhite
-            ) {
-                Column {
-                    SettingsToggle(
-                        icon = Icons.Outlined.Visibility,
-                        title = "Hide profile",
-                        checked = privacy.hideProfile,
-                        onCheckedChange = {
-                            viewModel.updatePrivacySetting(privacy.copy(hideProfile = it))
-                        }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = "Safety",
-                fontSize = 13.sp,
-                color = TextSecondary,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-            )
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, BorderDefault),
-                color = BackgroundWhite
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Outlined.Block, contentDescription = null, tint = TextSecondary)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text("Blocked List", fontSize = 16.sp, color = TextPrimary)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = "Notifications",
-                fontSize = 13.sp,
-                color = TextSecondary,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-            )
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, BorderDefault),
-                color = BackgroundWhite
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Outlined.Notifications, contentDescription = null, tint = TextSecondary)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text("Notification Preferences", fontSize = 16.sp, color = TextPrimary)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // Logout
-            TextButton(
-                onClick = {
-                    viewModel.logout()
-                    onLogout()
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "Log Out",
-                    color = StatusError,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(32.dp))
-    }
-}
-
-@Composable
-private fun SettingsToggle(
-    icon: ImageVector,
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(22.dp))
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = title,
-            fontSize = 16.sp,
-            color = TextPrimary,
-            modifier = Modifier.weight(1f)
-        )
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = PrimaryGreen,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = BorderDefault
-            )
-        )
-    }
-}
-
 // ──────────────────── Dialogs ────────────────────
+
+@Composable
+internal fun LogoutConfirmationDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.Logout,
+                contentDescription = null,
+                tint = StatusError
+            )
+        },
+        title = {
+            Text(
+                text = "Log Out of DBU Connect?",
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+        },
+        text = {
+            Text(
+                text = "You can sign back in anytime with your email and password.",
+                color = TextSecondary,
+                fontSize = 14.sp
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(containerColor = StatusError)
+            ) {
+                Text("Log Out", color = Color.White, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = TextSecondary)
+            }
+        },
+        containerColor = BackgroundWhite,
+        shape = RoundedCornerShape(16.dp)
+    )
+}
 
 @Composable
 private fun NotificationToggleRow(
@@ -1344,7 +1151,7 @@ private fun NotificationToggleRow(
 }
 
 @Composable
-private fun NotificationPreferencesDialog(
+internal fun NotificationPreferencesDialog(
     onDismiss: () -> Unit
 ) {
     var directMessages by remember { mutableStateOf(true) }
