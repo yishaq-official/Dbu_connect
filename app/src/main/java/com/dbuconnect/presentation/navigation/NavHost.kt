@@ -32,7 +32,6 @@ import com.dbuconnect.presentation.screens.friends.FriendsScreen
 import com.dbuconnect.presentation.screens.studygroups.CreateStudyGroupScreen
 import com.dbuconnect.presentation.screens.studygroups.StudyGroupsScreen
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
-import com.dbuconnect.presentation.screens.matches.MatchSuccessScreen
 import com.dbuconnect.presentation.screens.onboarding.OnboardingScreen
 import com.dbuconnect.presentation.screens.profile.ProfileScreen
 import com.dbuconnect.presentation.screens.profile.SettingsScreen
@@ -315,24 +314,6 @@ fun DBUConnectNavHost(
             ) {
                 VideoCallScreen(
                     onBack = { navController.popBackStack() }
-                )
-            }
-
-            // Match Success - Issue #13: pass real match data via nav args
-            composable(
-                route = Screen.MatchSuccess.route,
-                arguments = listOf(navArgument("matchId") { type = NavType.StringType })
-            ) { backStackEntry ->
-                val matchId = backStackEntry.arguments?.getString("matchId") ?: ""
-                // Get match name/photo from the DiscoverViewModel's last match result
-                // For now we pass the matchId and let the screen show data
-                MatchSuccessScreen(
-                    onSendMessage = {
-                        navController.navigate(Screen.Chat.createRoute(matchId)) {
-                            popUpTo(Screen.Discover.route)
-                        }
-                    },
-                    onKeepBrowsing = { navController.popBackStack() }
                 )
             }
 

@@ -55,8 +55,11 @@ Replaced the single-pass Tinder-style swipe stack and blind mutual-like matching
 | `app/src/main/java/com/dbuconnect/presentation/screens/notifications/NotificationsScreen.kt` | Modified | Added inline `Accept` / `Decline` controls for pending `FRIEND_REQUEST` rows, `SnackbarHost`, `EmptyStateView`, and AutoMirrored icons. |
 | `app/src/main/java/com/dbuconnect/presentation/screens/friends/FriendsScreen.kt` | Created | Built `Friends` / `Requests` segmented hub replacing `MatchesScreen`, including request cards with intro notes and Light/Dark `@Preview`s. |
 | `app/src/main/java/com/dbuconnect/presentation/screens/profile/ProfileScreen.kt` | Modified | Updated notification preference titles and Help FAQ copy from Matches/Likes to Connections/Friend Requests. |
-| `app/src/main/java/com/dbuconnect/presentation/navigation/Screen.kt` | Modified | Replaced `Screen.Matches` / `BottomNavItem.MATCHES` with `Screen.Friends` / `BottomNavItem.FRIENDS`. |
-| `app/src/main/java/com/dbuconnect/presentation/navigation/NavHost.kt` | Modified | Wired `FriendsScreen`, `DiscoverScreen` chat/friends callbacks, and notification routing for `FRIEND_REQUEST` and `REQUEST_ACCEPTED`. |
+| `app/src/main/java/com/dbuconnect/presentation/navigation/Screen.kt` | Modified | Replaced `Screen.Matches` / `BottomNavItem.MATCHES` with `Screen.Friends` / `BottomNavItem.FRIENDS` and removed `Screen.MatchSuccess`. |
+| `app/src/main/java/com/dbuconnect/presentation/navigation/NavHost.kt` | Modified | Wired `FriendsScreen`, `DiscoverScreen` chat/friends callbacks, notification routing for `FRIEND_REQUEST`/`REQUEST_ACCEPTED`, and removed legacy `MatchSuccess` route. |
+| `app/src/main/java/com/dbuconnect/presentation/screens/matches/MatchesScreen.kt` | Removed | Deleted legacy Matches screen replaced by `FriendsScreen`. |
+| `app/src/main/java/com/dbuconnect/presentation/screens/matches/MatchSuccessScreen.kt` | Removed | Deleted legacy mutual-like celebration screen. |
+| `app/src/main/java/com/dbuconnect/presentation/viewmodels/MatchesViewModel.kt` | Removed | Deleted legacy `MatchesViewModel` replaced by `FriendsViewModel`. |
 | `app/src/test/java/com/dbuconnect/data/repository/AppRepositoryRsvpTest.kt` | Modified | Added new `DBUApiService` method stubs to `FakeRsvpApi`. |
 | `app/src/test/java/com/dbuconnect/data/repository/StudyGroupRepositoryTest.kt` | Modified | Added new `DBUApiService` method stubs to `FakeStudyGroupApi`. |
 | `app/src/test/java/com/dbuconnect/presentation/viewmodels/DiscoverRankingTest.kt` | Created | Added 3 unit tests for student relevance ranking, quick/search filtering, and hybrid section splitting. |
