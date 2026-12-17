@@ -20,6 +20,12 @@ class NotificationsViewModel @Inject constructor(
     val unreadCount: StateFlow<Int> = repository.observeUnreadNotificationCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    private val _pendingNotificationIds = MutableStateFlow<Set<String>>(emptySet())
+    val pendingNotificationIds: StateFlow<Set<String>> = _pendingNotificationIds.asStateFlow()
+
+    private val _actionFeedback = MutableStateFlow<String?>(null)
+    val actionFeedback: StateFlow<String?> = _actionFeedback.asStateFlow()
+
     private var pollingJob: kotlinx.coroutines.Job? = null
 
     init {
@@ -31,7 +37,8 @@ class NotificationsViewModel @Inject constructor(
         pollingJob = viewModelScope.launch {
             while (true) {
                 repository.refreshNotifications()
-                kotlinx.coroutines.delay(5000) // Poll every 5 seconds for new likes/matches
+                repository.refreshFriendRequests()
+                kotlinx.coroutines.delay(5000) // Poll every 5 seconds for requests & messages
             }
         }
     }
@@ -39,6 +46,7 @@ class NotificationsViewModel @Inject constructor(
     fun refresh() {
         viewModelScope.launch {
             repository.refreshNotifications()
+            repository.refreshFriendRequests()
         }
     }
 
@@ -52,6 +60,34 @@ class NotificationsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.markAllNotificationsAsRead()
         }
+    }
+
+    fun respondToFriendRequestNotification(notification: Notification, accept: Boolean) {
+        val requestId = notification.relatedId
+        if (requestId.isBlank() || notification.id in _pendingNotificationIds.value) return
+
+        viewModelScope.launch {
+            _pendingNotificationIds.update { it + notification.id }
+            try {
+                val result = repository.respondFriendRequest(requestId, accept)
+                result.onSuccess {
+                    repository.markNotificationAsRead(notification.id)
+                    _actionFeedback.value = if (accept) {
+                        "Connected with ${notification.fromUserName.ifBlank { "student" }}!"
+                    } else {
+                        "Request declined"
+                    }
+                }.onFailure { error ->
+                    _actionFeedback.value = error.message ?: "Couldn't respond to request"
+                }
+            } finally {
+                _pendingNotificationIds.update { it - notification.id }
+            }
+        }
+    }
+
+    fun clearActionFeedback() {
+        _actionFeedback.value = null
     }
 
     override fun onCleared() {

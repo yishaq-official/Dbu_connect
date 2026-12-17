@@ -33,6 +33,9 @@ interface ProfileCardDao {
     @Query("SELECT * FROM profile_cards WHERE userId = :userId LIMIT 1")
     suspend fun getCardByUserId(userId: String): ProfileCard?
 
+    @Query("SELECT userId FROM profile_cards WHERE isHidden = 1")
+    suspend fun getHiddenUserIds(): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCards(cards: List<ProfileCard>)
 

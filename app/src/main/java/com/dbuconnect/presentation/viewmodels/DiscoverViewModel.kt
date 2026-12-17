@@ -1,23 +1,262 @@
 package com.dbuconnect.presentation.viewmodels
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.dbuconnect.data.models.*
+import com.dbuconnect.data.models.ConnectionStatus
+import com.dbuconnect.data.models.FilterSettings
+import com.dbuconnect.data.models.Match
+import com.dbuconnect.data.models.ProfileCard
+import com.dbuconnect.data.models.User
 import com.dbuconnect.data.repository.AppRepository
 import com.dbuconnect.presentation.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class DiscoverQuickFilter(val label: String) {
+    ALL("All"),
+    MY_DEPARTMENT("My Department"),
+    SAME_YEAR("Same Year"),
+    STUDY_BUDDIES("Study Buddies"),
+    FRIENDS("Friends")
+}
+
+data class DiscoverSections(
+    val departmentHighlights: List<ProfileCard> = emptyList(),
+    val gridHighlights: List<ProfileCard> = emptyList(),
+    val directoryStudents: List<ProfileCard> = emptyList(),
+    val allMatchingStudents: List<ProfileCard> = emptyList()
+)
+
+data class ConnectionFeedback(
+    val message: String,
+    val isError: Boolean = false,
+    val retryUserId: String? = null
+)
+
+internal fun countSharedInterests(student: ProfileCard, currentUser: User?): Int {
+    val userInterests = currentUser?.interests
+        ?.map { it.trim().lowercase() }
+        ?.filter { it.isNotEmpty() }
+        ?.toSet()
+        ?: return 0
+    return student.interests.count { it.trim().lowercase() in userInterests }
+}
+
+internal fun studentRelevanceScore(student: ProfileCard, currentUser: User?): Int {
+    var score = 0
+    if (student.connectionStatus == ConnectionStatus.REQUEST_RECEIVED) score += 200
+    if (currentUser != null) {
+        if (currentUser.department.isNotBlank() &&
+            student.department.equals(currentUser.department, ignoreCase = true)
+        ) {
+            score += 100
+        }
+        if (currentUser.year > 0 && student.year == currentUser.year) {
+            score += 30
+        }
+        score += countSharedInterests(student, currentUser) * 15
+    }
+    if (student.connectionStatus == ConnectionStatus.NONE) score += 10
+    return score
+}
+
+internal fun filterAndRankStudents(
+    students: List<ProfileCard>,
+    currentUser: User?,
+    searchQuery: String = "",
+    quickFilter: DiscoverQuickFilter = DiscoverQuickFilter.ALL,
+    filterSettings: FilterSettings = FilterSettings()
+): List<ProfileCard> {
+    val trimmedQuery = searchQuery.trim()
+    val userDepartment = currentUser?.department?.trim().orEmpty()
+    val userYear = currentUser?.year ?: 0
+
+    return students
+        .filter { student ->
+            !student.isHidden &&
+                (filterSettings.intent.isBlank() ||
+                    student.intent.equals(filterSettings.intent, ignoreCase = true)) &&
+                (filterSettings.departments.isEmpty() ||
+                    filterSettings.departments.any { it.equals(student.department, ignoreCase = true) }) &&
+                (student.year in filterSettings.yearRange)
+        }
+        .filter { student ->
+            when (quickFilter) {
+                DiscoverQuickFilter.ALL -> true
+                DiscoverQuickFilter.MY_DEPARTMENT ->
+                    userDepartment.isNotBlank() && student.department.equals(userDepartment, ignoreCase = true)
+                DiscoverQuickFilter.SAME_YEAR ->
+                    userYear > 0 && student.year == userYear
+                DiscoverQuickFilter.STUDY_BUDDIES ->
+                    student.intent.contains("Study", ignoreCase = true)
+                DiscoverQuickFilter.FRIENDS ->
+                    student.connectionStatus == ConnectionStatus.CONNECTED
+            }
+        }
+        .filter { student ->
+            if (trimmedQuery.isEmpty()) {
+                true
+            } else {
+                student.name.contains(trimmedQuery, ignoreCase = true) ||
+                    student.department.contains(trimmedQuery, ignoreCase = true) ||
+                    student.bio.contains(trimmedQuery, ignoreCase = true) ||
+                    student.intent.contains(trimmedQuery, ignoreCase = true) ||
+                    student.interests.any { it.contains(trimmedQuery, ignoreCase = true) }
+            }
+        }
+        .sortedWith(
+            compareByDescending<ProfileCard> { studentRelevanceScore(it, currentUser) }
+                .thenBy { it.name.lowercase() }
+        )
+}
+
+internal fun buildDiscoverSections(
+    students: List<ProfileCard>,
+    currentUser: User?,
+    searchQuery: String = "",
+    quickFilter: DiscoverQuickFilter = DiscoverQuickFilter.ALL,
+    filterSettings: FilterSettings = FilterSettings()
+): DiscoverSections {
+    val ranked = filterAndRankStudents(
+        students = students,
+        currentUser = currentUser,
+        searchQuery = searchQuery,
+        quickFilter = quickFilter,
+        filterSettings = filterSettings
+    )
+
+    if (ranked.isEmpty()) {
+        return DiscoverSections()
+    }
+
+    val isFilteredMode = searchQuery.isNotBlank() ||
+        quickFilter != DiscoverQuickFilter.ALL ||
+        filterSettings.departments.isNotEmpty() ||
+        filterSettings.intent.isNotBlank() ||
+        filterSettings.yearRange != 1..5
+
+    if (isFilteredMode || ranked.size < 6) {
+        return DiscoverSections(
+            directoryStudents = ranked,
+            allMatchingStudents = ranked
+        )
+    }
+
+    val userDept = currentUser?.department?.trim().orEmpty()
+    val deptMatches = if (userDept.isNotBlank()) {
+        ranked.filter { it.department.equals(userDept, ignoreCase = true) }
+    } else {
+        emptyList()
+    }
+
+    val spotlightPool = (deptMatches + ranked.filter { countSharedInterests(it, currentUser) > 0 } + ranked)
+        .distinctBy { it.userId }
+    val spotlightCount = if (ranked.size >= 8) 3 else 2
+    val spotlight = spotlightPool.take(spotlightCount)
+    val spotlightIds = spotlight.map { it.userId }.toSet()
+
+    val afterSpotlight = ranked.filterNot { it.userId in spotlightIds }
+    val gridCount = when {
+        afterSpotlight.size >= 6 -> 4
+        afterSpotlight.size >= 3 -> 2
+        else -> 0
+    }
+    val grid = afterSpotlight.take(gridCount)
+    val gridIds = grid.map { it.userId }.toSet()
+
+    val directory = afterSpotlight.filterNot { it.userId in gridIds }
+    return DiscoverSections(
+        departmentHighlights = spotlight,
+        gridHighlights = grid,
+        directoryStudents = directory,
+        allMatchingStudents = ranked
+    )
+}
+
 @HiltViewModel
 class DiscoverViewModel @Inject constructor(
-    private val repository: AppRepository
+    private val repository: AppRepository,
+    private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
+
+    private companion object {
+        const val KEY_SEARCH_QUERY = "discover_search_query"
+        const val KEY_QUICK_FILTER = "discover_quick_filter"
+    }
 
     private val _uiState = MutableStateFlow<UiState<List<ProfileCard>>>(UiState.Loading)
     val uiState: StateFlow<UiState<List<ProfileCard>>> = _uiState.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    private val _pendingUserIds = MutableStateFlow<Set<String>>(emptySet())
+    val pendingUserIds: StateFlow<Set<String>> = _pendingUserIds.asStateFlow()
+
+    private val _connectionFeedback = MutableStateFlow<ConnectionFeedback?>(null)
+    val connectionFeedback: StateFlow<ConnectionFeedback?> = _connectionFeedback.asStateFlow()
+
+    val searchQuery: StateFlow<String> =
+        savedStateHandle.getStateFlow(KEY_SEARCH_QUERY, "")
+
+    private val quickFilterName: StateFlow<String> =
+        savedStateHandle.getStateFlow(KEY_QUICK_FILTER, DiscoverQuickFilter.ALL.name)
+
+    val quickFilter: StateFlow<DiscoverQuickFilter> = quickFilterName
+        .combine(MutableStateFlow(Unit)) { name, _ ->
+            runCatching { DiscoverQuickFilter.valueOf(name) }.getOrDefault(DiscoverQuickFilter.ALL)
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, DiscoverQuickFilter.ALL)
+
+    val filters: StateFlow<FilterSettings> = repository.filterSettings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FilterSettings())
+
+    val currentUser: StateFlow<User?> = repository.observeCurrentUser()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    private val cachedStudents: StateFlow<List<ProfileCard>> = repository.observeDiscoverCards()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val sections: StateFlow<DiscoverSections> = combine(
+        cachedStudents,
+        currentUser,
+        searchQuery,
+        quickFilter,
+        filters
+    ) { students, user, query, filter, filterSettings ->
+        buildDiscoverSections(
+            students = students,
+            currentUser = user,
+            searchQuery = query,
+            quickFilter = filter,
+            filterSettings = filterSettings
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DiscoverSections())
+
+    val hasActiveFilters: StateFlow<Boolean> = combine(
+        searchQuery,
+        quickFilter,
+        filters
+    ) { query, quick, filterSettings ->
+        query.isNotBlank() ||
+            quick != DiscoverQuickFilter.ALL ||
+            filterSettings.departments.isNotEmpty() ||
+            filterSettings.intent.isNotBlank() ||
+            filterSettings.yearRange != 1..5
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    // Legacy compatibility state kept until Phase 4 replaces DiscoverScreen.kt
     private val _currentIndex = MutableStateFlow(0)
     val currentIndex: StateFlow<Int> = _currentIndex.asStateFlow()
 
@@ -27,45 +266,186 @@ class DiscoverViewModel @Inject constructor(
     private val _likedNotification = MutableSharedFlow<String>()
     val likedNotification = _likedNotification.asSharedFlow()
 
-    private val _filters = MutableStateFlow(FilterSettings())
-    val filters: StateFlow<FilterSettings> = _filters.asStateFlow()
-
     init {
-        loadCards()
         viewModelScope.launch {
-            repository.filterSettings.collect { _filters.value = it }
+            sections.collect { discoverSections ->
+                if (_uiState.value !is UiState.Loading || discoverSections.allMatchingStudents.isNotEmpty()) {
+                    _uiState.value = if (discoverSections.allMatchingStudents.isEmpty()) {
+                        UiState.Empty
+                    } else {
+                        UiState.Success(discoverSections.allMatchingStudents)
+                    }
+                }
+            }
         }
+        loadCards()
     }
 
     fun loadCards() {
         viewModelScope.launch {
-            _uiState.value = UiState.Loading
+            if (cachedStudents.value.isEmpty()) {
+                _uiState.value = UiState.Loading
+            }
             val result = repository.getDiscoverCards()
             result.onSuccess { cards ->
-                if (cards.isEmpty()) {
-                    _uiState.value = UiState.Empty
-                } else {
-                    _uiState.value = UiState.Success(cards)
-                    _currentIndex.value = 0
-                }
+                val activeList = sections.value.allMatchingStudents.ifEmpty { cards }
+                _uiState.value = if (activeList.isEmpty()) UiState.Empty else UiState.Success(activeList)
+                _currentIndex.value = 0
             }.onFailure { error ->
-                _uiState.value = UiState.Error(error.message ?: "Failed to load profiles")
+                if (cachedStudents.value.isEmpty()) {
+                    _uiState.value = UiState.Error(error.message ?: "Failed to load profiles")
+                } else {
+                    _connectionFeedback.value = ConnectionFeedback(
+                        message = error.message ?: "Failed to refresh students",
+                        isError = true
+                    )
+                }
             }
         }
     }
 
-    fun likeProfile(card: ProfileCard) {
+    fun refreshStudents() {
+        if (_isRefreshing.value) return
         viewModelScope.launch {
-            val result = repository.likeProfile(card.userId)
-            result.onSuccess { match ->
-                if (match != null) {
-                    _matchResult.value = match
-                } else {
-                    _likedNotification.emit("Liked ${card.name}! You will match when they like you back.")
+            _isRefreshing.value = true
+            try {
+                val result = repository.getDiscoverCards()
+                repository.refreshFriendRequests()
+                result.onFailure { error ->
+                    if (cachedStudents.value.isEmpty()) {
+                        _uiState.value = UiState.Error(error.message ?: "Failed to load profiles")
+                    } else {
+                        _connectionFeedback.value = ConnectionFeedback(
+                            message = error.message ?: "Couldn't refresh campus directory",
+                            isError = true
+                        )
+                    }
                 }
+            } finally {
+                _isRefreshing.value = false
             }
-            advanceCard()
         }
+    }
+
+    fun updateSearchQuery(query: String) {
+        savedStateHandle[KEY_SEARCH_QUERY] = query
+    }
+
+    fun selectQuickFilter(filter: DiscoverQuickFilter) {
+        val current = quickFilter.value
+        savedStateHandle[KEY_QUICK_FILTER] =
+            if (filter != DiscoverQuickFilter.ALL && current == filter) {
+                DiscoverQuickFilter.ALL.name
+            } else {
+                filter.name
+            }
+    }
+
+    fun clearAllFilters() {
+        savedStateHandle[KEY_SEARCH_QUERY] = ""
+        savedStateHandle[KEY_QUICK_FILTER] = DiscoverQuickFilter.ALL.name
+        viewModelScope.launch {
+            repository.updateFilterSettings(FilterSettings())
+        }
+    }
+
+    fun sendConnectRequest(student: ProfileCard, note: String = "") {
+        if (student.userId in _pendingUserIds.value) return
+        viewModelScope.launch {
+            _pendingUserIds.update { it + student.userId }
+            try {
+                val result = repository.sendFriendRequest(student.userId, note)
+                result.onSuccess { created ->
+                    _connectionFeedback.value = ConnectionFeedback(
+                        message = if (created.status.name == "ACCEPTED") {
+                            "Connected with ${student.name}! You can now chat."
+                        } else {
+                            "Connection request sent to ${student.name}"
+                        }
+                    )
+                }.onFailure { error ->
+                    _connectionFeedback.value = ConnectionFeedback(
+                        message = error.message ?: "Couldn't send connection request",
+                        isError = true,
+                        retryUserId = student.userId
+                    )
+                }
+            } finally {
+                _pendingUserIds.update { it - student.userId }
+            }
+        }
+    }
+
+    fun cancelConnectRequest(student: ProfileCard) {
+        if (student.userId in _pendingUserIds.value) return
+        viewModelScope.launch {
+            _pendingUserIds.update { it + student.userId }
+            try {
+                val result = repository.cancelFriendRequest(student.userId)
+                result.onSuccess {
+                    _connectionFeedback.value = ConnectionFeedback(
+                        message = "Connection request canceled"
+                    )
+                }.onFailure { error ->
+                    _connectionFeedback.value = ConnectionFeedback(
+                        message = error.message ?: "Couldn't cancel request",
+                        isError = true
+                    )
+                }
+            } finally {
+                _pendingUserIds.update { it - student.userId }
+            }
+        }
+    }
+
+    fun respondToStudentRequest(student: ProfileCard, accept: Boolean) {
+        val requestId = student.pendingRequestId ?: return
+        if (student.userId in _pendingUserIds.value) return
+        viewModelScope.launch {
+            _pendingUserIds.update { it + student.userId }
+            try {
+                val result = repository.respondFriendRequest(requestId, accept)
+                result.onSuccess {
+                    _connectionFeedback.value = ConnectionFeedback(
+                        message = if (accept) {
+                            "Connected with ${student.name}! Say hi in Friends."
+                        } else {
+                            "Request declined"
+                        }
+                    )
+                }.onFailure { error ->
+                    _connectionFeedback.value = ConnectionFeedback(
+                        message = error.message ?: "Couldn't update request",
+                        isError = true
+                    )
+                }
+            } finally {
+                _pendingUserIds.update { it - student.userId }
+            }
+        }
+    }
+
+    fun hideStudent(userId: String) {
+        viewModelScope.launch {
+            repository.hideStudent(userId)
+        }
+    }
+
+    fun clearFeedback() {
+        _connectionFeedback.value = null
+    }
+
+    fun updateFilters(settings: FilterSettings) {
+        viewModelScope.launch {
+            repository.updateFilterSettings(settings)
+            loadCards()
+        }
+    }
+
+    // Legacy compatibility helpers for current DiscoverScreen until Phase 4
+    fun likeProfile(card: ProfileCard) {
+        sendConnectRequest(card)
+        advanceCard()
     }
 
     fun passProfile(card: ProfileCard) {
@@ -89,13 +469,5 @@ class DiscoverViewModel @Inject constructor(
 
     fun clearMatchResult() {
         _matchResult.value = null
-    }
-
-    fun updateFilters(settings: FilterSettings) {
-        viewModelScope.launch {
-            repository.updateFilterSettings(settings)
-            _filters.value = settings
-            loadCards()
-        }
     }
 }

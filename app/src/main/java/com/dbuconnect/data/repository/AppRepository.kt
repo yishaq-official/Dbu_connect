@@ -26,7 +26,8 @@ class AppRepository @Inject constructor(
     private val messageDao: MessageDao,
     private val eventDao: EventDao,
     private val notificationDao: NotificationDao,
-    private val studyGroupDao: StudyGroupDao
+    private val studyGroupDao: StudyGroupDao,
+    private val friendRequestDao: FriendRequestDao
 ) {
     // Auth
     suspend fun login(email: String, password: String): Result<User> {
@@ -66,6 +67,7 @@ class AppRepository @Inject constructor(
         profileCardDao.deleteAll()
         notificationDao.deleteAll()
         studyGroupDao.deleteAll()
+        friendRequestDao.deleteAll()
     }
 
     val isLoggedIn: Flow<Boolean> = dataStore.isLoggedIn
@@ -97,31 +99,91 @@ class AppRepository @Inject constructor(
         return result
     }
 
-    // Discover
+    // Discover & Connection Requests
     suspend fun getDiscoverCards(): Result<List<ProfileCard>> {
         val filters = dataStore.filterSettings.first()
         val result = api.getDiscoverCards(filters)
         result.onSuccess { cards ->
+            val hiddenIds = profileCardDao.getHiddenUserIds().toSet()
+            val merged = cards.map { card ->
+                if (card.userId in hiddenIds) card.copy(isHidden = true) else card
+            }
             profileCardDao.deleteAll()
-            profileCardDao.insertCards(cards)
+            profileCardDao.insertCards(merged)
         }
         return result
     }
 
     fun observeDiscoverCards(): Flow<List<ProfileCard>> = profileCardDao.observeCards()
 
-    suspend fun likeProfile(userId: String): Result<Match?> {
-        profileCardDao.deleteCard(userId)
-        val result = api.likeProfile(userId)
-        result.onSuccess { match ->
-            match?.let { matchDao.insertMatch(it) }
+    suspend fun hideStudent(userId: String) {
+        val existing = profileCardDao.getCardByUserId(userId) ?: return
+        profileCardDao.updateCard(existing.copy(isHidden = true))
+    }
+
+    suspend fun sendFriendRequest(userId: String, note: String = ""): Result<FriendRequest> =
+        performSendFriendRequest(
+            targetUserId = userId,
+            note = note,
+            profileCardDao = profileCardDao,
+            friendRequestDao = friendRequestDao,
+            matchDao = matchDao,
+            api = api
+        )
+
+    suspend fun cancelFriendRequest(userId: String): Result<Unit> =
+        performCancelFriendRequest(
+            targetUserId = userId,
+            profileCardDao = profileCardDao,
+            friendRequestDao = friendRequestDao,
+            api = api
+        )
+
+    suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?> =
+        performRespondFriendRequest(
+            requestId = requestId,
+            accept = accept,
+            profileCardDao = profileCardDao,
+            friendRequestDao = friendRequestDao,
+            matchDao = matchDao,
+            api = api
+        )
+
+    suspend fun refreshFriendRequests(): Result<List<FriendRequest>> {
+        val result = api.getFriendRequests()
+        result.onSuccess { requests ->
+            friendRequestDao.deleteAll()
+            friendRequestDao.insertFriendRequests(requests)
         }
         return result
     }
 
+    fun observeFriendRequests(): Flow<List<FriendRequest>> = friendRequestDao.observeFriendRequests()
+
+    fun observeIncomingFriendRequestCount(): Flow<Int> = friendRequestDao.observeIncomingPendingCount()
+
+    suspend fun likeProfile(userId: String): Result<Match?> {
+        val reqResult = sendFriendRequest(userId)
+        return reqResult.map { req ->
+            if (req.status == FriendRequestStatus.ACCEPTED) {
+                Match(
+                    id = "match_${req.otherUserId}",
+                    userAId = req.receiverId,
+                    userBId = req.senderId,
+                    userName = req.otherUserName,
+                    userPhotoUrl = req.otherUserPhotoUrl,
+                    createdAt = req.createdAt,
+                    isNew = true
+                )
+            } else {
+                null
+            }
+        }
+    }
+
     suspend fun passProfile(userId: String): Result<Unit> {
-        profileCardDao.deleteCard(userId)
-        return api.passProfile(userId)
+        hideStudent(userId)
+        return Result.success(Unit)
     }
 
     // Matches
@@ -285,6 +347,177 @@ internal suspend fun performOptimisticRsvp(
         if (snapshot != null) {
             eventDao.updateEvent(snapshot)
         }
+    }
+    return result
+}
+
+internal suspend fun performSendFriendRequest(
+    targetUserId: String,
+    note: String,
+    profileCardDao: ProfileCardDao,
+    friendRequestDao: FriendRequestDao,
+    matchDao: MatchDao,
+    api: DBUApiService
+): Result<FriendRequest> {
+    val cardSnapshot = profileCardDao.getCardByUserId(targetUserId)
+    if (cardSnapshot?.connectionStatus == ConnectionStatus.REQUEST_RECEIVED &&
+        !cardSnapshot.pendingRequestId.isNullOrBlank()
+    ) {
+        val incomingSnapshot = friendRequestDao.getFriendRequest(cardSnapshot.pendingRequestId)
+        val acceptResult = performRespondFriendRequest(
+            requestId = cardSnapshot.pendingRequestId,
+            accept = true,
+            profileCardDao = profileCardDao,
+            friendRequestDao = friendRequestDao,
+            matchDao = matchDao,
+            api = api
+        )
+        return acceptResult.map {
+            (incomingSnapshot ?: FriendRequest(
+                id = cardSnapshot.pendingRequestId,
+                senderId = targetUserId,
+                receiverId = "",
+                otherUserId = targetUserId,
+                otherUserName = cardSnapshot.name,
+                otherUserPhotoUrl = cardSnapshot.photoUrl,
+                department = cardSnapshot.department,
+                year = cardSnapshot.year
+            )).copy(status = FriendRequestStatus.ACCEPTED)
+        }
+    }
+
+    if (cardSnapshot != null) {
+        profileCardDao.updateCard(cardSnapshot.copy(connectionStatus = ConnectionStatus.REQUEST_SENT))
+    }
+
+    val result = try {
+        api.sendFriendRequest(targetUserId, note)
+    } catch (cancelled: CancellationException) {
+        if (cardSnapshot != null) {
+            withContext(NonCancellable) {
+                profileCardDao.updateCard(cardSnapshot)
+            }
+        }
+        throw cancelled
+    } catch (t: Throwable) {
+        Result.failure(t)
+    }
+
+    result.onSuccess { created ->
+        if (created.status == FriendRequestStatus.ACCEPTED) {
+            friendRequestDao.deleteFriendRequest(created.id)
+            if (cardSnapshot != null) {
+                profileCardDao.updateCard(
+                    cardSnapshot.copy(
+                        connectionStatus = ConnectionStatus.CONNECTED,
+                        pendingRequestId = null
+                    )
+                )
+            }
+            api.getMatches().onSuccess { matches ->
+                matchDao.deleteAll()
+                matchDao.insertMatches(matches)
+            }
+        } else {
+            friendRequestDao.insertFriendRequest(created)
+            if (cardSnapshot != null) {
+                profileCardDao.updateCard(
+                    cardSnapshot.copy(
+                        connectionStatus = ConnectionStatus.REQUEST_SENT,
+                        pendingRequestId = created.id
+                    )
+                )
+            }
+        }
+    }.onFailure {
+        if (cardSnapshot != null) {
+            profileCardDao.updateCard(cardSnapshot)
+        }
+    }
+
+    return result
+}
+
+internal suspend fun performCancelFriendRequest(
+    targetUserId: String,
+    profileCardDao: ProfileCardDao,
+    friendRequestDao: FriendRequestDao,
+    api: DBUApiService
+): Result<Unit> {
+    val cardSnapshot = profileCardDao.getCardByUserId(targetUserId)
+    val requestSnapshot = friendRequestDao.getPendingForUser(targetUserId)
+
+    if (cardSnapshot != null) {
+        profileCardDao.updateCard(
+            cardSnapshot.copy(
+                connectionStatus = ConnectionStatus.NONE,
+                pendingRequestId = null
+            )
+        )
+    }
+    if (requestSnapshot != null) {
+        friendRequestDao.deleteFriendRequest(requestSnapshot.id)
+    }
+
+    val result = try {
+        api.cancelFriendRequest(targetUserId)
+    } catch (cancelled: CancellationException) {
+        withContext(NonCancellable) {
+            if (cardSnapshot != null) profileCardDao.updateCard(cardSnapshot)
+            if (requestSnapshot != null) friendRequestDao.insertFriendRequest(requestSnapshot)
+        }
+        throw cancelled
+    } catch (t: Throwable) {
+        Result.failure(t)
+    }
+
+    result.onFailure {
+        if (cardSnapshot != null) profileCardDao.updateCard(cardSnapshot)
+        if (requestSnapshot != null) friendRequestDao.insertFriendRequest(requestSnapshot)
+    }
+    return result
+}
+
+internal suspend fun performRespondFriendRequest(
+    requestId: String,
+    accept: Boolean,
+    profileCardDao: ProfileCardDao,
+    friendRequestDao: FriendRequestDao,
+    matchDao: MatchDao,
+    api: DBUApiService
+): Result<Match?> {
+    val requestSnapshot = friendRequestDao.getFriendRequest(requestId)
+    val cardSnapshot = requestSnapshot?.let { profileCardDao.getCardByUserId(it.otherUserId) }
+
+    friendRequestDao.deleteFriendRequest(requestId)
+    if (cardSnapshot != null) {
+        profileCardDao.updateCard(
+            cardSnapshot.copy(
+                connectionStatus = if (accept) ConnectionStatus.CONNECTED else ConnectionStatus.NONE,
+                pendingRequestId = null
+            )
+        )
+    }
+
+    val result = try {
+        api.respondFriendRequest(requestId, accept)
+    } catch (cancelled: CancellationException) {
+        withContext(NonCancellable) {
+            if (requestSnapshot != null) friendRequestDao.insertFriendRequest(requestSnapshot)
+            if (cardSnapshot != null) profileCardDao.updateCard(cardSnapshot)
+        }
+        throw cancelled
+    } catch (t: Throwable) {
+        Result.failure(t)
+    }
+
+    result.onSuccess { match ->
+        if (accept && match != null) {
+            matchDao.insertMatch(match)
+        }
+    }.onFailure {
+        if (requestSnapshot != null) friendRequestDao.insertFriendRequest(requestSnapshot)
+        if (cardSnapshot != null) profileCardDao.updateCard(cardSnapshot)
     }
     return result
 }
