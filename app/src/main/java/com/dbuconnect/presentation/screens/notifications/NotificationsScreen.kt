@@ -139,6 +139,8 @@ private fun NotificationItem(
         NotificationType.MUTUAL_LIKE -> Triple(Icons.Filled.Favorite, AccentPink, AccentPinkContainer)
         NotificationType.NEW_MESSAGE -> Triple(Icons.Filled.Chat, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.PROFILE_LIKED -> Triple(Icons.Filled.ThumbUp, PrimaryGreenLight, PrimaryGreenContainer)
+        NotificationType.FRIEND_REQUEST -> Triple(Icons.Filled.PersonAdd, PrimaryGreen, PrimaryGreenContainer)
+        NotificationType.REQUEST_ACCEPTED -> Triple(Icons.Filled.CheckCircle, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.EVENT_REMINDER -> Triple(Icons.Filled.Event, BrandPurple, Color(0xFFEDE9FE))
         NotificationType.INCOMING_CALL -> Triple(Icons.Filled.Videocam, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.CALL_ACCEPTED -> Triple(Icons.Filled.Check, PrimaryGreen, PrimaryGreenContainer)

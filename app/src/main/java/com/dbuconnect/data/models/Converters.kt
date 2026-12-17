@@ -32,5 +32,20 @@ class Converters {
     fun fromNotificationType(type: NotificationType): String = type.name
 
     @TypeConverter
-    fun toNotificationType(value: String): NotificationType = NotificationType.valueOf(value)
+    fun toNotificationType(value: String): NotificationType =
+        runCatching { NotificationType.valueOf(value) }.getOrDefault(NotificationType.NEW_MESSAGE)
+
+    @TypeConverter
+    fun fromConnectionStatus(status: ConnectionStatus): String = status.name
+
+    @TypeConverter
+    fun toConnectionStatus(value: String): ConnectionStatus =
+        runCatching { ConnectionStatus.valueOf(value) }.getOrDefault(ConnectionStatus.NONE)
+
+    @TypeConverter
+    fun fromFriendRequestStatus(status: FriendRequestStatus): String = status.name
+
+    @TypeConverter
+    fun toFriendRequestStatus(value: String): FriendRequestStatus =
+        runCatching { FriendRequestStatus.valueOf(value) }.getOrDefault(FriendRequestStatus.PENDING)
 }

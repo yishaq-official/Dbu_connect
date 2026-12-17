@@ -24,19 +24,55 @@ interface UserDao {
 
 @Dao
 interface ProfileCardDao {
-    @Query("SELECT * FROM profile_cards")
+    @Query("SELECT * FROM profile_cards WHERE isHidden = 0")
     fun observeCards(): Flow<List<ProfileCard>>
 
-    @Query("SELECT * FROM profile_cards")
+    @Query("SELECT * FROM profile_cards WHERE isHidden = 0")
     suspend fun getCards(): List<ProfileCard>
+
+    @Query("SELECT * FROM profile_cards WHERE userId = :userId LIMIT 1")
+    suspend fun getCardByUserId(userId: String): ProfileCard?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCards(cards: List<ProfileCard>)
+
+    @Update
+    suspend fun updateCard(card: ProfileCard)
 
     @Query("DELETE FROM profile_cards WHERE id = :id")
     suspend fun deleteCard(id: String)
 
     @Query("DELETE FROM profile_cards")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface FriendRequestDao {
+    @Query("SELECT * FROM friend_requests ORDER BY createdAt DESC")
+    fun observeFriendRequests(): Flow<List<FriendRequest>>
+
+    @Query("SELECT COUNT(*) FROM friend_requests WHERE isIncoming = 1 AND status = 'PENDING'")
+    fun observeIncomingPendingCount(): Flow<Int>
+
+    @Query("SELECT * FROM friend_requests WHERE id = :id")
+    suspend fun getFriendRequest(id: String): FriendRequest?
+
+    @Query("SELECT * FROM friend_requests WHERE otherUserId = :otherUserId AND status = 'PENDING' LIMIT 1")
+    suspend fun getPendingForUser(otherUserId: String): FriendRequest?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFriendRequest(request: FriendRequest)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFriendRequests(requests: List<FriendRequest>)
+
+    @Update
+    suspend fun updateFriendRequest(request: FriendRequest)
+
+    @Query("DELETE FROM friend_requests WHERE id = :id")
+    suspend fun deleteFriendRequest(id: String)
+
+    @Query("DELETE FROM friend_requests")
     suspend fun deleteAll()
 }
 

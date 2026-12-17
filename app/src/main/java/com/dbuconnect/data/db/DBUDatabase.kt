@@ -8,8 +8,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dbuconnect.data.models.*
 
 @Database(
-    entities = [User::class, ProfileCard::class, Match::class, Message::class, Event::class, Notification::class, StudyGroup::class],
-    version = 6,
+    entities = [
+        User::class,
+        ProfileCard::class,
+        Match::class,
+        Message::class,
+        Event::class,
+        Notification::class,
+        StudyGroup::class,
+        FriendRequest::class
+    ],
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -21,6 +30,7 @@ abstract class DBUDatabase : RoomDatabase() {
     abstract fun eventDao(): EventDao
     abstract fun notificationDao(): NotificationDao
     abstract fun studyGroupDao(): StudyGroupDao
+    abstract fun friendRequestDao(): FriendRequestDao
 
     companion object {
         /**
@@ -111,6 +121,39 @@ abstract class DBUDatabase : RoomDatabase() {
                         memberCount INTEGER NOT NULL,
                         maxMembers INTEGER NOT NULL,
                         isJoined INTEGER NOT NULL
+                    )"""
+                )
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE profile_cards ADD COLUMN photos TEXT NOT NULL DEFAULT '[]'"
+                )
+                db.execSQL(
+                    "ALTER TABLE profile_cards ADD COLUMN connectionStatus TEXT NOT NULL DEFAULT 'NONE'"
+                )
+                db.execSQL(
+                    "ALTER TABLE profile_cards ADD COLUMN pendingRequestId TEXT"
+                )
+                db.execSQL(
+                    "ALTER TABLE profile_cards ADD COLUMN isHidden INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS friend_requests (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        senderId TEXT NOT NULL,
+                        receiverId TEXT NOT NULL,
+                        otherUserId TEXT NOT NULL,
+                        otherUserName TEXT NOT NULL,
+                        otherUserPhotoUrl TEXT NOT NULL,
+                        department TEXT NOT NULL,
+                        year INTEGER NOT NULL,
+                        note TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        isIncoming INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL
                     )"""
                 )
             }

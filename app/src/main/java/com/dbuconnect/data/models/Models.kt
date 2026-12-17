@@ -20,6 +20,13 @@ data class User(
     val isAdmin: Boolean = false
 )
 
+enum class ConnectionStatus {
+    NONE,
+    REQUEST_SENT,
+    REQUEST_RECEIVED,
+    CONNECTED
+}
+
 @Entity(tableName = "profile_cards")
 data class ProfileCard(
     @PrimaryKey val id: String,
@@ -32,7 +39,33 @@ data class ProfileCard(
     val interests: List<String>,
     val distance: Float? = null,
     val bio: String = "",
-    val intent: String = ""
+    val intent: String = "",
+    val photos: List<String> = emptyList(),
+    val connectionStatus: ConnectionStatus = ConnectionStatus.NONE,
+    val pendingRequestId: String? = null,
+    val isHidden: Boolean = false
+)
+
+enum class FriendRequestStatus {
+    PENDING,
+    ACCEPTED,
+    DECLINED
+}
+
+@Entity(tableName = "friend_requests")
+data class FriendRequest(
+    @PrimaryKey val id: String,
+    val senderId: String,
+    val receiverId: String,
+    val otherUserId: String,
+    val otherUserName: String,
+    val otherUserPhotoUrl: String = "",
+    val department: String = "",
+    val year: Int = 1,
+    val note: String = "",
+    val status: FriendRequestStatus = FriendRequestStatus.PENDING,
+    val isIncoming: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "matches")
@@ -99,6 +132,8 @@ enum class NotificationType {
     MUTUAL_LIKE,
     NEW_MESSAGE,
     PROFILE_LIKED,
+    FRIEND_REQUEST,
+    REQUEST_ACCEPTED,
     EVENT_REMINDER,
     INCOMING_CALL,
     CALL_ACCEPTED,
