@@ -28,11 +28,11 @@ import com.dbuconnect.presentation.screens.discover.DiscoverScreen
 import com.dbuconnect.presentation.screens.discover.FiltersScreen
 import com.dbuconnect.presentation.screens.campus.CampusHubScreen
 import com.dbuconnect.presentation.screens.events.EventDetailScreen
+import com.dbuconnect.presentation.screens.friends.FriendsScreen
 import com.dbuconnect.presentation.screens.studygroups.CreateStudyGroupScreen
 import com.dbuconnect.presentation.screens.studygroups.StudyGroupsScreen
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import com.dbuconnect.presentation.screens.matches.MatchSuccessScreen
-import com.dbuconnect.presentation.screens.matches.MatchesScreen
 import com.dbuconnect.presentation.screens.onboarding.OnboardingScreen
 import com.dbuconnect.presentation.screens.profile.ProfileScreen
 import com.dbuconnect.presentation.screens.profile.SettingsScreen
@@ -85,7 +85,7 @@ fun DBUConnectNavHost(
     // Show bottom bar only on main tabs
     val showBottomBar = currentDestination?.route in listOf(
         Screen.Discover.route,
-        Screen.Matches.route,
+        Screen.Friends.route,
         Screen.Events.route,
         Screen.Profile.route
     )
@@ -219,7 +219,7 @@ fun DBUConnectNavHost(
                         navController.navigate(Screen.Chat.createRoute(matchId))
                     },
                     onOpenFriends = {
-                        navController.navigate(Screen.Matches.route) {
+                        navController.navigate(Screen.Friends.route) {
                             popUpTo(navController.graph.findStartDestination().id) {
                                 saveState = true
                             }
@@ -244,9 +244,9 @@ fun DBUConnectNavHost(
                 )
             }
 
-            // Matches
-            composable(Screen.Matches.route) {
-                MatchesScreen(
+            // Friends & Requests
+            composable(Screen.Friends.route) {
+                FriendsScreen(
                     onChatClick = { matchId ->
                         navController.navigate(Screen.Chat.createRoute(matchId))
                     },
@@ -277,7 +277,7 @@ fun DBUConnectNavHost(
                                 }
                             }
                             NotificationType.FRIEND_REQUEST -> {
-                                navController.navigate(Screen.Matches.route) {
+                                navController.navigate(Screen.Friends.route) {
                                     popUpTo(navController.graph.findStartDestination().id) {
                                         saveState = true
                                     }

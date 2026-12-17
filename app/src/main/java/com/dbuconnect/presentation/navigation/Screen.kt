@@ -14,7 +14,7 @@ sealed class Screen(val route: String) {
     data object Home : Screen("home")
     data object Discover : Screen("discover")
     data object Filters : Screen("filters")
-    data object Matches : Screen("matches")
+    data object Friends : Screen("friends")
     data object Chat : Screen("chat/{matchId}") {
         fun createRoute(matchId: String) = "chat/$matchId"
     }
@@ -44,7 +44,7 @@ enum class BottomNavItem(
     val unselectedIcon: ImageVector
 ) {
     DISCOVER("discover", "Discover", Icons.Filled.Explore, Icons.Outlined.Explore),
-    MATCHES("matches", "Matches", Icons.Filled.Favorite, Icons.Outlined.FavoriteBorder),
+    FRIENDS("friends", "Friends", Icons.Filled.People, Icons.Outlined.People),
     EVENTS("events", "Events", Icons.Filled.Event, Icons.Outlined.Event),
     PROFILE("profile", "Profile", Icons.Filled.Person, Icons.Outlined.Person)
 }

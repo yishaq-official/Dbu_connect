@@ -533,8 +533,8 @@ private fun NotificationPreferencesDialog(
                     onCheckedChange = { directMessages = it }
                 )
                 NotificationToggleRow(
-                    title = "New Matches",
-                    description = "Get notified when you get a mutual match",
+                    title = "New Connections",
+                    description = "Get notified when a classmate accepts your connection request",
                     checked = newMatches,
                     onCheckedChange = { newMatches = it }
                 )
@@ -545,8 +545,8 @@ private fun NotificationPreferencesDialog(
                     onCheckedChange = { eventInvites = it }
                 )
                 NotificationToggleRow(
-                    title = "Likes & Views",
-                    description = "Get notified when someone likes your profile",
+                    title = "Friend Requests",
+                    description = "Get notified when someone sends you a connection request",
                     checked = likesActivity,
                     onCheckedChange = { likesActivity = it }
                 )
@@ -572,8 +572,8 @@ private fun HelpSupportDialog(
     var expandedFaqIndex by remember { mutableIntStateOf(-1) }
 
     val faqs = listOf(
-        "How do matches work?" to "Mutual matching occurs when both you and another student pass/like each other's profiles. You can then chat in the Matches tab.",
-        "Can I hide my profile?" to "Yes! Go to the Privacy Center from your profile home page and toggle 'Hide Profile'. You won't appear in Discover, but you can still message existing matches.",
+        "How do connections work?" to "Send a connection request from Discover (with an optional intro note). Once the student accepts in Notifications or Requests, you become friends and can chat immediately in the Friends tab.",
+        "Can I hide my profile?" to "Yes! Go to the Privacy Center from your profile home page and toggle 'Hide Profile'. You won't appear in Discover, but you can still message existing friends.",
         "How can I report a user?" to "To report someone, tap the three dots in the top-right corner of their profile or chat screen and select Report, or email us at support@dbu.edu.et."
     )
 
