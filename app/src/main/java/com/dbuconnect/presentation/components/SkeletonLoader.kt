@@ -324,7 +324,96 @@ fun EventListSkeleton(
 }
 
 /**
- * Skeleton preset matching `SwipeableProfileCard` on the Discover screen.
+ * Skeleton preset matching the hybrid Discover feed (spotlight carousel, 2-column grid,
+ * and LinkedIn-style directory list rows).
+ */
+@Composable
+fun DiscoverFeedSkeleton(
+    modifier: Modifier = Modifier,
+    brush: Brush = rememberShimmerBrush()
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        SkeletonTextLine(widthFraction = 0.48f, height = 18.dp, brush = brush)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            repeat(2) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = DbuCardDefaults.Shape,
+                    color = DbuCardDefaults.containerColor(),
+                    shadowElevation = DbuCardDefaults.Elevation,
+                    border = DbuCardDefaults.border()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        SkeletonBox(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(104.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            brush = brush
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        SkeletonTextLine(widthFraction = 0.72f, height = 15.dp, brush = brush)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SkeletonTextLine(widthFraction = 0.56f, height = 12.dp, brush = brush)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        SkeletonBox(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(34.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            brush = brush
+                        )
+                    }
+                }
+            }
+        }
+
+        SkeletonTextLine(widthFraction = 0.42f, height = 18.dp, brush = brush)
+
+        repeat(2) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = DbuCardDefaults.Shape,
+                color = DbuCardDefaults.containerColor(),
+                shadowElevation = DbuCardDefaults.Elevation,
+                border = DbuCardDefaults.border()
+            ) {
+                Column(modifier = Modifier.padding(DbuCardDefaults.ContentPadding)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SkeletonCircle(size = 52.dp, brush = brush)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            SkeletonTextLine(widthFraction = 0.55f, height = 16.dp, brush = brush)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            SkeletonTextLine(widthFraction = 0.68f, height = 12.dp, brush = brush)
+                        }
+                        SkeletonBox(
+                            modifier = Modifier
+                                .width(84.dp)
+                                .height(36.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            brush = brush
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    SkeletonTextLine(widthFraction = 0.9f, height = 12.dp, brush = brush)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SkeletonTextLine(widthFraction = 0.64f, height = 12.dp, brush = brush)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Skeleton preset matching legacy swipeable card on the Discover screen.
  */
 @Composable
 fun ProfileCardSkeleton(
@@ -687,6 +776,38 @@ private fun EventCardSkeletonDarkPreview() {
                 .padding(16.dp)
         ) {
             EventCardSkeleton()
+        }
+    }
+}
+
+@Preview(name = "Discover Feed Skeleton Light", showBackground = true)
+@Composable
+private fun DiscoverFeedSkeletonLightPreview() {
+    DBUConnectTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .background(BackgroundPrimary)
+                .padding(16.dp)
+        ) {
+            DiscoverFeedSkeleton()
+        }
+    }
+}
+
+@Preview(
+    name = "Discover Feed Skeleton Dark",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun DiscoverFeedSkeletonDarkPreview() {
+    DBUConnectTheme(darkTheme = true) {
+        Box(
+            modifier = Modifier
+                .background(BackgroundPrimary)
+                .padding(16.dp)
+        ) {
+            DiscoverFeedSkeleton()
         }
     }
 }

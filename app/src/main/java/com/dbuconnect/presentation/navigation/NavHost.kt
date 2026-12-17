@@ -214,10 +214,20 @@ fun DBUConnectNavHost(
                 DiscoverScreen(
                     viewModel = discoverViewModel,
                     onOpenFilters = { navController.navigate(Screen.Filters.route) },
-                    onMatchFound = { matchId ->
-                        navController.navigate(Screen.MatchSuccess.createRoute(matchId))
+                    onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) },
+                    onMessageStudent = { matchId ->
+                        navController.navigate(Screen.Chat.createRoute(matchId))
                     },
-                    onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) }
+                    onOpenFriends = {
+                        navController.navigate(Screen.Matches.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onNavigateToEditProfile = { navController.navigate(Screen.EditProfile.route) }
                 )
             }
 

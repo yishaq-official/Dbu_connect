@@ -11,13 +11,12 @@ import com.dbuconnect.data.models.User
 import com.dbuconnect.data.repository.AppRepository
 import com.dbuconnect.presentation.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -256,15 +255,16 @@ class DiscoverViewModel @Inject constructor(
             filterSettings.yearRange != 1..5
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    // Legacy compatibility state kept until Phase 4 replaces DiscoverScreen.kt
-    private val _currentIndex = MutableStateFlow(0)
-    val currentIndex: StateFlow<Int> = _currentIndex.asStateFlow()
-
-    private val _matchResult = MutableStateFlow<Match?>(null)
-    val matchResult: StateFlow<Match?> = _matchResult.asStateFlow()
-
-    private val _likedNotification = MutableSharedFlow<String>()
-    val likedNotification = _likedNotification.asSharedFlow()
+    val friendsByUserId: StateFlow<Map<String, Match>> = repository.observeAllMatches()
+        .map { matches ->
+            buildMap {
+                matches.forEach { match ->
+                    put(match.userBId, match)
+                    put(match.userAId, match)
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     init {
         viewModelScope.launch {
@@ -287,10 +287,11 @@ class DiscoverViewModel @Inject constructor(
                 _uiState.value = UiState.Loading
             }
             val result = repository.getDiscoverCards()
+            repository.refreshFriendRequests()
+            repository.refreshMatches()
             result.onSuccess { cards ->
                 val activeList = sections.value.allMatchingStudents.ifEmpty { cards }
                 _uiState.value = if (activeList.isEmpty()) UiState.Empty else UiState.Success(activeList)
-                _currentIndex.value = 0
             }.onFailure { error ->
                 if (cachedStudents.value.isEmpty()) {
                     _uiState.value = UiState.Error(error.message ?: "Failed to load profiles")
@@ -435,39 +436,15 @@ class DiscoverViewModel @Inject constructor(
         _connectionFeedback.value = null
     }
 
+    fun retryConnectRequest(userId: String) {
+        val student = cachedStudents.value.find { it.userId == userId } ?: return
+        sendConnectRequest(student)
+    }
+
     fun updateFilters(settings: FilterSettings) {
         viewModelScope.launch {
             repository.updateFilterSettings(settings)
             loadCards()
         }
-    }
-
-    // Legacy compatibility helpers for current DiscoverScreen until Phase 4
-    fun likeProfile(card: ProfileCard) {
-        sendConnectRequest(card)
-        advanceCard()
-    }
-
-    fun passProfile(card: ProfileCard) {
-        viewModelScope.launch {
-            repository.passProfile(card.userId)
-            advanceCard()
-        }
-    }
-
-    private fun advanceCard() {
-        val state = _uiState.value
-        if (state is UiState.Success) {
-            val newIndex = _currentIndex.value + 1
-            if (newIndex >= state.data.size) {
-                _uiState.value = UiState.Empty
-            } else {
-                _currentIndex.value = newIndex
-            }
-        }
-    }
-
-    fun clearMatchResult() {
-        _matchResult.value = null
     }
 }
