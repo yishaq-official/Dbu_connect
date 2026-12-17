@@ -366,6 +366,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+#variable_conflict use_column
 declare
     current_user_id uuid := auth.uid();
     upserted_id uuid;

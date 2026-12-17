@@ -162,7 +162,12 @@ object AppModule {
                     .addHeader("apikey", SupabaseConfig.anonKey)
                     .addHeader("Authorization", "Bearer $bearer")
                     .build()
-                chain.proceed(request)
+                val response = chain.proceed(request)
+                if (!response.isSuccessful && !request.url.encodedPath.startsWith("/auth/v1/")) {
+                    val snippet = runCatching { response.peekBody(1024).string() }.getOrNull().orEmpty()
+                    Log.w("DBU_CONNECT", "Supabase HTTP ${response.code} ${request.url.encodedPath}: $snippet")
+                }
+                response
             }
             .addInterceptor(logging)
             .build()

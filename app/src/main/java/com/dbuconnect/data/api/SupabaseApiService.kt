@@ -198,7 +198,7 @@ class SupabaseApiService @Inject constructor(
         }
     }
 
-    override suspend fun sendFriendRequest(userId: String, note: String): Result<FriendRequest> = runCatching {
+    override suspend fun sendFriendRequest(userId: String, note: String): Result<FriendRequest> = runSupabaseCatching {
         if (userId.startsWith("user_")) {
             mockApiService.sendFriendRequest(userId, note).getOrThrow()
         } else {
@@ -208,7 +208,7 @@ class SupabaseApiService @Inject constructor(
         }
     }
 
-    override suspend fun cancelFriendRequest(userId: String): Result<Unit> = runCatching {
+    override suspend fun cancelFriendRequest(userId: String): Result<Unit> = runSupabaseCatching {
         if (userId.startsWith("user_")) {
             mockApiService.cancelFriendRequest(userId).getOrThrow()
         } else {
@@ -216,7 +216,7 @@ class SupabaseApiService @Inject constructor(
         }
     }
 
-    override suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?> = runCatching {
+    override suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?> = runSupabaseCatching {
         if (requestId.startsWith("req_")) {
             mockApiService.respondFriendRequest(requestId, accept).getOrThrow()
         } else {
@@ -471,6 +471,24 @@ class SupabaseApiService @Inject constructor(
         )
 
         return api.createProfile(profile).firstOrNull()?.toUser() ?: profile.toUser()
+    }
+
+    private suspend inline fun <T> runSupabaseCatching(block: () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (e: retrofit2.HttpException) {
+        val rawBody = runCatching { e.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+        val parsedMessage = runCatching {
+            com.google.gson.JsonParser.parseString(rawBody)
+                .asJsonObject
+                .get("message")
+                ?.takeIf { !it.isJsonNull }
+                ?.asString
+        }.getOrNull()
+        Result.failure(
+            Exception(parsedMessage?.takeIf { it.isNotBlank() } ?: "Request failed (${e.code()})", e)
+        )
+    } catch (t: Throwable) {
+        Result.failure(t)
     }
 
     private fun isDemoSession(userId: String?): Boolean =
