@@ -267,10 +267,25 @@ fun DBUConnectNavHost(
             composable(Screen.Notifications.route) {
                 NotificationsScreen(
                     onNotificationClick = { notification ->
-                        if (notification.type == NotificationType.MUTUAL_LIKE || notification.type == NotificationType.NEW_MESSAGE) {
-                            notification.relatedId?.let { matchId ->
-                                navController.navigate(Screen.Chat.createRoute(matchId))
+                        when (notification.type) {
+                            NotificationType.REQUEST_ACCEPTED,
+                            NotificationType.MUTUAL_LIKE,
+                            NotificationType.NEW_MESSAGE -> {
+                                val chatId = notification.relatedId
+                                if (chatId.isNotBlank()) {
+                                    navController.navigate(Screen.Chat.createRoute(chatId))
+                                }
                             }
+                            NotificationType.FRIEND_REQUEST -> {
+                                navController.navigate(Screen.Matches.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                            else -> Unit
                         }
                     },
                     onBack = { navController.popBackStack() }

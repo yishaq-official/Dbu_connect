@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -25,8 +27,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.NotificationType
-import com.dbuconnect.presentation.components.AppTopBar
-import com.dbuconnect.presentation.components.EmptyState
+import com.dbuconnect.presentation.components.EmptyStateView
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.NotificationsViewModel
 import java.text.SimpleDateFormat
@@ -41,6 +42,19 @@ fun NotificationsScreen(
 ) {
     val notifications by viewModel.notifications.collectAsState()
     val unreadCount by viewModel.unreadCount.collectAsState()
+    val activePendingRequestIds by viewModel.activePendingRequestIds.collectAsState()
+    val pendingNotificationIds by viewModel.pendingNotificationIds.collectAsState()
+    val actionFeedback by viewModel.actionFeedback.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(actionFeedback) {
+        val message = actionFeedback ?: return@LaunchedEffect
+        try {
+            snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
+        } finally {
+            viewModel.clearActionFeedback()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -55,7 +69,7 @@ fun NotificationsScreen(
                                 text = "Notifications",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 20.sp,
-                                color = PrimaryGreen
+                                color = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
                             )
                             if (unreadCount > 0) {
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -76,7 +90,11 @@ fun NotificationsScreen(
                     },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = TextPrimary
+                            )
                         }
                     },
                     actions = {
@@ -84,7 +102,7 @@ fun NotificationsScreen(
                             TextButton(onClick = { viewModel.markAllAsRead() }) {
                                 Text(
                                     "Mark all read",
-                                    color = PrimaryGreen,
+                                    color = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp
                                 )
@@ -95,6 +113,7 @@ fun NotificationsScreen(
                 )
             }
         },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         containerColor = BackgroundWhite
     ) { paddingValues ->
         if (notifications.isEmpty()) {
@@ -104,9 +123,10 @@ fun NotificationsScreen(
                     .padding(paddingValues),
                 contentAlignment = Alignment.Center
             ) {
-                EmptyState(
+                EmptyStateView(
+                    icon = Icons.Outlined.NotificationsOff,
                     title = "No notifications yet",
-                    description = "When someone likes your profile or you get a match, you'll see it here!"
+                    description = "When classmates send connection requests, accept your invites, or message you, you'll see it here!"
                 )
             }
         } else {
@@ -117,8 +137,19 @@ fun NotificationsScreen(
                 contentPadding = PaddingValues(vertical = 4.dp)
             ) {
                 items(notifications, key = { it.id }) { notification ->
+                    val showRequestActions =
+                        notification.type == NotificationType.FRIEND_REQUEST &&
+                            notification.relatedId in activePendingRequestIds
                     NotificationItem(
                         notification = notification,
+                        showRequestActions = showRequestActions,
+                        isActionPending = notification.id in pendingNotificationIds,
+                        onAcceptRequest = {
+                            viewModel.respondToFriendRequestNotification(notification, accept = true)
+                        },
+                        onDeclineRequest = {
+                            viewModel.respondToFriendRequestNotification(notification, accept = false)
+                        },
                         onClick = {
                             viewModel.markAsRead(notification.id)
                             onNotificationClick(notification)
@@ -133,11 +164,15 @@ fun NotificationsScreen(
 @Composable
 private fun NotificationItem(
     notification: Notification,
+    showRequestActions: Boolean,
+    isActionPending: Boolean,
+    onAcceptRequest: () -> Unit,
+    onDeclineRequest: () -> Unit,
     onClick: () -> Unit
 ) {
     val iconData = when (notification.type) {
         NotificationType.MUTUAL_LIKE -> Triple(Icons.Filled.Favorite, AccentPink, AccentPinkContainer)
-        NotificationType.NEW_MESSAGE -> Triple(Icons.Filled.Chat, PrimaryGreen, PrimaryGreenContainer)
+        NotificationType.NEW_MESSAGE -> Triple(Icons.AutoMirrored.Filled.Chat, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.PROFILE_LIKED -> Triple(Icons.Filled.ThumbUp, PrimaryGreenLight, PrimaryGreenContainer)
         NotificationType.FRIEND_REQUEST -> Triple(Icons.Filled.PersonAdd, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.REQUEST_ACCEPTED -> Triple(Icons.Filled.CheckCircle, PrimaryGreen, PrimaryGreenContainer)
@@ -232,6 +267,42 @@ private fun NotificationItem(
                 fontSize = 12.sp,
                 color = TextTertiary
             )
+
+            if (showRequestActions) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { if (!isActionPending) onAcceptRequest() },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PrimaryGreen,
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        if (isActionPending) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White
+                            )
+                        } else {
+                            Text("Accept", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = { if (!isActionPending) onDeclineRequest() },
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, BorderDefault),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Text("Decline", fontSize = 13.sp, color = TextSecondary)
+                    }
+                }
+            }
         }
 
         // Unread dot
