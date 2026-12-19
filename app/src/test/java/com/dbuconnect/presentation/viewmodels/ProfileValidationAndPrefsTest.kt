@@ -1,9 +1,14 @@
 package com.dbuconnect.presentation.viewmodels
 
+import com.dbuconnect.data.api.MockApiService
 import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.NotificationPreferences
 import com.dbuconnect.data.models.NotificationType
 import com.dbuconnect.data.models.filterNotificationsByPreferences
+import com.dbuconnect.data.models.normalizeUsername
+import com.dbuconnect.data.models.suggestUsernameFromName
+import com.dbuconnect.data.models.validateUsernameFormat
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -107,6 +112,26 @@ class ProfileValidationAndPrefsTest {
 
         val filtered = filterNotificationsByPreferences(sample, NotificationPreferences())
         assertEquals(4, filtered.size)
+    }
+
+    @Test
+    fun `username normalization, validation, suggestion, and mock availability check work cleanly`() = runBlocking {
+        assertEquals("abebe_cs", normalizeUsername("  @Abebe_CS  "))
+        assertNull(validateUsernameFormat("@abebe_cs3"))
+        assertEquals("Choose a @username", validateUsernameFormat(" "))
+        assertEquals("Username must be at least 3 characters", validateUsernameFormat("ab"))
+        assertEquals("Username must start with a letter (a-z)", validateUsernameFormat("1abebe"))
+        assertEquals(
+            "Use lowercase letters, numbers, or underscores only",
+            validateUsernameFormat("abebe-cs")
+        )
+
+        assertEquals("abebe_kebede", suggestUsernameFromName("Abebe Kebede!"))
+        assertEquals("u_123", suggestUsernameFromName("123"))
+
+        val mockApi = MockApiService()
+        assertFalse(mockApi.isUsernameAvailable("abel_tekle").getOrThrow())
+        assertTrue(mockApi.isUsernameAvailable("new_dbu_handle").getOrThrow())
     }
 
     private fun sampleNotification(id: String, type: NotificationType) = Notification(
