@@ -74,6 +74,7 @@ data class ReportUserRequest(
 data class ProfileDto(
     val id: String,
     val name: String,
+    val username: String = "",
     val age: Int = 18,
     val department: String = "",
     val year: Int = 1,
@@ -89,6 +90,7 @@ data class ProfileDto(
     fun toUser(): User = User(
         id = id,
         name = name,
+        username = username,
         age = age,
         department = department,
         year = year,
@@ -113,6 +115,7 @@ data class ProfileDto(
             userId = id,
             photoUrl = validPhotos.first(),
             name = name,
+            username = username,
             age = age,
             department = department,
             year = year,
@@ -127,6 +130,7 @@ data class ProfileDto(
 data class DiscoverStudentDto(
     val id: String,
     @SerializedName("user_id") val userId: String = id,
+    val username: String = "",
     @SerializedName("photo_url") val photoUrl: String = "",
     val photos: List<String> = emptyList(),
     val name: String,
@@ -154,6 +158,7 @@ data class DiscoverStudentDto(
             userId = resolvedUserId,
             photoUrl = validPhotos.first(),
             name = name,
+            username = username,
             age = age,
             department = department,
             year = year,
@@ -187,6 +192,7 @@ data class FriendRequestDto(
     @SerializedName("receiver_id") val receiverId: String,
     @SerializedName("other_user_id") val otherUserId: String = senderId,
     @SerializedName("other_user_name") val otherUserName: String = "",
+    @SerializedName("other_user_username") val otherUserUsername: String = "",
     @SerializedName("other_user_photo_url") val otherUserPhotoUrl: String = "",
     val department: String = "",
     val year: Int = 1,
@@ -205,6 +211,7 @@ data class FriendRequestDto(
             receiverId = receiverId,
             otherUserId = otherUserId.ifBlank { senderId },
             otherUserName = otherUserName,
+            otherUserUsername = otherUserUsername,
             otherUserPhotoUrl = getValidPhotoUrl(otherUserPhotoUrl.takeIf { it.isNotBlank() }, otherUserId, otherUserName),
             department = department,
             year = year,
@@ -219,6 +226,7 @@ data class FriendRequestDto(
 fun User.toProfileDto(): ProfileDto = ProfileDto(
     id = id,
     name = name,
+    username = username,
     age = age,
     department = department,
     year = year,
@@ -441,6 +449,7 @@ data class StudyGroupDto(
 data class BlockedUserDto(
     val id: String,
     val name: String,
+    val username: String = "",
     val department: String = "",
     val year: Int = 1,
     @SerializedName("photo_url") val photoUrl: String = "",
@@ -449,12 +458,17 @@ data class BlockedUserDto(
     fun toBlockedUser(): BlockedUser = BlockedUser(
         id = id,
         name = name,
+        username = username,
         department = department,
         year = year,
         photoUrl = getValidPhotoUrl(photoUrl.takeIf { it.isNotBlank() }, id, name),
         blockedAt = blockedAt
     )
 }
+
+data class UsernameCheckRequest(
+    val candidate: String
+)
 
 data class SupportFeedbackRequest(
     @SerializedName("user_id") val userId: String,

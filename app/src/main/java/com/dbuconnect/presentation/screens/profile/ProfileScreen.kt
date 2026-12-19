@@ -459,6 +459,17 @@ private fun ProfileHeaderCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
+                if (!user?.username.isNullOrBlank()) {
+                    Text(
+                        text = "@${user!!.username}",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentGreen,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
                 Text(
                     text = academicLine,
                     fontSize = 13.sp,
@@ -901,6 +912,14 @@ private fun PublicProfilePreviewSheet(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
+                    if (user.username.isNotBlank()) {
+                        Text(
+                            text = "@${user.username}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) PrimaryGreenLight else PrimaryGreen
+                        )
+                    }
                     Text(
                         text = visibleAcademicLine,
                         fontSize = 14.sp,
@@ -1008,6 +1027,7 @@ private fun previewProfileState(): ProfileState = ProfileState(
     user = User(
         id = "preview-user",
         name = "Abebe Kebede",
+        username = "abebe_cs",
         age = 21,
         department = "Computer Science",
         year = 3,

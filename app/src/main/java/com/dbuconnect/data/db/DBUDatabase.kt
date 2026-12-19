@@ -18,7 +18,7 @@ import com.dbuconnect.data.models.*
         StudyGroup::class,
         FriendRequest::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -156,6 +156,14 @@ abstract class DBUDatabase : RoomDatabase() {
                         createdAt INTEGER NOT NULL
                     )"""
                 )
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN username TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE profile_cards ADD COLUMN username TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE friend_requests ADD COLUMN otherUserUsername TEXT NOT NULL DEFAULT ''")
             }
         }
     }

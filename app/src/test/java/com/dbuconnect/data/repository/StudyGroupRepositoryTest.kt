@@ -86,6 +86,7 @@ class StudyGroupRepositoryTest {
         override suspend fun getBlockedUsers(): Result<List<BlockedUser>> = error("Unused")
         override suspend fun unblockUser(userId: String): Result<Unit> = error("Unused")
         override suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> = error("Unused")
+        override suspend fun isUsernameAvailable(username: String): Result<Boolean> = error("Unused")
 
         override suspend fun login(email: String, password: String): Result<User> = error("Unused")
         override suspend fun signUp(name: String, email: String, phone: String, password: String): Result<User> = error("Unused")

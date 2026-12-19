@@ -16,6 +16,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             userId = "user_0",
             photoUrl = "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=400",
             name = "Gelila Birhanu",
+            username = "gelila_b",
             age = 21,
             department = "Medicine (MBBS)",
             year = 3,
@@ -31,6 +32,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             userId = "user_1",
             photoUrl = "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400",
             name = "Abel Tekle",
+            username = "abel_tekle",
             age = 22,
             department = "Software Engineering",
             year = 4,
@@ -46,6 +48,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             userId = "user_2",
             photoUrl = "https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=400",
             name = "Bethlehem Kassahun",
+            username = "beth_kassahun",
             age = 20,
             department = "Accounting and Finance",
             year = 2,
@@ -61,6 +64,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             userId = "user_3",
             photoUrl = "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400",
             name = "Naod Kassahun",
+            username = "naod_civil",
             age = 23,
             department = "Civil Engineering",
             year = 5,
@@ -76,6 +80,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             userId = "user_4",
             photoUrl = "https://images.unsplash.com/photo-1534751516642-a131ffd10b7f?w=400",
             name = "Senait Hailu",
+            username = "senait_law",
             age = 22,
             department = "Law (LLB)",
             year = 4,
@@ -92,6 +97,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             userId = "user_5",
             photoUrl = "https://images.unsplash.com/photo-1489980508314-941910ded1f4?w=400",
             name = "Kirubel Worku",
+            username = "kirubel_cs",
             age = 21,
             department = "Computer Science",
             year = 3,
@@ -107,6 +113,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             userId = "user_6",
             photoUrl = "https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=400",
             name = "Kidist Lemma",
+            username = "kidist_env",
             age = 20,
             department = "Environmental Science",
             year = 2,
@@ -122,6 +129,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             userId = "user_7",
             photoUrl = "https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?w=400",
             name = "Yared Kassaye",
+            username = "yared_mech",
             age = 22,
             department = "Mechanical Engineering",
             year = 4,
@@ -137,6 +145,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             userId = "user_8",
             photoUrl = "https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=400",
             name = "Eyerusalem Negash",
+            username = "eyerus_pharm",
             age = 21,
             department = "Pharmacy",
             year = 4,
@@ -153,6 +162,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             userId = "user_9",
             photoUrl = "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=400",
             name = "Mikias Solomon",
+            username = "mikias_econ",
             age = 21,
             department = "Economics",
             year = 3,
@@ -341,6 +351,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             User(
                 id = if (isAdmin) "admin_user" else "current_user",
                 name = if (isAdmin) "Campus Admin" else "Dani M.",
+                username = if (isAdmin) "dbu_admin" else "dani_m",
                 age = 21,
                 department = "Computer Science",
                 year = 3,
@@ -387,6 +398,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             User(
                 id = "user_${UUID.randomUUID()}",
                 name = name,
+                username = suggestUsernameFromName(name, email),
                 age = 18,
                 department = "",
                 year = 1,
@@ -547,6 +559,14 @@ class MockApiService @Inject constructor() : DBUApiService {
         return Result.success(Unit)
     }
 
+    override suspend fun isUsernameAvailable(username: String): Result<Boolean> {
+        val normalized = normalizeUsername(username)
+        if (validateUsernameFormat(normalized) != null) return Result.success(false)
+        val taken = mockProfiles.any { it.username.equals(normalized, ignoreCase = true) } ||
+            normalized == "dbu_admin"
+        return Result.success(!taken)
+    }
+
     override suspend fun markMessagesAsRead(chatId: String, currentUserId: String): Result<Unit> {
         delay(100)
         return Result.success(Unit)
@@ -559,6 +579,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             receiverId = "current_user",
             otherUserId = "user_4",
             otherUserName = "Senait Hailu",
+            otherUserUsername = "senait_law",
             otherUserPhotoUrl = "https://images.unsplash.com/photo-1534751516642-a131ffd10b7f?w=400",
             department = "Law (LLB)",
             year = 4,
@@ -573,6 +594,7 @@ class MockApiService @Inject constructor() : DBUApiService {
             receiverId = "current_user",
             otherUserId = "user_8",
             otherUserName = "Eyerusalem Negash",
+            otherUserUsername = "eyerus_pharm",
             otherUserPhotoUrl = "https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=400",
             department = "Pharmacy",
             year = 4,

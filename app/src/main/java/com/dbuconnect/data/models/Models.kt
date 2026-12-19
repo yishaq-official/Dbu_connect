@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 data class User(
     @PrimaryKey val id: String,
     val name: String,
+    val username: String = "",
     val age: Int,
     val department: String,
     val year: Int,
@@ -19,6 +20,38 @@ data class User(
     val isProfileComplete: Boolean = false,
     val isAdmin: Boolean = false
 )
+
+private val USERNAME_REGEX = Regex("^[a-z][a-z0-9_]{2,23}$")
+
+fun normalizeUsername(raw: String): String =
+    raw.trim().trimStart('@').lowercase()
+
+fun validateUsernameFormat(raw: String): String? {
+    val normalized = normalizeUsername(raw)
+    return when {
+        normalized.isEmpty() -> "Choose a @username"
+        normalized.length < 3 -> "Username must be at least 3 characters"
+        normalized.length > 24 -> "Username must be 24 characters or fewer"
+        !normalized.first().isLetter() -> "Username must start with a letter (a-z)"
+        !USERNAME_REGEX.matches(normalized) -> "Use lowercase letters, numbers, or underscores only"
+        else -> null
+    }
+}
+
+fun suggestUsernameFromName(name: String, email: String = ""): String {
+    val base = name.trim().ifBlank { email.substringBefore('@') }.ifBlank { "dbu_student" }
+    var cleaned = base.lowercase()
+        .replace(Regex("[^a-z0-9_]+"), "_")
+        .replace(Regex("_+"), "_")
+        .trim('_')
+    if (cleaned.isEmpty() || !cleaned.first().isLetter()) {
+        cleaned = "u_$cleaned".trimEnd('_')
+    }
+    while (cleaned.length < 3) {
+        cleaned += "0"
+    }
+    return cleaned.take(24)
+}
 
 enum class ConnectionStatus {
     NONE,
@@ -33,6 +66,7 @@ data class ProfileCard(
     val userId: String,
     val photoUrl: String,
     val name: String,
+    val username: String = "",
     val age: Int,
     val department: String,
     val year: Int,
@@ -59,6 +93,7 @@ data class FriendRequest(
     val receiverId: String,
     val otherUserId: String,
     val otherUserName: String,
+    val otherUserUsername: String = "",
     val otherUserPhotoUrl: String = "",
     val department: String = "",
     val year: Int = 1,
@@ -132,6 +167,7 @@ data class NotificationPreferences(
 data class BlockedUser(
     val id: String,
     val name: String,
+    val username: String = "",
     val department: String = "",
     val year: Int = 1,
     val photoUrl: String = "",

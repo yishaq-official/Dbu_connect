@@ -524,15 +524,55 @@ private fun BasicInfoStep(
 
     Spacer(modifier = Modifier.height(24.dp))
 
+    var hasCustomizedUsername by remember { mutableStateOf(false) }
+
     // Full Name
     OutlinedTextField(
         value = state.editName,
-        onValueChange = { viewModel.updateName(it) },
+        onValueChange = { updated ->
+            viewModel.updateName(updated)
+            if (!hasCustomizedUsername && updated.isNotBlank()) {
+                viewModel.updateUsername(com.dbuconnect.data.models.suggestUsernameFromName(updated))
+            }
+        },
         modifier = Modifier.fillMaxWidth(),
         label = { Text("Full Name *") },
         placeholder = { Text("Full Name", color = TextTertiary) },
         isError = state.nameError != null,
         supportingText = state.nameError?.let { { Text(it, color = StatusError) } },
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = PrimaryGreen,
+            unfocusedBorderColor = BorderDefault,
+            focusedContainerColor = BackgroundWhite,
+            unfocusedContainerColor = BackgroundWhite
+        ),
+        singleLine = true
+    )
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    // Username
+    OutlinedTextField(
+        value = state.editUsername,
+        onValueChange = {
+            hasCustomizedUsername = true
+            viewModel.updateUsername(it)
+        },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text("Username") },
+        prefix = { Text("@", fontWeight = FontWeight.SemiBold, color = PrimaryGreen) },
+        placeholder = { Text("abebe_cs", color = TextTertiary) },
+        isError = state.usernameError != null,
+        supportingText = {
+            when {
+                state.usernameError != null -> Text(state.usernameError, color = StatusError)
+                state.isCheckingUsername -> Text("Checking availability...", color = TextSecondary)
+                state.isUsernameAvailable == true && state.editUsername.isNotBlank() ->
+                    Text("@${state.editUsername} is available", color = PrimaryGreen)
+                else -> Text("Unique handle for study group invites & mentions", color = TextTertiary)
+            }
+        },
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = PrimaryGreen,

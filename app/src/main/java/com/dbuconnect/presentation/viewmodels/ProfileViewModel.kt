@@ -7,9 +7,14 @@ import com.dbuconnect.data.models.NotificationPreferences
 import com.dbuconnect.data.models.PrivacySettings
 import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.User
+import com.dbuconnect.data.models.normalizeUsername
+import com.dbuconnect.data.models.suggestUsernameFromName
+import com.dbuconnect.data.models.validateUsernameFormat
 import com.dbuconnect.data.repository.AppRepository
 import com.dbuconnect.data.repository.StudyGroupRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +44,7 @@ data class ProfileState(
 
     // Edit fields
     val editName: String = "",
+    val editUsername: String = "",
     val editBio: String = "",
     val editDepartment: String = "",
     val editYear: Int = 1,
@@ -46,9 +52,12 @@ data class ProfileState(
     val editIntent: String = "Friends",
     val editInterests: List<String> = emptyList(),
     val editPhotos: List<String> = emptyList(),
+    val isCheckingUsername: Boolean = false,
+    val isUsernameAvailable: Boolean? = null,
 
     // Validation errors
     val nameError: String? = null,
+    val usernameError: String? = null,
     val departmentError: String? = null,
     val yearError: String? = null,
     val ageError: String? = null,
@@ -58,19 +67,25 @@ data class ProfileState(
 
 data class EditProfileValidationResult(
     val nameError: String? = null,
+    val usernameError: String? = null,
     val departmentError: String? = null,
     val ageError: String? = null,
     val bioError: String? = null
 ) {
     val isValid: Boolean
-        get() = nameError == null && departmentError == null && ageError == null && bioError == null
+        get() = nameError == null &&
+            usernameError == null &&
+            departmentError == null &&
+            ageError == null &&
+            bioError == null
 }
 
 internal fun validateEditedProfileFields(
     name: String,
     department: String,
     age: Int,
-    bio: String
+    bio: String,
+    username: String = "dbu_student"
 ): EditProfileValidationResult {
     val trimmedName = name.trim()
     val nameError = when {
@@ -79,12 +94,14 @@ internal fun validateEditedProfileFields(
         trimmedName.length > 60 -> "Keep name under 60 characters"
         else -> null
     }
+    val usernameError = validateUsernameFormat(username)
     val departmentError = if (department.trim().isEmpty()) "Select your department" else null
     val ageError = if (age !in 16..65) "Enter an age between 16 and 65" else null
     val bioError = if (bio.trim().length > 160) "Keep bio under 160 characters" else null
 
     return EditProfileValidationResult(
         nameError = nameError,
+        usernameError = usernameError,
         departmentError = departmentError,
         ageError = ageError,
         bioError = bioError
@@ -101,6 +118,7 @@ class ProfileViewModel @Inject constructor(
     val state: StateFlow<ProfileState> = _state.asStateFlow()
 
     private var hasSeededEditFields = false
+    private var usernameCheckJob: Job? = null
 
     init {
         observeUserAndStats()
@@ -139,6 +157,12 @@ class ProfileViewModel @Inject constructor(
                         studyGroupsCount = groupsCount,
                         eventsGoingCount = eventsGoingCount,
                         editName = if (shouldSeed) user?.name.orEmpty() else current.editName,
+                        editUsername = if (shouldSeed) {
+                            user?.username?.takeIf { it.isNotBlank() }
+                                ?: suggestUsernameFromName(user?.name.orEmpty(), user?.email.orEmpty())
+                        } else {
+                            current.editUsername
+                        },
                         editBio = if (shouldSeed) user?.bio.orEmpty() else current.editBio,
                         editDepartment = if (shouldSeed) user?.department.orEmpty() else current.editDepartment,
                         editYear = if (shouldSeed) (user?.year ?: 1) else current.editYear,
@@ -155,9 +179,13 @@ class ProfileViewModel @Inject constructor(
     fun resetEditFieldsFromUser() {
         val user = _state.value.user ?: return
         hasSeededEditFields = true
+        usernameCheckJob?.cancel()
+        val initialHandle = user.username.takeIf { it.isNotBlank() }
+            ?: suggestUsernameFromName(user.name, user.email)
         _state.update {
             it.copy(
                 editName = user.name,
+                editUsername = initialHandle,
                 editBio = user.bio,
                 editDepartment = user.department,
                 editYear = user.year.coerceAtLeast(1),
@@ -166,6 +194,9 @@ class ProfileViewModel @Inject constructor(
                 editInterests = user.interests,
                 editPhotos = user.photos,
                 nameError = null,
+                usernameError = null,
+                isCheckingUsername = false,
+                isUsernameAvailable = null,
                 departmentError = null,
                 yearError = null,
                 ageError = null,
@@ -178,6 +209,70 @@ class ProfileViewModel @Inject constructor(
 
     fun updateName(name: String) {
         _state.update { it.copy(editName = name, nameError = null, error = null) }
+    }
+
+    fun updateUsername(rawUsername: String) {
+        val cleaned = rawUsername.trimStart('@').lowercase().replace(" ", "")
+        usernameCheckJob?.cancel()
+
+        val formatError = validateUsernameFormat(cleaned)
+        val currentSaved = normalizeUsername(_state.value.user?.username.orEmpty())
+        if (formatError != null) {
+            _state.update {
+                it.copy(
+                    editUsername = cleaned,
+                    usernameError = formatError,
+                    isCheckingUsername = false,
+                    isUsernameAvailable = null,
+                    error = null
+                )
+            }
+            return
+        }
+
+        if (cleaned == currentSaved && currentSaved.isNotEmpty()) {
+            _state.update {
+                it.copy(
+                    editUsername = cleaned,
+                    usernameError = null,
+                    isCheckingUsername = false,
+                    isUsernameAvailable = true,
+                    error = null
+                )
+            }
+            return
+        }
+
+        _state.update {
+            it.copy(
+                editUsername = cleaned,
+                usernameError = null,
+                isCheckingUsername = true,
+                isUsernameAvailable = null,
+                error = null
+            )
+        }
+
+        usernameCheckJob = viewModelScope.launch {
+            delay(350)
+            val result = repository.isUsernameAvailable(cleaned)
+            result.onSuccess { available ->
+                _state.update {
+                    if (it.editUsername != cleaned) it else it.copy(
+                        isCheckingUsername = false,
+                        isUsernameAvailable = available,
+                        usernameError = if (available) null else "This @username is already taken"
+                    )
+                }
+            }.onFailure {
+                _state.update {
+                    if (it.editUsername != cleaned) it else it.copy(
+                        isCheckingUsername = false,
+                        isUsernameAvailable = null
+                    )
+                }
+            }
+        }
     }
 
     fun updateBio(bio: String) {
@@ -242,6 +337,15 @@ class ProfileViewModel @Inject constructor(
         if (current.editName.isBlank()) {
             updateName(current.user?.name ?: "DBU Student")
         }
+        val latestName = _state.value.editName.ifBlank { current.user?.name ?: "DBU Student" }
+        if (current.editUsername.isBlank() || validateUsernameFormat(current.editUsername) != null) {
+            updateUsername(
+                suggestUsernameFromName(
+                    latestName,
+                    current.user?.email.orEmpty()
+                )
+            )
+        }
         if (current.editDepartment.isBlank()) {
             updateDepartment("Computer Science")
         }
@@ -282,8 +386,14 @@ class ProfileViewModel @Inject constructor(
                 uploadedPhotos += uploadResult.getOrThrow()
             }
 
+            val resolvedUsername = normalizeUsername(
+                current.editUsername.ifBlank {
+                    suggestUsernameFromName(current.editName, current.user?.email.orEmpty())
+                }
+            )
             val user = current.user?.copy(
                 name = current.editName.trim(),
+                username = resolvedUsername,
                 bio = current.editBio.trim(),
                 department = current.editDepartment.trim(),
                 year = current.editYear,
@@ -303,6 +413,7 @@ class ProfileViewModel @Inject constructor(
                     it.copy(
                         isSaving = false,
                         user = updated,
+                        editUsername = updated.username,
                         editPhotos = updated.photos,
                         saveSuccess = true
                     )
@@ -325,17 +436,24 @@ class ProfileViewModel @Inject constructor(
             name = current.editName,
             department = current.editDepartment,
             age = current.editAge,
-            bio = current.editBio
+            bio = current.editBio,
+            username = current.editUsername
         )
+        val takenError = if (validation.usernameError == null && current.isUsernameAvailable == false) {
+            "This @username is already taken"
+        } else {
+            validation.usernameError
+        }
         _state.update {
             it.copy(
                 nameError = validation.nameError,
+                usernameError = takenError,
                 departmentError = validation.departmentError,
                 ageError = validation.ageError,
                 bioError = validation.bioError
             )
         }
-        if (!validation.isValid) return false
+        if (!validation.isValid || takenError != null || current.isCheckingUsername) return false
         saveProfile()
         return true
     }

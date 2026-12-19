@@ -156,6 +156,7 @@ fun EditProfileScreen(
         },
         onRemovePhotoAt = viewModel::removePhotoAt,
         onNameChange = viewModel::updateName,
+        onUsernameChange = viewModel::updateUsername,
         onAgeChange = viewModel::updateAge,
         onDepartmentSelected = { dept ->
             viewModel.updateDepartment(dept)
@@ -185,6 +186,7 @@ fun EditProfileContent(
     onReplacePhotoClick: (Int) -> Unit,
     onRemovePhotoAt: (Int) -> Unit,
     onNameChange: (String) -> Unit,
+    onUsernameChange: (String) -> Unit,
     onAgeChange: (Int) -> Unit,
     onDepartmentSelected: (String) -> Unit,
     onClearDepartment: () -> Unit,
@@ -382,6 +384,39 @@ fun EditProfileContent(
                     placeholder = { Text("Your full name", color = TextTertiary) },
                     isError = state.nameError != null,
                     supportingText = state.nameError?.let { { Text(it, color = StatusError) } },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = editFieldColors()
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = state.editUsername,
+                    onValueChange = onUsernameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Username *") },
+                    prefix = {
+                        Text(
+                            text = "@",
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentGreen
+                        )
+                    },
+                    placeholder = { Text("abebe_cs", color = TextTertiary) },
+                    isError = state.usernameError != null,
+                    supportingText = {
+                        when {
+                            state.usernameError != null -> Text(state.usernameError, color = StatusError)
+                            state.isCheckingUsername -> Text("Checking availability...", color = TextSecondary)
+                            state.isUsernameAvailable == true && state.editUsername.isNotBlank() ->
+                                Text("@${state.editUsername} is available", color = accentGreen)
+                            else -> Text(
+                                "Lowercase letters, numbers, and underscores (3–24 chars)",
+                                color = TextSecondary
+                            )
+                        }
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = editFieldColors()
@@ -722,6 +757,7 @@ private fun previewEditProfileState(): ProfileState = ProfileState(
     user = User(
         id = "preview-user",
         name = "Abebe Kebede",
+        username = "abebe_cs",
         age = 21,
         department = "Computer Science",
         year = 3,
@@ -733,6 +769,7 @@ private fun previewEditProfileState(): ProfileState = ProfileState(
         isProfileComplete = true
     ),
     editName = "Abebe Kebede",
+    editUsername = "abebe_cs",
     editAge = 21,
     editDepartment = "Computer Science",
     editYear = 3,
@@ -755,6 +792,7 @@ private fun EditProfileLightPreview() {
             onReplacePhotoClick = {},
             onRemovePhotoAt = {},
             onNameChange = {},
+            onUsernameChange = {},
             onAgeChange = {},
             onDepartmentSelected = {},
             onClearDepartment = {},
@@ -783,6 +821,7 @@ private fun EditProfileDarkPreview() {
             onReplacePhotoClick = {},
             onRemovePhotoAt = {},
             onNameChange = {},
+            onUsernameChange = {},
             onAgeChange = {},
             onDepartmentSelected = {},
             onClearDepartment = {},

@@ -41,4 +41,5 @@ interface DBUApiService {
     suspend fun getBlockedUsers(): Result<List<BlockedUser>>
     suspend fun unblockUser(userId: String): Result<Unit>
     suspend fun submitSupportFeedback(category: String, message: String): Result<Unit>
+    suspend fun isUsernameAvailable(username: String): Result<Boolean>
 }

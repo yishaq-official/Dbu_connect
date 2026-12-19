@@ -15,6 +15,9 @@ import com.dbuconnect.data.models.StudyGroup
 import com.dbuconnect.data.models.User
 import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.NotificationType
+import com.dbuconnect.data.models.normalizeUsername
+import com.dbuconnect.data.models.suggestUsernameFromName
+import com.dbuconnect.data.models.validateUsernameFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -291,8 +294,20 @@ class SupabaseApiService @Inject constructor(
         }
     }
 
-    override suspend fun updateProfile(user: User): Result<User> = runCatching {
-        api.updateProfile("eq.${user.id}", user.toProfileDto()).firstOrNull()?.toUser() ?: user
+    override suspend fun updateProfile(user: User): Result<User> = runSupabaseCatching {
+        val cleanUser = user.copy(username = normalizeUsername(user.username))
+        try {
+            api.updateProfile("eq.${cleanUser.id}", cleanUser.toProfileDto())
+                .firstOrNull()?.toUser() ?: cleanUser
+        } catch (e: retrofit2.HttpException) {
+            val body = runCatching { e.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+            if (body.contains("profiles_username_lower_unique", ignoreCase = true) ||
+                body.contains("duplicate key", ignoreCase = true)
+            ) {
+                throw IllegalArgumentException("That @username is already taken")
+            }
+            throw e
+        }
     }
 
     override suspend fun updatePrivacy(settings: PrivacySettings): Result<Unit> = runCatching {
@@ -458,13 +473,34 @@ class SupabaseApiService @Inject constructor(
         }
     }
 
+    override suspend fun isUsernameAvailable(username: String): Result<Boolean> = runSupabaseCatching {
+        val normalized = normalizeUsername(username)
+        if (validateUsernameFormat(normalized) != null) {
+            return@runSupabaseCatching false
+        }
+        val currentUserId = dataStore.userId.first()
+        if (isDemoSession(currentUserId)) {
+            mockApiService.isUsernameAvailable(normalized).getOrThrow()
+        } else {
+            api.checkUsernameAvailable(UsernameCheckRequest(normalized))
+        }
+    }
+
     private suspend fun createProfileFromAuth(authUser: SupabaseAuthUser, phone: String): User {
         val name = authUser.metadata?.get("name").orEmpty().ifBlank {
             authUser.email?.substringBefore("@").orEmpty()
         }
+        val suggested = suggestUsernameFromName(name, authUser.email.orEmpty())
+        val shortSuffix = authUser.id.replace("-", "").take(4)
+        val initialUsername = if (shortSuffix.isNotBlank()) {
+            "${suggested.take(19)}_$shortSuffix"
+        } else {
+            suggested
+        }
         val profile = ProfileDto(
             id = authUser.id,
             name = name,
+            username = initialUsername,
             email = authUser.email.orEmpty(),
             phone = phone,
             isProfileComplete = false

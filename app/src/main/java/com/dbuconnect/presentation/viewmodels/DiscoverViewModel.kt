@@ -113,7 +113,9 @@ internal fun filterAndRankStudents(
             if (trimmedQuery.isEmpty()) {
                 true
             } else {
+                val handleQuery = trimmedQuery.trimStart('@')
                 student.name.contains(trimmedQuery, ignoreCase = true) ||
+                    (handleQuery.isNotEmpty() && student.username.contains(handleQuery, ignoreCase = true)) ||
                     student.department.contains(trimmedQuery, ignoreCase = true) ||
                     student.bio.contains(trimmedQuery, ignoreCase = true) ||
                     student.intent.contains(trimmedQuery, ignoreCase = true) ||

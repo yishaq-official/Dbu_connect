@@ -236,6 +236,9 @@ class AppRepository @Inject constructor(
         return result
     }
 
+    suspend fun isUsernameAvailable(username: String): Result<Boolean> =
+        api.isUsernameAvailable(username)
+
     suspend fun uploadProfilePhoto(uriString: String): Result<String> {
         val trimmed = uriString.trim()
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {

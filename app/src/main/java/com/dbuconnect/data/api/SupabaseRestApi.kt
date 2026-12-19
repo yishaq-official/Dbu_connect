@@ -142,4 +142,7 @@ interface SupabaseRestApi {
 
     @POST("rest/v1/support_feedback")
     suspend fun submitSupportFeedback(@Body request: SupportFeedbackRequest)
+
+    @POST("rest/v1/rpc/check_username_available")
+    suspend fun checkUsernameAvailable(@Body request: UsernameCheckRequest): Boolean
 }

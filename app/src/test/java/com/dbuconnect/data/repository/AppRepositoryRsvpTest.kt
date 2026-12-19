@@ -96,6 +96,7 @@ class AppRepositoryRsvpTest {
         override suspend fun getBlockedUsers(): Result<List<BlockedUser>> = error("Unused")
         override suspend fun unblockUser(userId: String): Result<Unit> = error("Unused")
         override suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> = error("Unused")
+        override suspend fun isUsernameAvailable(username: String): Result<Boolean> = error("Unused")
     }
 
     private fun sampleEvent(

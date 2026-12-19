@@ -855,6 +855,16 @@ private fun DiscoverDirectoryCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (student.username.isNotBlank()) {
+                    Text(
+                        text = "@${student.username}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = accentGreen,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
                     text = formatDiscoverAcademicInfo(student.department, student.year, shortYear = false),
                     fontSize = 13.sp,
@@ -1231,6 +1241,14 @@ private fun StudentProfileSheet(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
+                    if (student.username.isNotBlank()) {
+                        Text(
+                            text = "@${student.username}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentGreen
+                        )
+                    }
                     Text(
                         text = formatDiscoverAcademicInfo(student.department, student.year, shortYear = false),
                         fontSize = 14.sp,
