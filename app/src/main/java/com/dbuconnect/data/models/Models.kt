@@ -235,5 +235,17 @@ data class StudyGroup(
     val creatorId: String = "",
     val memberCount: Int = 1,
     val maxMembers: Int = 8,
-    val isJoined: Boolean = false
+    val isJoined: Boolean = false,
+    val isInviteOnly: Boolean = false
+)
+
+data class StudyGroupMember(
+    val userId: String,
+    val name: String,
+    val username: String = "",
+    val department: String = "",
+    val year: Int = 1,
+    val photoUrl: String = "",
+    val isOwner: Boolean = false,
+    val joinedAt: Long = 0L
 )

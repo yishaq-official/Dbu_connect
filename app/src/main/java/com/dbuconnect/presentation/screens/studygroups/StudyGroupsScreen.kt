@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.FilterAltOff
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
@@ -50,6 +51,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -83,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.repository.StudyGroupViewFilter
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DBUChip
 import com.dbuconnect.presentation.components.DbuCard
@@ -208,10 +213,16 @@ fun StudyGroupsContent(
     val pendingGroupIds by viewModel.pendingGroupIds.collectAsState()
     val selectedDepartment by viewModel.selectedDepartment.collectAsState()
     val courseQuery by viewModel.courseQuery.collectAsState()
-    val joinedOnly by viewModel.joinedOnly.collectAsState()
+    val selectedTab by viewModel.selectedTab.collectAsState()
     val availableDepartments by viewModel.availableDepartments.collectAsState()
     val hasActiveFilters by viewModel.hasActiveFilters.collectAsState()
     val currentUser by viewModel.currentUser.collectAsState()
+    val managedGroup by viewModel.managedGroup.collectAsState()
+    val groupMembers by viewModel.groupMembers.collectAsState()
+    val isLoadingMembers by viewModel.isLoadingMembers.collectAsState()
+    val isSavingGroup by viewModel.isSavingGroup.collectAsState()
+    val pendingMemberIds by viewModel.pendingMemberIds.collectAsState()
+    val manageError by viewModel.manageError.collectAsState()
 
     val coroutineScope = rememberCoroutineScope()
     var showDepartmentSheet by remember { mutableStateOf(false) }
@@ -255,6 +266,37 @@ fun StudyGroupsContent(
             contentPadding = PaddingValues(top = 16.dp, bottom = 100.dp, start = 20.dp, end = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item(key = "study_group_view_tabs") {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    StudyGroupViewFilter.entries.forEachIndexed { index, tab ->
+                        val isSelected = selectedTab == tab
+                        SegmentedButton(
+                            selected = isSelected,
+                            onClick = { viewModel.selectTab(tab) },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = StudyGroupViewFilter.entries.size
+                            ),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = PrimaryGreen,
+                                activeContentColor = Color.White,
+                                activeBorderColor = PrimaryGreen,
+                                inactiveContainerColor = BackgroundWhite,
+                                inactiveContentColor = TextSecondary,
+                                inactiveBorderColor = BorderDefault
+                            )
+                        ) {
+                            Text(
+                                text = tab.label,
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
             item(key = "course_search_bar") {
                 StudyGroupSearchBar(
                     query = courseQuery,
@@ -307,14 +349,6 @@ fun StudyGroupsContent(
                         )
                     }
 
-                    item(key = "chip_joined") {
-                        DBUChip(
-                            label = "Joined",
-                            selected = joinedOnly,
-                            onClick = { viewModel.toggleJoinedOnly() }
-                        )
-                    }
-
                     item(key = "chip_department_picker") {
                         DepartmentPickerChip(
                             label = departmentChipLabel,
@@ -354,7 +388,12 @@ fun StudyGroupsContent(
                         item(key = "study_groups_empty_state") {
                             if (hasActiveFilters) {
                                 val (icon, title, description) = when {
-                                    joinedOnly && selectedDepartment == null && courseQuery.isBlank() -> Triple(
+                                    selectedTab == StudyGroupViewFilter.OWNED && selectedDepartment == null && courseQuery.isBlank() -> Triple(
+                                        Icons.Outlined.Group,
+                                        "No owned study groups yet",
+                                        "Tap the + button to create your own study group and manage members."
+                                    )
+                                    selectedTab == StudyGroupViewFilter.JOINED && selectedDepartment == null && courseQuery.isBlank() -> Triple(
                                         Icons.Outlined.Group,
                                         "No joined study groups",
                                         "Join a study group to collaborate with classmates and track upcoming sessions."
@@ -395,10 +434,13 @@ fun StudyGroupsContent(
                             }
                         }
                     } else {
+                        val currentUserId = currentUser?.id.orEmpty()
                         items(studyGroups, key = { it.id }) { group ->
                             StudyGroupCard(
                                 group = group,
+                                isOwner = currentUserId.isNotBlank() && group.creatorId == currentUserId,
                                 isPending = group.id in pendingGroupIds,
+                                onCardClick = { viewModel.openManageSheet(group) },
                                 onToggleMembership = { viewModel.toggleMembership(group) }
                             )
                         }
@@ -406,6 +448,27 @@ fun StudyGroupsContent(
                 }
             }
         }
+    }
+
+    managedGroup?.let { group ->
+        ManageStudyGroupSheet(
+            group = group,
+            currentUserId = currentUser?.id.orEmpty(),
+            members = groupMembers,
+            isLoadingMembers = isLoadingMembers,
+            isSaving = isSavingGroup,
+            pendingMemberIds = pendingMemberIds,
+            errorMessage = manageError,
+            onDismiss = { viewModel.closeManageSheet() },
+            onClearError = { viewModel.clearManageError() },
+            onSaveDetails = { formState, isInviteOnly, onSuccess ->
+                viewModel.updateStudyGroupDetails(group, formState, isInviteOnly, onSuccess)
+            },
+            onRemoveMember = { member -> viewModel.removeMember(group.id, member) },
+            onTransferOwnership = { member -> viewModel.transferOwnership(group.id, member) },
+            onDeleteGroup = { viewModel.deleteGroup(group.id) },
+            onToggleMembership = { viewModel.toggleMembership(group) }
+        )
     }
 
     if (showDepartmentSheet) {
@@ -651,11 +714,14 @@ fun StudyGroupCard(
     group: StudyGroup,
     isPending: Boolean,
     onToggleMembership: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isOwner: Boolean = false,
+    onCardClick: () -> Unit = {}
 ) {
     val isFull = !group.isJoined && group.memberCount >= group.maxMembers
 
     DbuCard(
+        onClick = onCardClick,
         modifier = modifier,
         containerColor = DbuCardDefaults.containerColor(isMuted = false),
         elevation = if (isFull) DbuCardDefaults.MutedElevation else DbuCardDefaults.Elevation,
@@ -700,9 +766,32 @@ fun StudyGroupCard(
                 }
             }
 
-            if (group.isJoined || isFull) {
+            if (isOwner || group.isJoined || isFull) {
                 Spacer(modifier = Modifier.width(8.dp))
-                StudyGroupStatusBadge(isJoined = group.isJoined, isFull = isFull)
+                StudyGroupStatusBadge(
+                    isOwner = isOwner,
+                    isJoined = group.isJoined,
+                    isFull = isFull
+                )
+            }
+        }
+
+        if (group.isInviteOnly) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.Lock,
+                    contentDescription = null,
+                    tint = TextSecondary,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Invite-only",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextSecondary
+                )
             }
         }
 
@@ -759,12 +848,30 @@ fun StudyGroupCard(
                 modifier = Modifier.weight(1f)
             )
 
-            StudyGroupMembershipButton(
-                isJoined = group.isJoined,
-                isFull = isFull,
-                isPending = isPending,
-                onClick = onToggleMembership
-            )
+            if (isOwner) {
+                OutlinedButton(
+                    onClick = onCardClick,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = "Manage",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            } else {
+                StudyGroupMembershipButton(
+                    isJoined = group.isJoined,
+                    isFull = isFull,
+                    isPending = isPending,
+                    onClick = onToggleMembership
+                )
+            }
         }
     }
 }
@@ -772,20 +879,23 @@ fun StudyGroupCard(
 @Composable
 private fun StudyGroupStatusBadge(
     isJoined: Boolean,
-    isFull: Boolean
+    isFull: Boolean,
+    isOwner: Boolean = false
 ) {
     val fullTextColor = if (isAppInDarkTheme) Color(0xFFFCA5A5) else StatusError
     val containerColor = when {
+        isOwner -> PrimaryGreenDark
         isJoined -> PrimaryGreen
         isFull -> StatusError.copy(alpha = if (isAppInDarkTheme) 0.22f else 0.14f)
         else -> SurfaceMuted
     }
     val textColor = when {
-        isJoined -> Color.White
+        isOwner || isJoined -> Color.White
         isFull -> fullTextColor
         else -> TextSecondary
     }
     val label = when {
+        isOwner -> "Owner"
         isJoined -> "Joined"
         isFull -> "Full"
         else -> ""

@@ -4,9 +4,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.models.StudyGroupMember
 import com.dbuconnect.data.models.User
 import com.dbuconnect.data.repository.AppRepository
 import com.dbuconnect.data.repository.StudyGroupRepository
+import com.dbuconnect.data.repository.StudyGroupViewFilter
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.screens.setup.collegesDepartments
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,6 +43,7 @@ class StudyGroupsViewModel @Inject constructor(
         const val KEY_SELECTED_DEPARTMENT = "study_groups_selected_department"
         const val KEY_COURSE_QUERY = "study_groups_course_query"
         const val KEY_JOINED_ONLY = "study_groups_joined_only"
+        const val KEY_VIEW_FILTER = "study_groups_view_filter"
     }
 
     private val _uiState = MutableStateFlow<UiState<Unit>>(UiState.Loading)
@@ -58,6 +61,24 @@ class StudyGroupsViewModel @Inject constructor(
     private val _pendingGroupIds = MutableStateFlow<Set<String>>(emptySet())
     val pendingGroupIds: StateFlow<Set<String>> = _pendingGroupIds.asStateFlow()
 
+    private val _managedGroup = MutableStateFlow<StudyGroup?>(null)
+    val managedGroup: StateFlow<StudyGroup?> = _managedGroup.asStateFlow()
+
+    private val _groupMembers = MutableStateFlow<List<StudyGroupMember>>(emptyList())
+    val groupMembers: StateFlow<List<StudyGroupMember>> = _groupMembers.asStateFlow()
+
+    private val _isLoadingMembers = MutableStateFlow(false)
+    val isLoadingMembers: StateFlow<Boolean> = _isLoadingMembers.asStateFlow()
+
+    private val _isSavingGroup = MutableStateFlow(false)
+    val isSavingGroup: StateFlow<Boolean> = _isSavingGroup.asStateFlow()
+
+    private val _pendingMemberIds = MutableStateFlow<Set<String>>(emptySet())
+    val pendingMemberIds: StateFlow<Set<String>> = _pendingMemberIds.asStateFlow()
+
+    private val _manageError = MutableStateFlow<String?>(null)
+    val manageError: StateFlow<String?> = _manageError.asStateFlow()
+
     val selectedDepartment: StateFlow<String?> =
         savedStateHandle.getStateFlow<String?>(KEY_SELECTED_DEPARTMENT, null)
 
@@ -66,6 +87,14 @@ class StudyGroupsViewModel @Inject constructor(
 
     val joinedOnly: StateFlow<Boolean> =
         savedStateHandle.getStateFlow(KEY_JOINED_ONLY, false)
+
+    val selectedTab: StateFlow<StudyGroupViewFilter> =
+        savedStateHandle.getStateFlow(KEY_VIEW_FILTER, StudyGroupViewFilter.EXPLORE.name)
+            .map { raw ->
+                runCatching { StudyGroupViewFilter.valueOf(raw) }
+                    .getOrDefault(StudyGroupViewFilter.EXPLORE)
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StudyGroupViewFilter.EXPLORE)
 
     val currentUser: StateFlow<User?> = appRepository.observeCurrentUser()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -78,14 +107,16 @@ class StudyGroupsViewModel @Inject constructor(
     val studyGroups: StateFlow<List<StudyGroup>> = combine(
         selectedDepartment,
         courseQuery,
-        joinedOnly
-    ) { department, query, joined ->
-        Triple(department, query, joined)
-    }.flatMapLatest { (department, query, joined) ->
+        selectedTab,
+        currentUser
+    ) { department, query, tab, user ->
+        StudyGroupQueryState(department, query, tab, user?.id.orEmpty())
+    }.flatMapLatest { q ->
         studyGroupRepository.observeStudyGroups(
-            department = department,
-            courseQuery = query,
-            joinedOnly = joined
+            department = q.department,
+            courseQuery = q.query,
+            viewFilter = q.tab,
+            currentUserId = q.currentUserId
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -106,9 +137,9 @@ class StudyGroupsViewModel @Inject constructor(
     val hasActiveFilters: StateFlow<Boolean> = combine(
         selectedDepartment,
         courseQuery,
-        joinedOnly
-    ) { department, query, joined ->
-        department != null || query.isNotBlank() || joined
+        selectedTab
+    ) { department, query, tab ->
+        department != null || query.isNotBlank() || tab != StudyGroupViewFilter.EXPLORE
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     init {
@@ -163,14 +194,159 @@ class StudyGroupsViewModel @Inject constructor(
         savedStateHandle[KEY_COURSE_QUERY] = query
     }
 
+    fun selectTab(tab: StudyGroupViewFilter) {
+        savedStateHandle[KEY_VIEW_FILTER] = tab.name
+        savedStateHandle[KEY_JOINED_ONLY] = tab == StudyGroupViewFilter.JOINED
+    }
+
     fun toggleJoinedOnly() {
-        savedStateHandle[KEY_JOINED_ONLY] = !joinedOnly.value
+        val next = if (selectedTab.value == StudyGroupViewFilter.JOINED) {
+            StudyGroupViewFilter.EXPLORE
+        } else {
+            StudyGroupViewFilter.JOINED
+        }
+        selectTab(next)
     }
 
     fun clearFilters() {
         savedStateHandle[KEY_SELECTED_DEPARTMENT] = null
         savedStateHandle[KEY_COURSE_QUERY] = ""
         savedStateHandle[KEY_JOINED_ONLY] = false
+        savedStateHandle[KEY_VIEW_FILTER] = StudyGroupViewFilter.EXPLORE.name
+    }
+
+    fun openManageSheet(group: StudyGroup) {
+        _managedGroup.value = group
+        _manageError.value = null
+        loadMembers(group.id)
+    }
+
+    fun closeManageSheet() {
+        _managedGroup.value = null
+        _groupMembers.value = emptyList()
+        _manageError.value = null
+    }
+
+    private fun loadMembers(groupId: String) {
+        viewModelScope.launch {
+            _isLoadingMembers.value = true
+            _manageError.value = null
+            val result = studyGroupRepository.getStudyGroupMembers(groupId)
+            result.onSuccess { members ->
+                _groupMembers.value = members
+            }.onFailure { error ->
+                _manageError.value = error.message ?: "Could not load group members"
+            }
+            _isLoadingMembers.value = false
+        }
+    }
+
+    fun updateStudyGroupDetails(
+        group: StudyGroup,
+        formState: StudyGroupFormState,
+        isInviteOnly: Boolean,
+        onSuccess: () -> Unit = {}
+    ): StudyGroupFormErrors? {
+        val validation = validateStudyGroupForm(formState)
+        if (validation.validInput == null) {
+            return validation.errors
+        }
+        val valid = validation.validInput
+        if (valid.maxMembers < group.memberCount) {
+            return validation.errors.copy(
+                maxMembersError = "Limit cannot be lower than current member count (${group.memberCount})"
+            )
+        }
+        viewModelScope.launch {
+            _isSavingGroup.value = true
+            _manageError.value = null
+            val updatedDraft = group.copy(
+                title = valid.title,
+                courseCode = valid.courseCode,
+                department = valid.department,
+                description = valid.description,
+                meetingTime = valid.meetingTime,
+                location = valid.location,
+                maxMembers = valid.maxMembers,
+                isInviteOnly = isInviteOnly
+            )
+            val result = studyGroupRepository.updateStudyGroup(updatedDraft)
+            result.onSuccess { updated ->
+                _managedGroup.value = updated
+                _membershipFeedback.value = StudyGroupFeedback(message = "Study group updated")
+                onSuccess()
+            }.onFailure { error ->
+                _manageError.value = error.message ?: "Failed to update study group"
+            }
+            _isSavingGroup.value = false
+        }
+        return null
+    }
+
+    fun removeMember(groupId: String, member: StudyGroupMember) {
+        if (member.userId in _pendingMemberIds.value) return
+        viewModelScope.launch {
+            _pendingMemberIds.update { it + member.userId }
+            try {
+                val result = studyGroupRepository.removeStudyGroupMember(groupId, member.userId)
+                result.onSuccess {
+                    _groupMembers.update { list -> list.filterNot { it.userId == member.userId } }
+                    _managedGroup.update { current ->
+                        current?.takeIf { it.id == groupId }?.copy(
+                            memberCount = (current.memberCount - 1).coerceAtLeast(1)
+                        ) ?: current
+                    }
+                    _membershipFeedback.value = StudyGroupFeedback(message = "Removed ${member.name} from group")
+                }.onFailure { error ->
+                    _manageError.value = error.message ?: "Could not remove member"
+                }
+            } finally {
+                _pendingMemberIds.update { it - member.userId }
+            }
+        }
+    }
+
+    fun transferOwnership(groupId: String, newOwner: StudyGroupMember) {
+        if (newOwner.userId in _pendingMemberIds.value) return
+        viewModelScope.launch {
+            _pendingMemberIds.update { it + newOwner.userId }
+            try {
+                val result = studyGroupRepository.transferStudyGroupOwnership(groupId, newOwner.userId)
+                result.onSuccess { updated ->
+                    _managedGroup.value = updated
+                    _groupMembers.update { list ->
+                        list.map { it.copy(isOwner = it.userId == newOwner.userId) }
+                            .sortedByDescending { it.isOwner }
+                    }
+                    _membershipFeedback.value = StudyGroupFeedback(
+                        message = "Transferred ownership to ${newOwner.name}"
+                    )
+                }.onFailure { error ->
+                    _manageError.value = error.message ?: "Could not transfer ownership"
+                }
+            } finally {
+                _pendingMemberIds.update { it - newOwner.userId }
+            }
+        }
+    }
+
+    fun deleteGroup(groupId: String) {
+        if (_isSavingGroup.value) return
+        viewModelScope.launch {
+            _isSavingGroup.value = true
+            val result = studyGroupRepository.deleteStudyGroup(groupId)
+            result.onSuccess {
+                closeManageSheet()
+                _membershipFeedback.value = StudyGroupFeedback(message = "Study group deleted")
+            }.onFailure { error ->
+                _manageError.value = error.message ?: "Could not delete study group"
+            }
+            _isSavingGroup.value = false
+        }
+    }
+
+    fun clearManageError() {
+        _manageError.value = null
     }
 
     fun toggleMembership(group: StudyGroup) {
@@ -240,6 +416,12 @@ class StudyGroupsViewModel @Inject constructor(
             }
         }
     }
+    private data class StudyGroupQueryState(
+        val department: String?,
+        val query: String,
+        val tab: StudyGroupViewFilter,
+        val currentUserId: String
+    )
 }
 
 internal fun isStudyGroupFull(group: StudyGroup): Boolean =

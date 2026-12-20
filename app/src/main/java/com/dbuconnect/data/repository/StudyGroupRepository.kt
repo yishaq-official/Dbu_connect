@@ -4,6 +4,7 @@ import com.dbuconnect.data.api.DBUApiService
 import com.dbuconnect.data.datastore.AppDataStore
 import com.dbuconnect.data.db.StudyGroupDao
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.models.StudyGroupMember
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -13,15 +14,23 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+enum class StudyGroupViewFilter(val label: String) {
+    EXPLORE("Explore"),
+    JOINED("Joined"),
+    OWNED("Owned")
+}
+
 /**
  * Filters [groups] by optional [department], [courseQuery] (matched against courseCode, title, and
- * description), and [joinedOnly], preserving joined-first alphabetical ordering.
+ * description), and [joinedOnly] or [viewFilter], preserving owned/joined-first alphabetical order.
  */
 fun filterStudyGroups(
     groups: List<StudyGroup>,
     department: String? = null,
     courseQuery: String = "",
-    joinedOnly: Boolean = false
+    joinedOnly: Boolean = false,
+    viewFilter: StudyGroupViewFilter? = null,
+    currentUserId: String = ""
 ): List<StudyGroup> {
     val normalizedDept = department?.trim().orEmpty()
     val normalizedQuery = courseQuery.trim()
@@ -34,10 +43,19 @@ fun filterStudyGroups(
                 group.courseCode.contains(normalizedQuery, ignoreCase = true) ||
                 group.title.contains(normalizedQuery, ignoreCase = true) ||
                 group.description.contains(normalizedQuery, ignoreCase = true)
-            val matchesJoined = !joinedOnly || group.isJoined
-            matchesDepartment && matchesQuery && matchesJoined
+            val matchesView = when (viewFilter) {
+                StudyGroupViewFilter.EXPLORE -> true
+                StudyGroupViewFilter.JOINED -> group.isJoined
+                StudyGroupViewFilter.OWNED -> currentUserId.isNotBlank() && group.creatorId == currentUserId
+                null -> !joinedOnly || group.isJoined
+            }
+            matchesDepartment && matchesQuery && matchesView
         }
-        .sortedWith(compareByDescending<StudyGroup> { it.isJoined }.thenBy { it.title.lowercase() })
+        .sortedWith(
+            compareByDescending<StudyGroup> { currentUserId.isNotBlank() && it.creatorId == currentUserId }
+                .thenByDescending { it.isJoined }
+                .thenBy { it.title.lowercase() }
+        )
 }
 
 /**
@@ -59,14 +77,18 @@ class StudyGroupRepository @Inject constructor(
     fun observeStudyGroups(
         department: String? = null,
         courseQuery: String = "",
-        joinedOnly: Boolean = false
+        joinedOnly: Boolean = false,
+        viewFilter: StudyGroupViewFilter? = null,
+        currentUserId: String = ""
     ): Flow<List<StudyGroup>> = studyGroupDao.observeStudyGroups()
         .map { groups ->
             filterStudyGroups(
                 groups = groups,
                 department = department,
                 courseQuery = courseQuery,
-                joinedOnly = joinedOnly
+                joinedOnly = joinedOnly,
+                viewFilter = viewFilter,
+                currentUserId = currentUserId
             )
         }
 
@@ -109,6 +131,46 @@ class StudyGroupRepository @Inject constructor(
 
     suspend fun toggleMembership(group: StudyGroup): Result<StudyGroup> =
         if (group.isJoined) leaveStudyGroup(group.id) else joinStudyGroup(group.id)
+
+    suspend fun getStudyGroupMembers(groupId: String): Result<List<StudyGroupMember>> =
+        api.getStudyGroupMembers(groupId)
+
+    suspend fun updateStudyGroup(group: StudyGroup): Result<StudyGroup> {
+        val result = api.updateStudyGroup(group)
+        result.onSuccess { updated ->
+            studyGroupDao.insertStudyGroups(listOf(updated))
+        }
+        return result
+    }
+
+    suspend fun removeStudyGroupMember(groupId: String, userId: String): Result<Unit> {
+        val result = api.removeStudyGroupMember(groupId, userId)
+        result.onSuccess {
+            val current = studyGroupDao.getStudyGroup(groupId)
+            if (current != null) {
+                studyGroupDao.updateStudyGroup(
+                    current.copy(memberCount = (current.memberCount - 1).coerceAtLeast(1))
+                )
+            }
+        }
+        return result
+    }
+
+    suspend fun transferStudyGroupOwnership(groupId: String, newOwnerId: String): Result<StudyGroup> {
+        val result = api.transferStudyGroupOwnership(groupId, newOwnerId)
+        result.onSuccess { updated ->
+            studyGroupDao.insertStudyGroups(listOf(updated))
+        }
+        return result
+    }
+
+    suspend fun deleteStudyGroup(groupId: String): Result<Unit> {
+        val result = api.deleteStudyGroup(groupId)
+        result.onSuccess {
+            studyGroupDao.deleteStudyGroup(groupId)
+        }
+        return result
+    }
 }
 
 internal suspend fun refreshStudyGroupsWithDao(

@@ -119,6 +119,21 @@ interface SupabaseRestApi {
     @POST("rest/v1/rpc/leave_study_group")
     suspend fun leaveStudyGroup(@Body request: StudyGroupActionRequest): List<StudyGroupDto>
 
+    @POST("rest/v1/rpc/get_study_group_members")
+    suspend fun getStudyGroupMembers(@Body request: StudyGroupActionRequest): List<StudyGroupMemberDto>
+
+    @POST("rest/v1/rpc/update_study_group")
+    suspend fun updateStudyGroup(@Body request: UpdateStudyGroupRequest): List<StudyGroupDto>
+
+    @POST("rest/v1/rpc/remove_study_group_member")
+    suspend fun removeStudyGroupMember(@Body request: StudyGroupMemberActionRequest)
+
+    @POST("rest/v1/rpc/transfer_study_group_ownership")
+    suspend fun transferStudyGroupOwnership(@Body request: TransferStudyGroupOwnerRequest): List<StudyGroupDto>
+
+    @POST("rest/v1/rpc/delete_study_group")
+    suspend fun deleteStudyGroup(@Body request: StudyGroupActionRequest)
+
     @POST("rest/v1/rpc/get_discover_students_for_current_user")
     suspend fun getDiscoverStudentsForCurrentUser(@Body request: EmptyRequest = EmptyRequest()): List<DiscoverStudentDto>
 

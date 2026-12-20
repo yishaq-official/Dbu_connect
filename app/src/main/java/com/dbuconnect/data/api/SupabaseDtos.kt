@@ -11,6 +11,7 @@ import com.dbuconnect.data.models.MessageStatus
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.models.StudyGroupMember
 import com.dbuconnect.data.models.User
 import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.NotificationType
@@ -411,11 +412,34 @@ data class CreateStudyGroupRequest(
     @SerializedName("group_description") val description: String,
     @SerializedName("group_meeting_time") val meetingTime: String,
     @SerializedName("group_location") val location: String,
-    @SerializedName("group_max_members") val maxMembers: Int
+    @SerializedName("group_max_members") val maxMembers: Int,
+    @SerializedName("group_is_invite_only") val isInviteOnly: Boolean = false
+)
+
+data class UpdateStudyGroupRequest(
+    @SerializedName("target_group_id") val targetGroupId: String,
+    @SerializedName("group_title") val title: String,
+    @SerializedName("group_course_code") val courseCode: String,
+    @SerializedName("group_department") val department: String,
+    @SerializedName("group_description") val description: String,
+    @SerializedName("group_meeting_time") val meetingTime: String,
+    @SerializedName("group_location") val location: String,
+    @SerializedName("group_max_members") val maxMembers: Int,
+    @SerializedName("group_is_invite_only") val isInviteOnly: Boolean = false
 )
 
 data class StudyGroupActionRequest(
     @SerializedName("target_group_id") val targetGroupId: String
+)
+
+data class StudyGroupMemberActionRequest(
+    @SerializedName("target_group_id") val targetGroupId: String,
+    @SerializedName("target_user_id") val targetUserId: String
+)
+
+data class TransferStudyGroupOwnerRequest(
+    @SerializedName("target_group_id") val targetGroupId: String,
+    @SerializedName("new_owner_id") val newOwnerId: String
 )
 
 data class StudyGroupDto(
@@ -429,7 +453,8 @@ data class StudyGroupDto(
     @SerializedName("creator_id") val creatorId: String = "",
     @SerializedName("member_count") val memberCount: Int = 1,
     @SerializedName("max_members") val maxMembers: Int = 8,
-    @SerializedName("is_joined") val isJoined: Boolean = false
+    @SerializedName("is_joined") val isJoined: Boolean = false,
+    @SerializedName("is_invite_only") val isInviteOnly: Boolean = false
 ) {
     fun toStudyGroup(): StudyGroup = StudyGroup(
         id = id,
@@ -442,7 +467,30 @@ data class StudyGroupDto(
         creatorId = creatorId,
         memberCount = memberCount,
         maxMembers = maxMembers,
-        isJoined = isJoined
+        isJoined = isJoined,
+        isInviteOnly = isInviteOnly
+    )
+}
+
+data class StudyGroupMemberDto(
+    @SerializedName("user_id") val userId: String,
+    val name: String,
+    val username: String = "",
+    val department: String = "",
+    val year: Int = 1,
+    @SerializedName("photo_url") val photoUrl: String = "",
+    @SerializedName("is_owner") val isOwner: Boolean = false,
+    @SerializedName("joined_at") val joinedAt: Long = 0L
+) {
+    fun toStudyGroupMember(): StudyGroupMember = StudyGroupMember(
+        userId = userId,
+        name = name,
+        username = username,
+        department = department,
+        year = year,
+        photoUrl = getValidPhotoUrl(photoUrl.takeIf { it.isNotBlank() }, userId, name),
+        isOwner = isOwner,
+        joinedAt = joinedAt
     )
 }
 

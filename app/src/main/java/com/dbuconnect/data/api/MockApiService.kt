@@ -785,10 +785,11 @@ class MockApiService @Inject constructor() : DBUApiService {
             description = "Weekly problem-solving on trees, graphs, and dynamic programming ahead of midterms.",
             meetingTime = "Mon & Wed • 4:00 PM",
             location = "Main Library Room 204",
-            creatorId = "user_1",
+            creatorId = "current_user",
             memberCount = 5,
             maxMembers = 8,
-            isJoined = true
+            isJoined = true,
+            isInviteOnly = false
         ),
         StudyGroup(
             id = "sg_2",
@@ -880,6 +881,87 @@ class MockApiService @Inject constructor() : DBUApiService {
 
     override suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup> =
         updateMockStudyGroupMembership(groupId, join = false)
+
+    override suspend fun getStudyGroupMembers(groupId: String): Result<List<StudyGroupMember>> {
+        delay(200)
+        val group = mockStudyGroups.find { it.id == groupId }
+            ?: return Result.failure(Exception("Study group not found"))
+        val members = buildList {
+            add(
+                StudyGroupMember(
+                    userId = group.creatorId,
+                    name = if (group.creatorId == "current_user") "Dani M." else mockProfiles.find { it.userId == group.creatorId }?.name ?: "Group Owner",
+                    username = if (group.creatorId == "current_user") "dani_m" else mockProfiles.find { it.userId == group.creatorId }?.username ?: "owner",
+                    department = group.department,
+                    year = 3,
+                    photoUrl = mockProfiles.find { it.userId == group.creatorId }?.photoUrl.orEmpty(),
+                    isOwner = true
+                )
+            )
+            mockProfiles
+                .filter { it.userId != group.creatorId }
+                .take((group.memberCount - 1).coerceAtLeast(0))
+                .forEach { profile ->
+                    add(
+                        StudyGroupMember(
+                            userId = profile.userId,
+                            name = profile.name,
+                            username = profile.username,
+                            department = profile.department,
+                            year = profile.year,
+                            photoUrl = profile.photoUrl,
+                            isOwner = false
+                        )
+                    )
+                }
+        }
+        return Result.success(members)
+    }
+
+    override suspend fun updateStudyGroup(group: StudyGroup): Result<StudyGroup> {
+        delay(350)
+        val index = mockStudyGroups.indexOfFirst { it.id == group.id }
+        if (index == -1) return Result.failure(Exception("Study group not found"))
+        val current = mockStudyGroups[index]
+        val updated = current.copy(
+            title = group.title.trim(),
+            courseCode = group.courseCode.trim().uppercase(),
+            department = group.department.trim(),
+            description = group.description.trim(),
+            meetingTime = group.meetingTime.trim(),
+            location = group.location.trim(),
+            maxMembers = group.maxMembers.coerceAtLeast(current.memberCount),
+            isInviteOnly = group.isInviteOnly
+        )
+        mockStudyGroups = mockStudyGroups.toMutableList().apply { set(index, updated) }
+        return Result.success(updated)
+    }
+
+    override suspend fun removeStudyGroupMember(groupId: String, userId: String): Result<Unit> {
+        delay(250)
+        val index = mockStudyGroups.indexOfFirst { it.id == groupId }
+        if (index == -1) return Result.failure(Exception("Study group not found"))
+        val current = mockStudyGroups[index]
+        mockStudyGroups = mockStudyGroups.toMutableList().apply {
+            set(index, current.copy(memberCount = (current.memberCount - 1).coerceAtLeast(1)))
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun transferStudyGroupOwnership(groupId: String, newOwnerId: String): Result<StudyGroup> {
+        delay(250)
+        val index = mockStudyGroups.indexOfFirst { it.id == groupId }
+        if (index == -1) return Result.failure(Exception("Study group not found"))
+        val updated = mockStudyGroups[index].copy(creatorId = newOwnerId)
+        mockStudyGroups = mockStudyGroups.toMutableList().apply { set(index, updated) }
+        return Result.success(updated)
+    }
+
+    override suspend fun deleteStudyGroup(groupId: String): Result<Unit> {
+        delay(250)
+        mockStudyGroups = mockStudyGroups.filterNot { it.id == groupId }
+        return Result.success(Unit)
+    }
 
     private suspend fun updateMockStudyGroupMembership(groupId: String, join: Boolean): Result<StudyGroup> {
         delay(350)

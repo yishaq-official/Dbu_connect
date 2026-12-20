@@ -33,6 +33,11 @@ interface DBUApiService {
     suspend fun createStudyGroup(group: StudyGroup): Result<StudyGroup>
     suspend fun joinStudyGroup(groupId: String): Result<StudyGroup>
     suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup>
+    suspend fun getStudyGroupMembers(groupId: String): Result<List<StudyGroupMember>>
+    suspend fun updateStudyGroup(group: StudyGroup): Result<StudyGroup>
+    suspend fun removeStudyGroupMember(groupId: String, userId: String): Result<Unit>
+    suspend fun transferStudyGroupOwnership(groupId: String, newOwnerId: String): Result<StudyGroup>
+    suspend fun deleteStudyGroup(groupId: String): Result<Unit>
     suspend fun sendFriendRequest(userId: String, note: String = ""): Result<FriendRequest>
     suspend fun cancelFriendRequest(userId: String): Result<Unit>
     suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?>

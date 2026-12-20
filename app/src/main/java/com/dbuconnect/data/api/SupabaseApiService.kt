@@ -12,6 +12,7 @@ import com.dbuconnect.data.models.PrivacySettings
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.models.StudyGroupMember
 import com.dbuconnect.data.models.User
 import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.NotificationType
@@ -428,18 +429,15 @@ class SupabaseApiService @Inject constructor(
         }
     }
 
-    override suspend fun getStudyGroups(): Result<List<StudyGroup>> = runCatching {
-        val remote = runCatching {
-            api.getStudyGroupsForCurrentUser().map { it.toStudyGroup() }
-        }.getOrNull() ?: emptyList()
-        if (remote.isEmpty()) {
-            mockApiService.getStudyGroups().getOrThrow()
-        } else {
-            remote
+    override suspend fun getStudyGroups(): Result<List<StudyGroup>> = runSupabaseCatching {
+        val currentUserId = dataStore.userId.first()
+        if (isDemoSession(currentUserId)) {
+            return@runSupabaseCatching mockApiService.getStudyGroups().getOrThrow()
         }
+        api.getStudyGroupsForCurrentUser().map { it.toStudyGroup() }
     }
 
-    override suspend fun createStudyGroup(group: StudyGroup): Result<StudyGroup> = runCatching {
+    override suspend fun createStudyGroup(group: StudyGroup): Result<StudyGroup> = runSupabaseCatching {
         api.createStudyGroup(
             CreateStudyGroupRequest(
                 title = group.title,
@@ -448,12 +446,13 @@ class SupabaseApiService @Inject constructor(
                 description = group.description,
                 meetingTime = group.meetingTime,
                 location = group.location,
-                maxMembers = group.maxMembers
+                maxMembers = group.maxMembers,
+                isInviteOnly = group.isInviteOnly
             )
         ).firstOrNull()?.toStudyGroup() ?: error("Failed to create study group")
     }
 
-    override suspend fun joinStudyGroup(groupId: String): Result<StudyGroup> = runCatching {
+    override suspend fun joinStudyGroup(groupId: String): Result<StudyGroup> = runSupabaseCatching {
         if (groupId.startsWith("sg_")) {
             mockApiService.joinStudyGroup(groupId).getOrThrow()
         } else {
@@ -463,13 +462,66 @@ class SupabaseApiService @Inject constructor(
         }
     }
 
-    override suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup> = runCatching {
+    override suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup> = runSupabaseCatching {
         if (groupId.startsWith("sg_")) {
             mockApiService.leaveStudyGroup(groupId).getOrThrow()
         } else {
             api.leaveStudyGroup(StudyGroupActionRequest(groupId))
                 .firstOrNull()?.toStudyGroup()
                 ?: error("Study group not found")
+        }
+    }
+
+    override suspend fun getStudyGroupMembers(groupId: String): Result<List<StudyGroupMember>> = runSupabaseCatching {
+        if (groupId.startsWith("sg_")) {
+            mockApiService.getStudyGroupMembers(groupId).getOrThrow()
+        } else {
+            api.getStudyGroupMembers(StudyGroupActionRequest(groupId)).map { it.toStudyGroupMember() }
+        }
+    }
+
+    override suspend fun updateStudyGroup(group: StudyGroup): Result<StudyGroup> = runSupabaseCatching {
+        if (group.id.startsWith("sg_")) {
+            mockApiService.updateStudyGroup(group).getOrThrow()
+        } else {
+            api.updateStudyGroup(
+                UpdateStudyGroupRequest(
+                    targetGroupId = group.id,
+                    title = group.title,
+                    courseCode = group.courseCode,
+                    department = group.department,
+                    description = group.description,
+                    meetingTime = group.meetingTime,
+                    location = group.location,
+                    maxMembers = group.maxMembers,
+                    isInviteOnly = group.isInviteOnly
+                )
+            ).firstOrNull()?.toStudyGroup() ?: error("Failed to update study group")
+        }
+    }
+
+    override suspend fun removeStudyGroupMember(groupId: String, userId: String): Result<Unit> = runSupabaseCatching {
+        if (groupId.startsWith("sg_")) {
+            mockApiService.removeStudyGroupMember(groupId, userId).getOrThrow()
+        } else {
+            api.removeStudyGroupMember(StudyGroupMemberActionRequest(groupId, userId))
+        }
+    }
+
+    override suspend fun transferStudyGroupOwnership(groupId: String, newOwnerId: String): Result<StudyGroup> = runSupabaseCatching {
+        if (groupId.startsWith("sg_")) {
+            mockApiService.transferStudyGroupOwnership(groupId, newOwnerId).getOrThrow()
+        } else {
+            api.transferStudyGroupOwnership(TransferStudyGroupOwnerRequest(groupId, newOwnerId))
+                .firstOrNull()?.toStudyGroup() ?: error("Failed to transfer ownership")
+        }
+    }
+
+    override suspend fun deleteStudyGroup(groupId: String): Result<Unit> = runSupabaseCatching {
+        if (groupId.startsWith("sg_")) {
+            mockApiService.deleteStudyGroup(groupId).getOrThrow()
+        } else {
+            api.deleteStudyGroup(StudyGroupActionRequest(groupId))
         }
     }
 

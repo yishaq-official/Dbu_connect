@@ -19,6 +19,7 @@ import com.dbuconnect.data.models.PrivacySettings
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.models.StudyGroupMember
 import com.dbuconnect.data.models.User
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -178,6 +179,11 @@ class FriendRequestRepositoryTest {
         override suspend fun createStudyGroup(group: StudyGroup): Result<StudyGroup> = error("Unused")
         override suspend fun joinStudyGroup(groupId: String): Result<StudyGroup> = error("Unused")
         override suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup> = error("Unused")
+        override suspend fun getStudyGroupMembers(groupId: String): Result<List<StudyGroupMember>> = error("Unused")
+        override suspend fun updateStudyGroup(group: StudyGroup): Result<StudyGroup> = error("Unused")
+        override suspend fun removeStudyGroupMember(groupId: String, userId: String): Result<Unit> = error("Unused")
+        override suspend fun transferStudyGroupOwnership(groupId: String, newOwnerId: String): Result<StudyGroup> = error("Unused")
+        override suspend fun deleteStudyGroup(groupId: String): Result<Unit> = error("Unused")
         override suspend fun uploadProfilePhoto(userId: String, bytes: ByteArray, mimeType: String, extension: String): Result<String> = error("Unused")
         override suspend fun getBlockedUsers(): Result<List<BlockedUser>> = error("Unused")
         override suspend fun unblockUser(userId: String): Result<Unit> = error("Unused")

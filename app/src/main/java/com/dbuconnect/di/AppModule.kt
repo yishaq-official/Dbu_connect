@@ -51,7 +51,8 @@ object AppModule {
                 DBUDatabase.MIGRATION_4_5,
                 DBUDatabase.MIGRATION_5_6,
                 DBUDatabase.MIGRATION_6_7,
-                DBUDatabase.MIGRATION_7_8
+                DBUDatabase.MIGRATION_7_8,
+                DBUDatabase.MIGRATION_8_9
             )
             .build()
     }

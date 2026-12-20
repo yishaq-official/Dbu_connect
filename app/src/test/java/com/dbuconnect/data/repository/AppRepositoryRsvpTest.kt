@@ -14,6 +14,7 @@ import com.dbuconnect.data.models.PrivacySettings
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.models.StudyGroupMember
 import com.dbuconnect.data.models.User
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,6 +89,11 @@ class AppRepositoryRsvpTest {
         override suspend fun createStudyGroup(group: StudyGroup): Result<StudyGroup> = error("Unused")
         override suspend fun joinStudyGroup(groupId: String): Result<StudyGroup> = error("Unused")
         override suspend fun leaveStudyGroup(groupId: String): Result<StudyGroup> = error("Unused")
+        override suspend fun getStudyGroupMembers(groupId: String): Result<List<StudyGroupMember>> = error("Unused")
+        override suspend fun updateStudyGroup(group: StudyGroup): Result<StudyGroup> = error("Unused")
+        override suspend fun removeStudyGroupMember(groupId: String, userId: String): Result<Unit> = error("Unused")
+        override suspend fun transferStudyGroupOwnership(groupId: String, newOwnerId: String): Result<StudyGroup> = error("Unused")
+        override suspend fun deleteStudyGroup(groupId: String): Result<Unit> = error("Unused")
         override suspend fun sendFriendRequest(userId: String, note: String): Result<FriendRequest> = error("Unused")
         override suspend fun cancelFriendRequest(userId: String): Result<Unit> = error("Unused")
         override suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?> = error("Unused")

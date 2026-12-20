@@ -201,6 +201,9 @@ interface StudyGroupDao {
     @Update
     suspend fun updateStudyGroup(group: StudyGroup)
 
+    @Query("DELETE FROM study_groups WHERE id = :id")
+    suspend fun deleteStudyGroup(id: String)
+
     @Query("DELETE FROM study_groups")
     suspend fun deleteAll()
 }
