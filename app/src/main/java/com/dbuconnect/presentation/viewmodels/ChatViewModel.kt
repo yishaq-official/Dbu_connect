@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.dbuconnect.data.models.*
 import com.dbuconnect.data.repository.AppRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -18,6 +19,9 @@ data class ChatState(
     val currentUserId: String = "current_user",
     val isOnline: Boolean = false,
     val messageText: String = "",
+    val editingMessageId: String? = null,
+    val editingMessagePreview: String? = null,
+    val attachedFileUri: String? = null,
     val isLoading: Boolean = true,
     val actionMessage: String? = null,
     val error: String? = null
@@ -53,6 +57,8 @@ class ChatViewModel @Inject constructor(
                 try {
                     repository.refreshMessages(matchId)
                     repository.markMessagesAsRead(matchId)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     e.printStackTrace()
                 } finally {
@@ -103,8 +109,120 @@ class ChatViewModel @Inject constructor(
         _state.update { it.copy(messageText = text) }
     }
 
+    fun setEditingMessage(message: Message?) {
+        if (message != null) {
+            var cleanText = message.text
+            if (cleanText.startsWith("Replying to:\n\"")) {
+                cleanText = cleanText.substringAfter("\"\n\n")
+            }
+            if (cleanText.startsWith("📷 Image: ")) {
+                val parts = cleanText.removePrefix("📷 Image: ").split("\n\n", limit = 2)
+                cleanText = if (parts.size > 1) parts[1] else ""
+            }
+            _state.update { it.copy(
+                editingMessageId = message.id, 
+                editingMessagePreview = cleanText.ifBlank { "Attachment" }, 
+                messageText = cleanText,
+                attachedFileUri = null
+            ) }
+        } else {
+            _state.update { it.copy(editingMessageId = null, editingMessagePreview = null, messageText = "") }
+        }
+    }
+
+    fun setAttachedFile(uri: String?) {
+        _state.update { it.copy(attachedFileUri = uri, editingMessageId = null) }
+    }
+
     fun sendMessage() {
         val text = _state.value.messageText.trim()
+        val editingId = _state.value.editingMessageId
+        val attachedUri = _state.value.attachedFileUri
+
+        if (editingId != null) {
+            if (text.isEmpty()) return
+            viewModelScope.launch {
+                val result = repository.editMessage(matchId, editingId, text)
+                if (result.isSuccess) {
+                    setEditingMessage(null)
+                } else {
+                    _state.update { it.copy(error = "Failed to edit message") }
+                }
+            }
+            return
+        }
+
+        if (attachedUri != null) {
+            viewModelScope.launch {
+                val tempId = "temp_${System.currentTimeMillis()}"
+                val localAttachmentType = repository.getAttachmentType(attachedUri)
+                val localDisplayName = repository.getAttachmentDisplayName(attachedUri)
+                val encodedLocalName = android.net.Uri.encode(localDisplayName)
+                val tempPrefix = when (localAttachmentType) {
+                    "image" -> "📷 Image: "
+                    "video" -> "🎥 Video: "
+                    else -> "📁 File: "
+                }
+                val tempAttachmentRef = if (localAttachmentType != "image" && localDisplayName.isNotBlank()) {
+                    "$attachedUri#name=$encodedLocalName"
+                } else {
+                    attachedUri
+                }
+                
+                val tempMsg = Message(
+                    id = tempId,
+                    chatId = matchId,
+                    senderId = _state.value.currentUserId,
+                    text = tempPrefix + tempAttachmentRef + (if (text.isNotBlank()) "\n\n$text" else ""),
+                    timestamp = System.currentTimeMillis(),
+                    status = MessageStatus.SENDING
+                )
+                repository.insertLocalMessage(tempMsg)
+                _state.update { it.copy(messageText = "", attachedFileUri = null) }
+                
+                val uploadResult = repository.uploadFileToCloudinary(attachedUri)
+                uploadResult.onSuccess { resultStr ->
+                    val parts = resultStr.split("|", limit = 4)
+                    val baseUrl = if (parts.size >= 2) parts[1] else resultStr
+                    val fileSizeBytes = parts.getOrNull(2)?.toLongOrNull() ?: 0L
+                    val encodedUploadedName = parts.getOrNull(3)?.takeIf { it.isNotBlank() } ?: encodedLocalName
+                    val url = if (localAttachmentType != "image" && !baseUrl.contains("#")) {
+                        val meta = buildList {
+                            if (fileSizeBytes > 0L) add("size=$fileSizeBytes")
+                            if (encodedUploadedName.isNotBlank()) add("name=$encodedUploadedName")
+                        }.joinToString("&")
+                        if (meta.isNotEmpty()) "$baseUrl#$meta" else baseUrl
+                    } else {
+                        baseUrl
+                    }
+                    
+                    // Preserve the local attachment type because Cloudinary /auto/upload
+                    // reports PDFs as resource_type="image".
+                    val prefix = when (localAttachmentType) {
+                        "video" -> "🎥 Video: "
+                        "image" -> "📷 Image: "
+                        else -> "📁 File: "
+                    }
+                    val finalText = prefix + url + (if (text.isNotBlank()) "\n\n$text" else "")
+                    
+                    val sendResult = repository.sendMessage(matchId, finalText)
+                    sendResult.onSuccess { message ->
+                        repository.deleteLocalMessage(tempId)
+                        repository.updateMatchLastMessage(matchId, message.text, message.timestamp)
+                    }.onFailure { error ->
+                        // Failed to insert to backend, so keep local and mark failed
+                        repository.insertLocalMessage(tempMsg.copy(status = MessageStatus.FAILED))
+                        _state.update { it.copy(error = error.message ?: "Failed to send attachment") }
+                    }
+                }.onFailure { error ->
+                    // Upload to cloudinary failed
+                    repository.insertLocalMessage(tempMsg.copy(status = MessageStatus.FAILED))
+                    _state.update { it.copy(error = error.message ?: "Failed to upload file") }
+                }
+            }
+            return
+        }
+
         if (text.isEmpty()) return
 
         viewModelScope.launch {
@@ -119,7 +237,117 @@ class ChatViewModel @Inject constructor(
 
     fun sendQuickPrompt(prompt: String) {
         viewModelScope.launch {
-            repository.sendMessage(matchId, prompt)
+            val result = repository.sendMessage(matchId, prompt)
+            result.onSuccess { message ->
+                repository.updateMatchLastMessage(matchId, message.text, message.timestamp)
+            }
+        }
+    }
+
+    fun retryMessage(message: Message) {
+        if (message.status != MessageStatus.FAILED) return
+        viewModelScope.launch {
+            val sendingCopy = message.copy(status = MessageStatus.SENDING)
+            repository.insertLocalMessage(sendingCopy)
+
+            val text = message.text
+            val prefix = when {
+                text.startsWith("📷 Image: ") -> "📷 Image: "
+                text.startsWith("🎥 Video: ") -> "🎥 Video: "
+                text.startsWith("📁 File: ") -> "📁 File: "
+                else -> null
+            }
+
+            if (prefix == null) {
+                // Retry plain text message
+                val sendResult = repository.sendMessage(matchId, text)
+                sendResult.onSuccess { sent ->
+                    repository.deleteLocalMessage(message.id)
+                    repository.updateMatchLastMessage(matchId, sent.text, sent.timestamp)
+                }.onFailure { error ->
+                    repository.insertLocalMessage(message.copy(status = MessageStatus.FAILED))
+                    _state.update { it.copy(error = error.message ?: "Failed to resend message") }
+                }
+                return@launch
+            }
+
+            val withoutPrefix = text.removePrefix(prefix)
+            val parts = withoutPrefix.split("\n\n", limit = 2)
+            val rawUrl = parts[0].trim()
+            val cleanUri = rawUrl.substringBefore('#').trim()
+            val caption = if (parts.size > 1) parts[1].trim() else ""
+
+            // If it already uploaded to http(s), skip re-uploading and just resend to backend.
+            if (cleanUri.startsWith("http://") || cleanUri.startsWith("https://")) {
+                val sendResult = repository.sendMessage(matchId, text)
+                sendResult.onSuccess { sent ->
+                    repository.deleteLocalMessage(message.id)
+                    repository.updateMatchLastMessage(matchId, sent.text, sent.timestamp)
+                }.onFailure { error ->
+                    repository.insertLocalMessage(message.copy(status = MessageStatus.FAILED))
+                    _state.update { it.copy(error = error.message ?: "Failed to resend attachment") }
+                }
+                return@launch
+            }
+
+            val localAttachmentType = when (prefix) {
+                "📷 Image: " -> "image"
+                "🎥 Video: " -> "video"
+                else -> "file"
+            }
+            val localDisplayName = runCatching { repository.getAttachmentDisplayName(cleanUri) }.getOrDefault("")
+            val encodedLocalName = android.net.Uri.encode(localDisplayName)
+
+            val uploadResult = repository.uploadFileToCloudinary(cleanUri)
+            uploadResult.onSuccess { resultStr ->
+                val resultParts = resultStr.split("|", limit = 4)
+                val baseUrl = if (resultParts.size >= 2) resultParts[1] else resultStr
+                val fileSizeBytes = resultParts.getOrNull(2)?.toLongOrNull() ?: 0L
+                val encodedUploadedName = resultParts.getOrNull(3)?.takeIf { it.isNotBlank() } ?: encodedLocalName
+                val finalUrl = if (localAttachmentType != "image" && !baseUrl.contains("#")) {
+                    val meta = buildList {
+                        if (fileSizeBytes > 0L) add("size=$fileSizeBytes")
+                        if (encodedUploadedName.isNotBlank()) add("name=$encodedUploadedName")
+                    }.joinToString("&")
+                    if (meta.isNotEmpty()) "$baseUrl#$meta" else baseUrl
+                } else {
+                    baseUrl
+                }
+                val finalText = prefix + finalUrl + (if (caption.isNotBlank()) "\n\n$caption" else "")
+                val sendResult = repository.sendMessage(matchId, finalText)
+                sendResult.onSuccess { sent ->
+                    repository.deleteLocalMessage(message.id)
+                    repository.updateMatchLastMessage(matchId, sent.text, sent.timestamp)
+                }.onFailure { error ->
+                    repository.insertLocalMessage(message.copy(status = MessageStatus.FAILED))
+                    _state.update { it.copy(error = error.message ?: "Failed to send attachment") }
+                }
+            }.onFailure { error ->
+                repository.insertLocalMessage(message.copy(status = MessageStatus.FAILED))
+                _state.update { it.copy(error = error.message ?: "Failed to upload file") }
+            }
+        }
+    }
+
+    fun deleteMessage(messageId: String, deleteForBoth: Boolean) {
+        viewModelScope.launch {
+            val result = repository.deleteMessage(matchId, messageId, deleteForBoth)
+            result.onSuccess {
+                _state.update { it.copy(actionMessage = if (deleteForBoth) "Message deleted for everyone" else "Message deleted for you") }
+            }.onFailure { error ->
+                _state.update { it.copy(error = error.message ?: "Failed to delete message") }
+            }
+        }
+    }
+
+    fun editMessage(messageId: String, newText: String) {
+        viewModelScope.launch {
+            val result = repository.editMessage(matchId, messageId, newText)
+            result.onSuccess {
+                _state.update { it.copy(actionMessage = "Message updated") }
+            }.onFailure { error ->
+                _state.update { it.copy(error = error.message ?: "Failed to update message") }
+            }
         }
     }
 
