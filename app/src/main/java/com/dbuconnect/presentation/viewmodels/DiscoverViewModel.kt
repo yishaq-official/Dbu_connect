@@ -151,9 +151,23 @@ internal fun buildDiscoverSections(
         filterSettings.intent.isNotBlank() ||
         filterSettings.yearRange != 1..5
 
-    if (isFilteredMode || ranked.size < 6) {
+    if (isFilteredMode) {
         return DiscoverSections(
             directoryStudents = ranked,
+            allMatchingStudents = ranked
+        )
+    }
+
+    if (ranked.size == 1) {
+        return DiscoverSections(
+            departmentHighlights = ranked,
+            allMatchingStudents = ranked
+        )
+    }
+
+    if (ranked.size == 2) {
+        return DiscoverSections(
+            gridHighlights = ranked,
             allMatchingStudents = ranked
         )
     }
@@ -174,7 +188,7 @@ internal fun buildDiscoverSections(
     val afterSpotlight = ranked.filterNot { it.userId in spotlightIds }
     val gridCount = when {
         afterSpotlight.size >= 6 -> 4
-        afterSpotlight.size >= 3 -> 2
+        afterSpotlight.size >= 2 -> 2
         else -> 0
     }
     val grid = afterSpotlight.take(gridCount)
