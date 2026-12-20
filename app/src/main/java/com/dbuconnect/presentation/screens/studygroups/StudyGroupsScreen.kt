@@ -122,6 +122,7 @@ fun StudyGroupsScreen(
     onBack: (() -> Unit)? = null,
     onNavigateToEditProfile: () -> Unit = {},
     onNavigateToCreateStudyGroup: (() -> Unit)? = null,
+    onOpenStudyGroupChat: (String) -> Unit = {},
     createdGroupMessage: String? = null,
     onClearCreatedGroupMessage: () -> Unit = {},
     viewModel: StudyGroupsViewModel = hiltViewModel()
@@ -190,6 +191,7 @@ fun StudyGroupsScreen(
             viewModel = viewModel,
             snackbarHostState = snackbarHostState,
             onNavigateToEditProfile = onNavigateToEditProfile,
+            onOpenStudyGroupChat = onOpenStudyGroupChat,
             createdGroupMessage = createdGroupMessage,
             onClearCreatedGroupMessage = onClearCreatedGroupMessage,
             modifier = Modifier.padding(paddingValues)
@@ -204,6 +206,7 @@ fun StudyGroupsContent(
     viewModel: StudyGroupsViewModel = hiltViewModel(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onNavigateToEditProfile: () -> Unit = {},
+    onOpenStudyGroupChat: (String) -> Unit = {},
     createdGroupMessage: String? = null,
     onClearCreatedGroupMessage: () -> Unit = {}
 ) {
@@ -489,7 +492,8 @@ fun StudyGroupsContent(
             onTransferOwnership = { member -> viewModel.transferOwnership(group.id, member) },
             onDeleteGroup = { viewModel.deleteGroup(group.id) },
             onToggleMembership = { viewModel.toggleMembership(group) },
-            onInviteClick = { viewModel.openInviteSheet(group) }
+            onInviteClick = { viewModel.openInviteSheet(group) },
+            onOpenDiscussion = { onOpenStudyGroupChat(group.id) }
         )
     }
 

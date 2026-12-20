@@ -185,7 +185,8 @@ fun filterNotificationsByPreferences(
         NotificationType.REQUEST_ACCEPTED,
         NotificationType.MUTUAL_LIKE -> prefs.requestAccepted
         NotificationType.EVENT_REMINDER,
-        NotificationType.STUDY_GROUP_INVITE -> prefs.eventsAndGroups
+        NotificationType.STUDY_GROUP_INVITE,
+        NotificationType.STUDY_GROUP_MENTION -> prefs.eventsAndGroups
         NotificationType.INCOMING_CALL,
         NotificationType.CALL_ACCEPTED,
         NotificationType.CALL_REJECTED -> true
@@ -206,6 +207,7 @@ enum class NotificationType {
     REQUEST_ACCEPTED,
     EVENT_REMINDER,
     STUDY_GROUP_INVITE,
+    STUDY_GROUP_MENTION,
     INCOMING_CALL,
     CALL_ACCEPTED,
     CALL_REJECTED
@@ -283,4 +285,30 @@ data class StudyGroupInviteCandidate(
     val isFriend: Boolean = false,
     val isAlreadyMember: Boolean = false,
     val hasPendingInvite: Boolean = false
+)
+
+private val MENTION_REGEX = Regex("@([a-zA-Z][a-zA-Z0-9_]{2,23})")
+
+fun extractMentions(text: String): List<String> =
+    MENTION_REGEX.findAll(text)
+        .map { it.groupValues[1].lowercase() }
+        .distinct()
+        .toList()
+
+@Entity(tableName = "study_group_messages")
+data class StudyGroupMessage(
+    @PrimaryKey val id: String,
+    val groupId: String,
+    val senderId: String,
+    val senderName: String,
+    val senderUsername: String = "",
+    val senderPhotoUrl: String = "",
+    val senderIsOwner: Boolean = false,
+    val text: String,
+    val replyToId: String? = null,
+    val replyToSenderName: String = "",
+    val replyToText: String = "",
+    val mentionedUsernames: List<String> = emptyList(),
+    val isPinned: Boolean = false,
+    val timestamp: Long = System.currentTimeMillis()
 )

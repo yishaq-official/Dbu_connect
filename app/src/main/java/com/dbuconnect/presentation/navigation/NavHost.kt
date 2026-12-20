@@ -278,6 +278,12 @@ fun DBUConnectNavHost(
                                     navController.navigate(Screen.Chat.createRoute(chatId))
                                 }
                             }
+                            NotificationType.STUDY_GROUP_MENTION -> {
+                                val groupId = notification.relatedId
+                                if (groupId.isNotBlank()) {
+                                    navController.navigate(Screen.StudyGroupChat.createRoute(groupId))
+                                }
+                            }
                             NotificationType.FRIEND_REQUEST -> {
                                 navController.navigate(Screen.Friends.route) {
                                     popUpTo(navController.graph.findStartDestination().id) {
@@ -339,6 +345,9 @@ fun DBUConnectNavHost(
                     onNavigateToCreateStudyGroup = {
                         navController.navigate(Screen.CreateStudyGroup.route)
                     },
+                    onOpenStudyGroupChat = { groupId ->
+                        navController.navigate(Screen.StudyGroupChat.createRoute(groupId))
+                    },
                     createdStudyGroupMessage = createdStudyGroupMessage,
                     onClearCreatedStudyGroupMessage = {
                         backStackEntry.savedStateHandle.remove<String>(KEY_CREATED_STUDY_GROUP_MESSAGE)
@@ -360,10 +369,22 @@ fun DBUConnectNavHost(
                     onNavigateToCreateStudyGroup = {
                         navController.navigate(Screen.CreateStudyGroup.route)
                     },
+                    onOpenStudyGroupChat = { groupId ->
+                        navController.navigate(Screen.StudyGroupChat.createRoute(groupId))
+                    },
                     createdGroupMessage = createdStudyGroupMessage,
                     onClearCreatedGroupMessage = {
                         backStackEntry.savedStateHandle.remove<String>(KEY_CREATED_STUDY_GROUP_MESSAGE)
                     }
+                )
+            }
+
+            composable(
+                route = Screen.StudyGroupChat.route,
+                arguments = listOf(navArgument("groupId") { type = NavType.StringType })
+            ) {
+                com.dbuconnect.presentation.screens.studygroups.StudyGroupChatScreen(
+                    onBack = { navController.popBackStack() }
                 )
             }
 

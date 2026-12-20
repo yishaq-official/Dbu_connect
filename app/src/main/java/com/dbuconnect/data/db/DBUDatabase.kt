@@ -17,9 +17,10 @@ import com.dbuconnect.data.models.*
         Notification::class,
         StudyGroup::class,
         StudyGroupInvite::class,
+        StudyGroupMessage::class,
         FriendRequest::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -32,6 +33,7 @@ abstract class DBUDatabase : RoomDatabase() {
     abstract fun notificationDao(): NotificationDao
     abstract fun studyGroupDao(): StudyGroupDao
     abstract fun studyGroupInviteDao(): StudyGroupInviteDao
+    abstract fun studyGroupMessageDao(): StudyGroupMessageDao
     abstract fun friendRequestDao(): FriendRequestDao
 
     companion object {
@@ -190,6 +192,29 @@ abstract class DBUDatabase : RoomDatabase() {
                         inviterPhotoUrl TEXT NOT NULL,
                         status TEXT NOT NULL,
                         createdAt INTEGER NOT NULL
+                    )"""
+                )
+            }
+        }
+
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS study_group_messages (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        groupId TEXT NOT NULL,
+                        senderId TEXT NOT NULL,
+                        senderName TEXT NOT NULL,
+                        senderUsername TEXT NOT NULL,
+                        senderPhotoUrl TEXT NOT NULL,
+                        senderIsOwner INTEGER NOT NULL,
+                        text TEXT NOT NULL,
+                        replyToId TEXT,
+                        replyToSenderName TEXT NOT NULL,
+                        replyToText TEXT NOT NULL,
+                        mentionedUsernames TEXT NOT NULL,
+                        isPinned INTEGER NOT NULL,
+                        timestamp INTEGER NOT NULL
                     )"""
                 )
             }

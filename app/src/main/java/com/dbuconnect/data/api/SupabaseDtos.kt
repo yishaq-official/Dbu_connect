@@ -15,6 +15,7 @@ import com.dbuconnect.data.models.StudyGroupInvite
 import com.dbuconnect.data.models.StudyGroupInviteCandidate
 import com.dbuconnect.data.models.StudyGroupInviteStatus
 import com.dbuconnect.data.models.StudyGroupMember
+import com.dbuconnect.data.models.StudyGroupMessage
 import com.dbuconnect.data.models.User
 import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.NotificationType
@@ -598,4 +599,51 @@ data class StudyGroupInviteDto(
             createdAt = createdAt
         )
     }
+}
+
+data class SendStudyGroupMessageRequest(
+    @SerializedName("target_group_id") val targetGroupId: String,
+    @SerializedName("message_text") val messageText: String,
+    @SerializedName("reply_to_message_id") val replyToMessageId: String? = null,
+    @SerializedName("mentioned_handles") val mentionedHandles: List<String> = emptyList()
+)
+
+data class PinStudyGroupMessageRequest(
+    @SerializedName("target_group_id") val targetGroupId: String,
+    @SerializedName("target_message_id") val targetMessageId: String,
+    val pinned: Boolean
+)
+
+data class StudyGroupMessageDto(
+    val id: String,
+    @SerializedName("group_id") val groupId: String,
+    @SerializedName("sender_id") val senderId: String,
+    @SerializedName("sender_name") val senderName: String = "",
+    @SerializedName("sender_username") val senderUsername: String = "",
+    @SerializedName("sender_photo_url") val senderPhotoUrl: String = "",
+    @SerializedName("sender_is_owner") val senderIsOwner: Boolean = false,
+    val text: String,
+    @SerializedName("reply_to_id") val replyToId: String? = null,
+    @SerializedName("reply_to_sender_name") val replyToSenderName: String = "",
+    @SerializedName("reply_to_text") val replyToText: String = "",
+    @SerializedName("mentioned_usernames") val mentionedUsernames: List<String> = emptyList(),
+    @SerializedName("is_pinned") val isPinned: Boolean = false,
+    val timestamp: Long = System.currentTimeMillis()
+) {
+    fun toStudyGroupMessage(): StudyGroupMessage = StudyGroupMessage(
+        id = id,
+        groupId = groupId,
+        senderId = senderId,
+        senderName = senderName,
+        senderUsername = senderUsername,
+        senderPhotoUrl = getValidPhotoUrl(senderPhotoUrl.takeIf { it.isNotBlank() }, senderId, senderName),
+        senderIsOwner = senderIsOwner,
+        text = text,
+        replyToId = replyToId,
+        replyToSenderName = replyToSenderName,
+        replyToText = replyToText,
+        mentionedUsernames = mentionedUsernames,
+        isPinned = isPinned,
+        timestamp = timestamp
+    )
 }

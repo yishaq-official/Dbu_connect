@@ -4,10 +4,12 @@ import com.dbuconnect.data.api.DBUApiService
 import com.dbuconnect.data.datastore.AppDataStore
 import com.dbuconnect.data.db.StudyGroupDao
 import com.dbuconnect.data.db.StudyGroupInviteDao
+import com.dbuconnect.data.db.StudyGroupMessageDao
 import com.dbuconnect.data.models.StudyGroup
 import com.dbuconnect.data.models.StudyGroupInvite
 import com.dbuconnect.data.models.StudyGroupInviteCandidate
 import com.dbuconnect.data.models.StudyGroupMember
+import com.dbuconnect.data.models.StudyGroupMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -76,7 +78,8 @@ class StudyGroupRepository @Inject constructor(
     private val api: DBUApiService,
     private val dataStore: AppDataStore,
     private val studyGroupDao: StudyGroupDao,
-    private val studyGroupInviteDao: StudyGroupInviteDao
+    private val studyGroupInviteDao: StudyGroupInviteDao,
+    private val studyGroupMessageDao: StudyGroupMessageDao
 ) {
     fun observeStudyGroups(
         department: String? = null,
@@ -201,6 +204,46 @@ class StudyGroupRepository @Inject constructor(
             if (accept) {
                 refreshStudyGroups()
             }
+        }
+        return result
+    }
+
+    fun observeStudyGroupMessages(groupId: String): Flow<List<StudyGroupMessage>> =
+        studyGroupMessageDao.observeMessages(groupId)
+
+    suspend fun refreshStudyGroupMessages(groupId: String): Result<List<StudyGroupMessage>> {
+        val result = api.getStudyGroupMessages(groupId)
+        result.onSuccess { messages ->
+            studyGroupMessageDao.deleteMessagesForGroup(groupId)
+            studyGroupMessageDao.insertMessages(messages)
+        }
+        return result
+    }
+
+    suspend fun sendStudyGroupMessage(
+        groupId: String,
+        text: String,
+        replyToId: String? = null,
+        mentionedUsernames: List<String> = emptyList()
+    ): Result<StudyGroupMessage> {
+        val result = api.sendStudyGroupMessage(groupId, text, replyToId, mentionedUsernames)
+        result.onSuccess { message ->
+            studyGroupMessageDao.insertMessage(message)
+        }
+        return result
+    }
+
+    suspend fun pinStudyGroupMessage(
+        groupId: String,
+        messageId: String,
+        pinned: Boolean
+    ): Result<StudyGroupMessage> {
+        val result = api.pinStudyGroupMessage(groupId, messageId, pinned)
+        result.onSuccess { updated ->
+            if (pinned) {
+                studyGroupMessageDao.clearPinnedForGroup(groupId)
+            }
+            studyGroupMessageDao.insertMessage(updated)
         }
         return result
     }

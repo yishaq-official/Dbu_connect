@@ -84,6 +84,7 @@ fun CampusHubScreen(
     onNavigateToEditProfile: () -> Unit = {},
     onEventClick: (String) -> Unit = {},
     onNavigateToCreateStudyGroup: (() -> Unit)? = null,
+    onOpenStudyGroupChat: (String) -> Unit = {},
     createdStudyGroupMessage: String? = null,
     onClearCreatedStudyGroupMessage: () -> Unit = {},
     initialTab: CampusHubTab = CampusHubTab.EVENTS,
@@ -153,6 +154,7 @@ fun CampusHubScreen(
                         viewModel = studyGroupsViewModel,
                         snackbarHostState = snackbarHostState,
                         onNavigateToEditProfile = onNavigateToEditProfile,
+                        onOpenStudyGroupChat = onOpenStudyGroupChat,
                         createdGroupMessage = createdStudyGroupMessage,
                         onClearCreatedGroupMessage = onClearCreatedStudyGroupMessage
                     )

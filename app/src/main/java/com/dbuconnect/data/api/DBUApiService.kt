@@ -51,4 +51,12 @@ interface DBUApiService {
     suspend fun sendStudyGroupInvite(groupId: String, targetUserId: String): Result<StudyGroupInvite>
     suspend fun getMyStudyGroupInvites(): Result<List<StudyGroupInvite>>
     suspend fun respondStudyGroupInvite(inviteId: String, accept: Boolean): Result<StudyGroupInvite>
+    suspend fun getStudyGroupMessages(groupId: String): Result<List<StudyGroupMessage>>
+    suspend fun sendStudyGroupMessage(
+        groupId: String,
+        text: String,
+        replyToId: String? = null,
+        mentionedUsernames: List<String> = emptyList()
+    ): Result<StudyGroupMessage>
+    suspend fun pinStudyGroupMessage(groupId: String, messageId: String, pinned: Boolean): Result<StudyGroupMessage>
 }

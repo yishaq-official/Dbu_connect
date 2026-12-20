@@ -199,6 +199,7 @@ private fun NotificationItem(
         NotificationType.REQUEST_ACCEPTED -> Triple(Icons.Filled.CheckCircle, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.EVENT_REMINDER -> Triple(Icons.Filled.Event, BrandPurple, Color(0xFFEDE9FE))
         NotificationType.STUDY_GROUP_INVITE -> Triple(Icons.Filled.Groups, PrimaryGreen, PrimaryGreenContainer)
+        NotificationType.STUDY_GROUP_MENTION -> Triple(Icons.Filled.AlternateEmail, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.INCOMING_CALL -> Triple(Icons.Filled.Videocam, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.CALL_ACCEPTED -> Triple(Icons.Filled.Check, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.CALL_REJECTED -> Triple(Icons.Filled.Close, StatusError, StatusError.copy(alpha = 0.15f))

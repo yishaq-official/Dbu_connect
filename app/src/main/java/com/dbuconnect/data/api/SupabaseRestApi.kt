@@ -172,4 +172,13 @@ interface SupabaseRestApi {
 
     @POST("rest/v1/rpc/respond_study_group_invite")
     suspend fun respondStudyGroupInvite(@Body request: RespondStudyGroupInviteRequest): List<StudyGroupInviteDto>
+
+    @POST("rest/v1/rpc/get_study_group_messages")
+    suspend fun getStudyGroupMessages(@Body request: StudyGroupActionRequest): List<StudyGroupMessageDto>
+
+    @POST("rest/v1/rpc/send_study_group_message")
+    suspend fun sendStudyGroupMessage(@Body request: SendStudyGroupMessageRequest): List<StudyGroupMessageDto>
+
+    @POST("rest/v1/rpc/pin_study_group_message")
+    suspend fun pinStudyGroupMessage(@Body request: PinStudyGroupMessageRequest): List<StudyGroupMessageDto>
 }

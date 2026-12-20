@@ -15,6 +15,7 @@ import com.dbuconnect.data.models.StudyGroup
 import com.dbuconnect.data.models.StudyGroupInvite
 import com.dbuconnect.data.models.StudyGroupInviteCandidate
 import com.dbuconnect.data.models.StudyGroupMember
+import com.dbuconnect.data.models.StudyGroupMessage
 import com.dbuconnect.data.models.User
 import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.NotificationType
@@ -635,6 +636,61 @@ class SupabaseApiService @Inject constructor(
                 )
             ).firstOrNull()?.toStudyGroupInvite()
                 ?: error("Could not respond to study group invite")
+        }
+    }
+
+    override suspend fun getStudyGroupMessages(groupId: String): Result<List<StudyGroupMessage>> {
+        val userId = dataStore.userId.first()
+        if (isDemoSession(userId)) {
+            return mockApiService.getStudyGroupMessages(groupId)
+        }
+        return runSupabaseCatching {
+            api.getStudyGroupMessages(StudyGroupActionRequest(targetGroupId = groupId))
+                .map { it.toStudyGroupMessage() }
+        }
+    }
+
+    override suspend fun sendStudyGroupMessage(
+        groupId: String,
+        text: String,
+        replyToId: String?,
+        mentionedUsernames: List<String>
+    ): Result<StudyGroupMessage> {
+        val userId = dataStore.userId.first()
+        if (isDemoSession(userId)) {
+            return mockApiService.sendStudyGroupMessage(groupId, text, replyToId, mentionedUsernames)
+        }
+        return runSupabaseCatching {
+            api.sendStudyGroupMessage(
+                SendStudyGroupMessageRequest(
+                    targetGroupId = groupId,
+                    messageText = text.trim(),
+                    replyToMessageId = replyToId,
+                    mentionedHandles = mentionedUsernames
+                )
+            ).firstOrNull()?.toStudyGroupMessage()
+                ?: error("Message could not be sent")
+        }
+    }
+
+    override suspend fun pinStudyGroupMessage(
+        groupId: String,
+        messageId: String,
+        pinned: Boolean
+    ): Result<StudyGroupMessage> {
+        val userId = dataStore.userId.first()
+        if (isDemoSession(userId)) {
+            return mockApiService.pinStudyGroupMessage(groupId, messageId, pinned)
+        }
+        return runSupabaseCatching {
+            api.pinStudyGroupMessage(
+                PinStudyGroupMessageRequest(
+                    targetGroupId = groupId,
+                    targetMessageId = messageId,
+                    pinned = pinned
+                )
+            ).firstOrNull()?.toStudyGroupMessage()
+                ?: error("Could not update pinned message")
         }
     }
 

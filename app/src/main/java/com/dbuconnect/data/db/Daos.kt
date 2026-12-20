@@ -228,3 +228,27 @@ interface StudyGroupInviteDao {
     @Query("DELETE FROM study_group_invites")
     suspend fun deleteAll()
 }
+
+@Dao
+interface StudyGroupMessageDao {
+    @Query("SELECT * FROM study_group_messages WHERE groupId = :groupId ORDER BY timestamp ASC")
+    fun observeMessages(groupId: String): Flow<List<StudyGroupMessage>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMessage(message: StudyGroupMessage)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMessages(messages: List<StudyGroupMessage>)
+
+    @Query("DELETE FROM study_group_messages WHERE groupId = :groupId")
+    suspend fun deleteMessagesForGroup(groupId: String)
+
+    @Query("UPDATE study_group_messages SET isPinned = 0 WHERE groupId = :groupId")
+    suspend fun clearPinnedForGroup(groupId: String)
+
+    @Query("UPDATE study_group_messages SET isPinned = :pinned WHERE id = :messageId")
+    suspend fun setPinned(messageId: String, pinned: Boolean)
+
+    @Query("DELETE FROM study_group_messages")
+    suspend fun deleteAll()
+}

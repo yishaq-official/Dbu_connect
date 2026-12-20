@@ -1072,6 +1072,104 @@ class MockApiService @Inject constructor() : DBUApiService {
         return Result.success(updatedInvite)
     }
 
+    private val mockGroupMessagesByGroup = mutableMapOf(
+        "sg_1" to mutableListOf(
+            StudyGroupMessage(
+                id = "sgm_1",
+                groupId = "sg_1",
+                senderId = "current_user",
+                senderName = "Dani M.",
+                senderUsername = "dani_m",
+                senderIsOwner = true,
+                text = "Welcome! Please review Lecture 5 (Trees & Graphs) before Wednesday's session.",
+                isPinned = true,
+                timestamp = System.currentTimeMillis() - 7_200_000L
+            ),
+            StudyGroupMessage(
+                id = "sgm_2",
+                groupId = "sg_1",
+                senderId = "user_2",
+                senderName = "Hanna Tadesse",
+                senderUsername = "hanna_t",
+                senderPhotoUrl = "https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=500",
+                text = "@dani_m should we also cover Dijkstra's algorithm on the whiteboard?",
+                mentionedUsernames = listOf("dani_m"),
+                timestamp = System.currentTimeMillis() - 3_600_000L
+            ),
+            StudyGroupMessage(
+                id = "sgm_3",
+                groupId = "sg_1",
+                senderId = "current_user",
+                senderName = "Dani M.",
+                senderUsername = "dani_m",
+                senderIsOwner = true,
+                text = "Yes! Bring two practice problems from the past exam PDF.",
+                replyToId = "sgm_2",
+                replyToSenderName = "Hanna Tadesse",
+                replyToText = "@dani_m should we also cover Dijkstra's algorithm on the whiteboard?",
+                timestamp = System.currentTimeMillis() - 1_800_000L
+            )
+        )
+    )
+
+    override suspend fun getStudyGroupMessages(groupId: String): Result<List<StudyGroupMessage>> {
+        delay(200)
+        return Result.success(
+            mockGroupMessagesByGroup[groupId]?.sortedBy { it.timestamp }.orEmpty()
+        )
+    }
+
+    override suspend fun sendStudyGroupMessage(
+        groupId: String,
+        text: String,
+        replyToId: String?,
+        mentionedUsernames: List<String>
+    ): Result<StudyGroupMessage> {
+        delay(200)
+        val group = mockStudyGroups.find { it.id == groupId }
+            ?: return Result.failure(Exception("Study group not found"))
+        val list = mockGroupMessagesByGroup.getOrPut(groupId) { mutableListOf() }
+        val replyTarget = replyToId?.let { id -> list.find { it.id == id } }
+        val message = StudyGroupMessage(
+            id = "sgm_${System.currentTimeMillis()}",
+            groupId = groupId,
+            senderId = "current_user",
+            senderName = "Dani M.",
+            senderUsername = "dani_m",
+            senderIsOwner = group.creatorId == "current_user",
+            text = text.trim(),
+            replyToId = replyTarget?.id,
+            replyToSenderName = replyTarget?.senderName.orEmpty(),
+            replyToText = replyTarget?.text.orEmpty(),
+            mentionedUsernames = mentionedUsernames,
+            timestamp = System.currentTimeMillis()
+        )
+        list.add(message)
+        return Result.success(message)
+    }
+
+    override suspend fun pinStudyGroupMessage(
+        groupId: String,
+        messageId: String,
+        pinned: Boolean
+    ): Result<StudyGroupMessage> {
+        delay(150)
+        val list = mockGroupMessagesByGroup[groupId]
+            ?: return Result.failure(Exception("No messages found"))
+        val index = list.indexOfFirst { it.id == messageId }
+        if (index == -1) return Result.failure(Exception("Message not found"))
+        if (pinned) {
+            for (i in list.indices) {
+                if (list[i].isPinned) {
+                    list[i] = list[i].copy(isPinned = false)
+                }
+            }
+        }
+        val updated = list[index].copy(isPinned = pinned)
+        list[index] = updated
+        return Result.success(updated)
+    }
+
     private suspend fun updateMockStudyGroupMembership(groupId: String, join: Boolean): Result<StudyGroup> {
         delay(350)
         val index = mockStudyGroups.indexOfFirst { it.id == groupId }

@@ -18,6 +18,7 @@ import com.dbuconnect.data.models.StudyGroup
 import com.dbuconnect.data.models.StudyGroupInvite
 import com.dbuconnect.data.models.StudyGroupInviteCandidate
 import com.dbuconnect.data.models.StudyGroupMember
+import com.dbuconnect.data.models.StudyGroupMessage
 import com.dbuconnect.data.models.User
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,6 +106,9 @@ class StudyGroupRepositoryTest {
         override suspend fun sendStudyGroupInvite(groupId: String, targetUserId: String): Result<StudyGroupInvite> = error("Unused")
         override suspend fun getMyStudyGroupInvites(): Result<List<StudyGroupInvite>> = error("Unused")
         override suspend fun respondStudyGroupInvite(inviteId: String, accept: Boolean): Result<StudyGroupInvite> = error("Unused")
+        override suspend fun getStudyGroupMessages(groupId: String): Result<List<StudyGroupMessage>> = error("Unused")
+        override suspend fun sendStudyGroupMessage(groupId: String, text: String, replyToId: String?, mentionedUsernames: List<String>): Result<StudyGroupMessage> = error("Unused")
+        override suspend fun pinStudyGroupMessage(groupId: String, messageId: String, pinned: Boolean): Result<StudyGroupMessage> = error("Unused")
 
         override suspend fun login(email: String, password: String): Result<User> = error("Unused")
         override suspend fun signUp(name: String, email: String, phone: String, password: String): Result<User> = error("Unused")

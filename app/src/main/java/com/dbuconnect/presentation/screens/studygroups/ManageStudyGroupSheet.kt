@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.PersonAdd
@@ -110,7 +111,8 @@ fun ManageStudyGroupSheet(
     onTransferOwnership: (StudyGroupMember) -> Unit,
     onDeleteGroup: () -> Unit,
     onToggleMembership: () -> Unit,
-    onInviteClick: (() -> Unit)? = null
+    onInviteClick: (() -> Unit)? = null,
+    onOpenDiscussion: (() -> Unit)? = null
 ) {
     val isOwner = currentUserId.isNotBlank() && group.creatorId == currentUserId
     val isDark = isAppInDarkTheme
@@ -308,6 +310,35 @@ fun ManageStudyGroupSheet(
 
             if (!isOwner || selectedSection == ManageSheetSection.MEMBERS) {
                 // Schedule & Description Summary
+                if ((isOwner || group.isJoined) && onOpenDiscussion != null) {
+                    Button(
+                        onClick = {
+                            onDismiss()
+                            onOpenDiscussion()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PrimaryGreen,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Forum,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Open Group Discussion",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
                 DbuCard(contentPadding = PaddingValues(14.dp)) {
                     if (group.description.isNotBlank()) {
                         Text(
