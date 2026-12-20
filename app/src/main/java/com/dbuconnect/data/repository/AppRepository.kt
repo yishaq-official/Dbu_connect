@@ -388,7 +388,15 @@ class AppRepository @Inject constructor(
         // Clear locally first for instant UI response
         matchDao.clearUnreadCount(chatId)
         messageDao.markMessagesAsRead(chatId, currentUserId)
-        
+
+        // Also clear unread NEW_MESSAGE notifications for this chat so both tab & bubble update
+        notificationDao.getAllNotifications()
+            .filter { !it.isRead && it.type == NotificationType.NEW_MESSAGE && it.relatedId == chatId }
+            .forEach { notification ->
+                notificationDao.markAsRead(notification.id)
+                api.markNotificationAsReadRemote(notification.id)
+            }
+
         // Sync with remote server asynchronously
         return api.markMessagesAsRead(chatId, currentUserId)
     }

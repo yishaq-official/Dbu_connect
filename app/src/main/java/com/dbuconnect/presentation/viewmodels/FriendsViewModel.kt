@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.dbuconnect.data.models.FriendRequest
 import com.dbuconnect.data.models.FriendRequestStatus
 import com.dbuconnect.data.models.Match
+import com.dbuconnect.data.models.NotificationType
 import com.dbuconnect.data.repository.AppRepository
 import com.dbuconnect.presentation.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -44,20 +45,46 @@ class FriendsViewModel @Inject constructor(
     private val rawChats: StateFlow<List<Match>> = repository.observeChats()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val newFriends: StateFlow<List<Match>> = combine(rawNewFriends, _searchQuery) { list, query ->
+    private val unreadMessageCountsByChatId: StateFlow<Map<String, Int>> = repository
+        .observeNotifications()
+        .map { notifications ->
+            notifications
+                .filter { !it.isRead && it.type == NotificationType.NEW_MESSAGE && it.relatedId.isNotBlank() }
+                .groupingBy { it.relatedId }
+                .eachCount()
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val newFriends: StateFlow<List<Match>> = combine(
+        rawNewFriends,
+        _searchQuery,
+        unreadMessageCountsByChatId
+    ) { list, query, notifCounts ->
         val trimmed = query.trim()
-        if (trimmed.isEmpty()) list else list.filter { it.userName.contains(trimmed, ignoreCase = true) }
+        val filtered = if (trimmed.isEmpty()) list else list.filter { it.userName.contains(trimmed, ignoreCase = true) }
+        filtered.map { match ->
+            val mergedUnread = maxOf(match.unreadCount, notifCounts[match.id] ?: 0)
+            if (mergedUnread != match.unreadCount) match.copy(unreadCount = mergedUnread) else match
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val chats: StateFlow<List<Match>> = combine(rawChats, _searchQuery) { list, query ->
+    val chats: StateFlow<List<Match>> = combine(
+        rawChats,
+        _searchQuery,
+        unreadMessageCountsByChatId
+    ) { list, query, notifCounts ->
         val trimmed = query.trim()
-        if (trimmed.isEmpty()) {
+        val filtered = if (trimmed.isEmpty()) {
             list
         } else {
             list.filter {
                 it.userName.contains(trimmed, ignoreCase = true) ||
                     (it.lastMessage?.contains(trimmed, ignoreCase = true) == true)
             }
+        }
+        filtered.map { match ->
+            val mergedUnread = maxOf(match.unreadCount, notifCounts[match.id] ?: 0)
+            if (mergedUnread != match.unreadCount) match.copy(unreadCount = mergedUnread) else match
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -92,6 +119,7 @@ class FriendsViewModel @Inject constructor(
                 }
                 val matchesResult = repository.refreshMatches()
                 repository.refreshFriendRequests()
+                repository.refreshNotifications()
                 matchesResult.onSuccess {
                     _uiState.value = UiState.Success(Unit)
                 }.onFailure { error ->
@@ -109,6 +137,7 @@ class FriendsViewModel @Inject constructor(
         viewModelScope.launch {
             val matchesResult = repository.refreshMatches()
             repository.refreshFriendRequests()
+            repository.refreshNotifications()
             matchesResult.onSuccess {
                 _uiState.value = UiState.Success(Unit)
             }

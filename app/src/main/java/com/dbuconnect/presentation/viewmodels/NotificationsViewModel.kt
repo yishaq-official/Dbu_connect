@@ -19,6 +19,7 @@ class NotificationsViewModel @Inject constructor(
 ) : ViewModel() {
 
     val notifications: StateFlow<List<Notification>> = repository.observeNotifications()
+        .map { list -> list.filter { !it.isRead } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val unreadCount: StateFlow<Int> = repository.observeUnreadNotificationCount()

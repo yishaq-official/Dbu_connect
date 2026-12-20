@@ -501,6 +501,23 @@ private fun NewFriendAvatarItem(
                         .align(Alignment.BottomEnd)
                 )
             }
+            if (friend.unreadCount > 0) {
+                Surface(
+                    shape = CircleShape,
+                    color = AccentPink,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .border(2.dp, BackgroundWhite, CircleShape)
+                ) {
+                    Text(
+                        text = if (friend.unreadCount > 99) "99+" else "${friend.unreadCount}",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
