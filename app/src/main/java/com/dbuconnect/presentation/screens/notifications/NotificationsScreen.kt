@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -46,6 +48,8 @@ fun NotificationsScreen(
     val activePendingRequestIds by viewModel.activePendingRequestIds.collectAsState()
     val pendingNotificationIds by viewModel.pendingNotificationIds.collectAsState()
     val actionFeedback by viewModel.actionFeedback.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val pullRefreshState = rememberPullToRefreshState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(actionFeedback) {
@@ -139,31 +143,36 @@ fun NotificationsScreen(
                 )
             }
         } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentPadding = PaddingValues(vertical = 4.dp)
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = { viewModel.refresh() },
+                state = pullRefreshState,
+                modifier = Modifier.padding(paddingValues).fillMaxSize()
             ) {
-                items(notifications, key = { it.id }) { notification ->
-                    val showRequestActions =
-                        notification.type == NotificationType.FRIEND_REQUEST &&
-                            notification.relatedId in activePendingRequestIds
-                    NotificationItem(
-                        notification = notification,
-                        showRequestActions = showRequestActions,
-                        isActionPending = notification.id in pendingNotificationIds,
-                        onAcceptRequest = {
-                            viewModel.respondToFriendRequestNotification(notification, accept = true)
-                        },
-                        onDeclineRequest = {
-                            viewModel.respondToFriendRequestNotification(notification, accept = false)
-                        },
-                        onClick = {
-                            viewModel.markAsRead(notification.id)
-                            onNotificationClick(notification)
-                        }
-                    )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    items(notifications, key = { it.id }) { notification ->
+                        val showRequestActions =
+                            notification.type == NotificationType.FRIEND_REQUEST &&
+                                notification.relatedId in activePendingRequestIds
+                        NotificationItem(
+                            notification = notification,
+                            showRequestActions = showRequestActions,
+                            isActionPending = notification.id in pendingNotificationIds,
+                            onAcceptRequest = {
+                                viewModel.respondToFriendRequestNotification(notification, accept = true)
+                            },
+                            onDeclineRequest = {
+                                viewModel.respondToFriendRequestNotification(notification, accept = false)
+                            },
+                            onClick = {
+                                viewModel.markAsRead(notification.id)
+                                onNotificationClick(notification)
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -186,9 +195,6 @@ private fun NotificationItem(
         NotificationType.FRIEND_REQUEST -> Triple(Icons.Filled.PersonAdd, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.REQUEST_ACCEPTED -> Triple(Icons.Filled.CheckCircle, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.EVENT_REMINDER -> Triple(Icons.Filled.Event, BrandPurple, Color(0xFFEDE9FE))
-        NotificationType.INCOMING_CALL -> Triple(Icons.Filled.Videocam, PrimaryGreen, PrimaryGreenContainer)
-        NotificationType.CALL_ACCEPTED -> Triple(Icons.Filled.Check, PrimaryGreen, PrimaryGreenContainer)
-        NotificationType.CALL_REJECTED -> Triple(Icons.Filled.Close, StatusError, StatusError.copy(alpha = 0.15f))
     }
 
     Row(

@@ -72,6 +72,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.dbuconnect.data.models.FriendRequest
@@ -121,6 +123,7 @@ fun FriendsScreen(
     notificationsViewModel: NotificationsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
     val newFriends by viewModel.newFriends.collectAsState()
     val chats by viewModel.chats.collectAsState()
     val incomingRequests by viewModel.incomingRequests.collectAsState()
@@ -133,6 +136,7 @@ fun FriendsScreen(
 
     var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val pullRefreshState = rememberPullToRefreshState()
 
     LaunchedEffect(feedback) {
         val message = feedback ?: return@LaunchedEffect
@@ -255,31 +259,45 @@ fun FriendsScreen(
     ) { paddingValues ->
         when (selectedTab) {
             FriendsTab.FRIENDS -> {
-                FriendsConnectionsBody(
-                    uiState = uiState,
-                    newFriends = newFriends,
-                    chats = chats,
-                    searchQuery = searchQuery,
-                    pendingIncomingCount = pendingIncomingCount,
-                    onSearchQueryChange = viewModel::updateSearchQuery,
-                    onChatClick = onChatClick,
-                    onDiscoverClick = onDiscoverClick,
-                    onViewRequests = { selectedTab = FriendsTab.REQUESTS },
-                    modifier = Modifier.padding(paddingValues)
-                )
+                PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = { viewModel.refreshNow() },
+                    state = pullRefreshState,
+                    modifier = Modifier.padding(paddingValues).fillMaxSize()
+                ) {
+                    FriendsConnectionsBody(
+                        uiState = uiState,
+                        newFriends = newFriends,
+                        chats = chats,
+                        searchQuery = searchQuery,
+                        pendingIncomingCount = pendingIncomingCount,
+                        onSearchQueryChange = viewModel::updateSearchQuery,
+                        onChatClick = onChatClick,
+                        onDiscoverClick = onDiscoverClick,
+                        onViewRequests = { selectedTab = FriendsTab.REQUESTS },
+                        modifier = Modifier
+                    )
+                }
             }
 
             FriendsTab.REQUESTS -> {
-                FriendRequestsBody(
-                    incomingRequests = incomingRequests,
-                    sentRequests = sentRequests,
-                    pendingRequestIds = pendingRequestIds,
-                    onAccept = viewModel::acceptRequest,
-                    onDecline = viewModel::declineRequest,
-                    onCancelSent = viewModel::cancelSentRequest,
-                    onDiscoverClick = onDiscoverClick,
-                    modifier = Modifier.padding(paddingValues)
-                )
+                PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = { viewModel.refreshNow() },
+                    state = pullRefreshState,
+                    modifier = Modifier.padding(paddingValues).fillMaxSize()
+                ) {
+                    FriendRequestsBody(
+                        incomingRequests = incomingRequests,
+                        sentRequests = sentRequests,
+                        pendingRequestIds = pendingRequestIds,
+                        onAccept = viewModel::acceptRequest,
+                        onDecline = viewModel::declineRequest,
+                        onCancelSent = viewModel::cancelSentRequest,
+                        onDiscoverClick = onDiscoverClick,
+                        modifier = Modifier
+                    )
+                }
             }
         }
     }
@@ -611,7 +629,7 @@ private fun FriendChatRow(
                 )
                 if (friend.lastMessage != null) {
                     Text(
-                        text = friend.lastMessage,
+                        text = formatLastMessagePreview(friend.lastMessage),
                         fontSize = 14.sp,
                         color = TextSecondary,
                         maxLines = 1,
@@ -813,6 +831,54 @@ private fun SentFriendRequestCard(
                     Text("Cancel", fontSize = 13.sp, color = TextSecondary)
                 }
             }
+        }
+    }
+}
+
+private fun formatLastMessagePreview(raw: String): String {
+    val trimmed = raw.trim()
+    val withoutReply = if (trimmed.startsWith("Replying to:\n\"")) {
+        trimmed.substringAfter("\"\n\n", trimmed).trim()
+    } else {
+        trimmed
+    }
+
+    val prefix = when {
+        withoutReply.startsWith("📷 Image: ") -> "📷 Image: "
+        withoutReply.startsWith("🎥 Video: ") -> "🎥 Video: "
+        withoutReply.startsWith("📁 File: ") -> "📁 File: "
+        else -> return withoutReply
+    }
+
+    val parts = withoutReply.removePrefix(prefix).split("\n\n", limit = 2)
+    val rawUrl = parts[0].trim()
+    val caption = if (parts.size > 1) parts[1].trim() else ""
+    val cleanPath = android.net.Uri.parse(rawUrl.substringBefore('#')).path.orEmpty()
+    val ext = cleanPath.substringAfterLast('.', "").lowercase()
+    val docExts = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "rtf", "zip", "rar", "7z", "apk", "json", "xml")
+    val isDocUrl = ext in docExts
+
+    val fragment = rawUrl.substringAfter('#', "")
+    val embeddedName = fragment.split('&')
+        .firstOrNull { it.startsWith("name=") }
+        ?.removePrefix("name=")
+        ?.let { runCatching { android.net.Uri.decode(it) }.getOrDefault(it) }
+        ?.trim()
+        .orEmpty()
+
+    return when {
+        prefix == "🎥 Video: " -> {
+            if (caption.isNotBlank()) "🎥 $caption"
+            else if (embeddedName.isNotBlank()) "🎥 $embeddedName"
+            else "🎥 Video"
+        }
+        prefix == "📁 File: " || isDocUrl -> {
+            if (embeddedName.isNotBlank()) "📄 $embeddedName"
+            else if (caption.isNotBlank()) "📄 $caption"
+            else "📄 Document"
+        }
+        else -> {
+            if (caption.isNotBlank()) "📷 $caption" else "📷 Photo"
         }
     }
 }

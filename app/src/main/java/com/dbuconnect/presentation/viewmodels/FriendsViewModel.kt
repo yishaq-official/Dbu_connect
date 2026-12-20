@@ -29,6 +29,9 @@ class FriendsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<UiState<Unit>>(UiState.Loading)
     val uiState: StateFlow<UiState<Unit>> = _uiState.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
@@ -106,11 +109,17 @@ class FriendsViewModel @Inject constructor(
     }
 
     fun refreshNow() {
+        if (_isRefreshing.value) return
         viewModelScope.launch {
-            val matchesResult = repository.refreshMatches()
-            repository.refreshFriendRequests()
-            matchesResult.onSuccess {
-                _uiState.value = UiState.Success(Unit)
+            _isRefreshing.value = true
+            try {
+                val matchesResult = repository.refreshMatches()
+                repository.refreshFriendRequests()
+                matchesResult.onSuccess {
+                    _uiState.value = UiState.Success(Unit)
+                }
+            } finally {
+                _isRefreshing.value = false
             }
         }
     }
