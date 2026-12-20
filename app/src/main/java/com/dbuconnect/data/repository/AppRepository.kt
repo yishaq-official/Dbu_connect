@@ -1,7 +1,12 @@
 package com.dbuconnect.data.repository
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
+import java.io.ByteArrayOutputStream
 import com.dbuconnect.data.api.DBUApiService
 import com.dbuconnect.data.api.SupabaseConfig
 import com.dbuconnect.data.datastore.AppDataStore
@@ -19,6 +24,18 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
+import okio.source
+import org.json.JSONObject
+import java.net.SocketTimeoutException
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -225,6 +242,206 @@ class AppRepository @Inject constructor(
 
     suspend fun getBlockedUsers(): Result<List<BlockedUser>> = api.getBlockedUsers()
 
+    private val cloudinaryClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(180, TimeUnit.SECONDS)
+            .readTimeout(180, TimeUnit.SECONDS)
+            .callTimeout(300, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    private fun streamUriRequestBody(uri: Uri, contentType: MediaType?, knownLength: Long): RequestBody {
+        return object : RequestBody() {
+            override fun contentType(): MediaType? = contentType
+            override fun contentLength(): Long = if (knownLength > 0L) knownLength else -1L
+            override fun writeTo(sink: BufferedSink) {
+                val inputStream = context.contentResolver.openInputStream(uri)
+                    ?: error("Could not read selected file")
+                inputStream.source().use { source ->
+                    sink.writeAll(source)
+                }
+            }
+        }
+    }
+
+    private fun compressImageIfNeeded(bytes: ByteArray, mimeType: String, fileName: String): Triple<ByteArray, String, String> {
+        if (!mimeType.startsWith("image/", ignoreCase = true) || mimeType.equals("image/gif", ignoreCase = true)) {
+            return Triple(bytes, mimeType, fileName)
+        }
+        // Only compress images larger than 500 KB so small images stay untouched.
+        if (bytes.size <= 500 * 1024) {
+            return Triple(bytes, mimeType, fileName)
+        }
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            val maxDim = 1600
+            var sampleSize = 1
+            while (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim) {
+                sampleSize *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+                ?: return Triple(bytes, mimeType, fileName)
+            val out = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 82, out)
+            bitmap.recycle()
+            val compressed = out.toByteArray()
+            if (compressed.isNotEmpty() && compressed.size < bytes.size) {
+                val baseName = fileName.substringBeforeLast('.').ifBlank { "image_${System.currentTimeMillis()}" }
+                Triple(compressed, "image/jpeg", "$baseName.jpg")
+            } else {
+                Triple(bytes, mimeType, fileName)
+            }
+        }.getOrDefault(Triple(bytes, mimeType, fileName))
+    }
+
+    private fun resolveDisplayNameAndMime(uri: Uri): Pair<String, String> {
+        val resolver = context.contentResolver
+        val mimeType = resolver.getType(uri)?.takeIf { it.isNotBlank() } ?: "application/octet-stream"
+        var displayName: String? = null
+        runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) {
+                        displayName = cursor.getString(idx)
+                    }
+                }
+            }
+        }
+        val safeName = displayName?.takeIf { it.isNotBlank() } ?: run {
+            val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
+            if (!ext.isNullOrBlank()) "upload_${System.currentTimeMillis()}.$ext" else "upload_${System.currentTimeMillis()}"
+        }
+        return safeName to mimeType
+    }
+
+    fun getAttachmentDisplayName(uriString: String): String {
+        val uri = Uri.parse(uriString)
+        return resolveDisplayNameAndMime(uri).first
+    }
+
+    fun getAttachmentType(uriString: String): String {
+        val uri = Uri.parse(uriString)
+        val mime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+        return when {
+            mime.startsWith("image/") -> "image"
+            mime.startsWith("video/") -> "video"
+            uriString.contains(".jpg", ignoreCase = true) ||
+                uriString.contains(".jpeg", ignoreCase = true) ||
+                uriString.contains(".png", ignoreCase = true) ||
+                uriString.contains(".webp", ignoreCase = true) ||
+                uriString.contains(".gif", ignoreCase = true) -> "image"
+            uriString.contains(".mp4", ignoreCase = true) ||
+                uriString.contains(".mov", ignoreCase = true) ||
+                uriString.contains(".mkv", ignoreCase = true) -> "video"
+            else -> "file"
+        }
+    }
+
+    suspend fun uploadFileToCloudinary(uriString: String, presetName: String = "dbu_chat_uploads"): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val uri = Uri.parse(uriString)
+            val attachmentType = getAttachmentType(uriString)
+            val (fileName, mimeType) = resolveDisplayNameAndMime(uri)
+            val maxBytes = if (attachmentType == "video") 50L * 1024L * 1024L else 25L * 1024L * 1024L
+            val limitLabel = if (attachmentType == "video") "50 MB" else "25 MB"
+
+            // Read reported size from ContentResolver without loading the whole file into memory.
+            var reportedSize = -1L
+            runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                            reportedSize = cursor.getLong(sizeIdx)
+                        }
+                    }
+                }
+            }
+            if (reportedSize == 0L) {
+                error("Selected file is empty")
+            }
+            if (reportedSize > maxBytes) {
+                error("File exceeds the $limitLabel limit")
+            }
+
+            // Compress images in memory; stream videos and documents directly to avoid OOM.
+            val uploadFileName: String
+            val uploadMime: String
+            val uploadSizeHint: Long
+            val fileBody: RequestBody
+            if (attachmentType == "image") {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Could not read selected image")
+                if (bytes.isEmpty()) error("Selected image is empty")
+                if (bytes.size.toLong() > maxBytes) error("File exceeds the $limitLabel limit")
+                val (compressedBytes, compressedMime, compressedName) = compressImageIfNeeded(bytes, mimeType, fileName)
+                uploadFileName = compressedName
+                uploadMime = compressedMime
+                uploadSizeHint = compressedBytes.size.toLong()
+                val mediaType = uploadMime.toMediaTypeOrNull() ?: "image/jpeg".toMediaTypeOrNull()
+                fileBody = compressedBytes.toRequestBody(mediaType)
+            } else {
+                uploadFileName = fileName
+                uploadMime = mimeType
+                uploadSizeHint = reportedSize
+                val mediaType = uploadMime.toMediaTypeOrNull() ?: "application/octet-stream".toMediaTypeOrNull()
+                fileBody = streamUriRequestBody(uri, mediaType, reportedSize)
+            }
+
+            // Route documents (PDF, DOC, ZIP, etc.) to /raw/upload so Cloudinary does not
+            // treat PDFs as images (which free accounts often block from delivery with 401).
+            val resourcePath = when (attachmentType) {
+                "image" -> "image"
+                "video" -> "video"
+                else -> "raw"
+            }
+
+            val requestBody = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("upload_preset", presetName)
+                .addFormDataPart("file", uploadFileName, fileBody)
+                .build()
+
+            val request = Request.Builder()
+                .url("https://api.cloudinary.com/v1_1/de8l6dhzb/$resourcePath/upload")
+                .post(requestBody)
+                .build()
+
+            try {
+                cloudinaryClient.newCall(request).execute().use { response ->
+                    val responseBody = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        val detail = runCatching {
+                            JSONObject(responseBody).optJSONObject("error")?.optString("message")
+                        }.getOrNull().orEmpty()
+                        val suffix = if (detail.isNotBlank()) ": $detail" else ""
+                        error("Upload failed (${response.code})$suffix")
+                    }
+                    if (responseBody.isBlank()) {
+                        error("Empty response from upload server")
+                    }
+                    val jsonObject = JSONObject(responseBody)
+                    val secureUrl = jsonObject.optString("secure_url")
+                    if (secureUrl.isBlank()) {
+                        error("Upload response did not include a file URL")
+                    }
+                    val resourceType = jsonObject.optString("resource_type", resourcePath)
+                    val uploadedSize = jsonObject.optLong("bytes", uploadSizeHint.coerceAtLeast(0L))
+                        .takeIf { it > 0L } ?: uploadSizeHint.coerceAtLeast(0L)
+                    val encodedName = Uri.encode(uploadFileName)
+                    "$resourceType|$secureUrl|$uploadedSize|$encodedName"
+                }
+            } catch (_: SocketTimeoutException) {
+                error("Upload timed out. Check your internet connection and try again.")
+            }
+        }
+    }
+
     suspend fun unblockUser(userId: String): Result<Unit> {
         val result = api.unblockUser(userId)
         result.onSuccess {
@@ -274,8 +491,28 @@ class AppRepository @Inject constructor(
     suspend fun refreshMessages(chatId: String): Result<List<Message>> {
         val result = api.getMessages(chatId)
         result.onSuccess { messages ->
-            messageDao.deleteMessagesForChat(chatId)
-            messageDao.insertMessages(messages)
+            val deletedIds = dataStore.deletedMessageIds.first()
+            val existing = messageDao.getAllMessagesForChatSync(chatId)
+            val existingById = existing.associateBy { it.id }
+            val pendingLocal = existing.filter { msg ->
+                msg.id.startsWith("temp_") &&
+                    (msg.status == MessageStatus.SENDING || msg.status == MessageStatus.FAILED) &&
+                    msg.id !in deletedIds
+            }
+            val visibleRemote = messages.filterNot { it.id in deletedIds }
+            val desired = visibleRemote + pendingLocal
+            val desiredIds = desired.map { it.id }.toSet()
+
+            // Diff-based sync prevents Room from emitting an empty list during polling,
+            // eliminating the visible flicker every 3 seconds.
+            val toUpsert = desired.filter { msg -> existingById[msg.id] != msg }
+            if (toUpsert.isNotEmpty()) {
+                messageDao.insertMessages(toUpsert)
+            }
+            val toDeleteIds = existing.map { it.id }.filter { it !in desiredIds }
+            for (staleId in toDeleteIds) {
+                messageDao.deleteMessageById(staleId)
+            }
         }
         return result
     }
@@ -293,6 +530,36 @@ class AppRepository @Inject constructor(
     // Issue #15: update the match row with the last message for immediate list UI update
     suspend fun updateMatchLastMessage(matchId: String, text: String, timestamp: Long) {
         matchDao.updateLastMessage(matchId, text, timestamp)
+    }
+
+    suspend fun insertLocalMessage(message: Message) {
+        messageDao.insertMessage(message)
+    }
+
+    suspend fun deleteLocalMessage(messageId: String) {
+        messageDao.deleteMessageById(messageId)
+    }
+
+    suspend fun deleteMessage(chatId: String, messageId: String, deleteForBoth: Boolean): Result<Unit> {
+        return if (deleteForBoth) {
+            val result = api.deleteMessage(messageId, deleteForBoth)
+            result.onSuccess {
+                messageDao.deleteMessageById(messageId)
+            }
+            result
+        } else {
+            dataStore.addDeletedMessageId(messageId)
+            messageDao.deleteMessageById(messageId)
+            Result.success(Unit)
+        }
+    }
+
+    suspend fun editMessage(chatId: String, messageId: String, newText: String): Result<Unit> {
+        val result = api.editMessage(messageId, newText)
+        result.onSuccess {
+            messageDao.updateMessageText(messageId, newText)
+        }
+        return result
     }
 
     // Events

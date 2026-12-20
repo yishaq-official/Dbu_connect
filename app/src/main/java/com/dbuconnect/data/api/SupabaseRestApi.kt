@@ -142,4 +142,13 @@ interface SupabaseRestApi {
 
     @POST("rest/v1/support_feedback")
     suspend fun submitSupportFeedback(@Body request: SupportFeedbackRequest)
+
+    @POST("rest/v1/rpc/edit_message")
+    suspend fun editMessage(@Body request: EditMessageRequest)
+
+    @POST("rest/v1/rpc/delete_message")
+    suspend fun deleteMessage(@Body request: DeleteMessageRequest)
+
+    @POST("rest/v1/rpc/mark_messages_read")
+    suspend fun markMessagesAsRead(@Body request: MarkMessagesReadRequest)
 }

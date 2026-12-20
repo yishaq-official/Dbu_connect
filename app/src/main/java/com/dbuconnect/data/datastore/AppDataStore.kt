@@ -45,6 +45,9 @@ class AppDataStore @Inject constructor(
         val FILTER_YEAR_MIN = intPreferencesKey("filter_year_min")
         val FILTER_YEAR_MAX = intPreferencesKey("filter_year_max")
         val FILTER_DEPARTMENTS = stringPreferencesKey("filter_departments")
+
+        // Locally hidden/deleted messages ("Delete for me")
+        val DELETED_MESSAGE_IDS = stringSetPreferencesKey("deleted_message_ids")
     }
 
     // Onboarding
@@ -174,6 +177,19 @@ class AppDataStore @Inject constructor(
             prefs[Keys.FILTER_YEAR_MIN] = settings.yearRange.first
             prefs[Keys.FILTER_YEAR_MAX] = settings.yearRange.last
             prefs[Keys.FILTER_DEPARTMENTS] = settings.departments.joinToString(",")
+        }
+    }
+
+    // Locally deleted message IDs ("Delete for me")
+    val deletedMessageIds: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        prefs[Keys.DELETED_MESSAGE_IDS] ?: emptySet()
+    }
+
+    suspend fun addDeletedMessageId(messageId: String) {
+        if (messageId.isBlank()) return
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.DELETED_MESSAGE_IDS] ?: emptySet()
+            prefs[Keys.DELETED_MESSAGE_IDS] = current + messageId
         }
     }
 
