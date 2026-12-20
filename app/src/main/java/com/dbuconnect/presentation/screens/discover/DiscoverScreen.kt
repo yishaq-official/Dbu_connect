@@ -102,6 +102,7 @@ import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DBUChip
 import com.dbuconnect.presentation.components.DbuCard
 import com.dbuconnect.presentation.components.DbuCardDefaults
+import com.dbuconnect.presentation.components.DbuMainHeader
 import com.dbuconnect.presentation.components.DiscoverFeedSkeleton
 import com.dbuconnect.presentation.components.EmptyStateView
 import com.dbuconnect.presentation.components.PrimaryButton
@@ -135,6 +136,7 @@ import com.dbuconnect.presentation.viewmodels.countSharedInterests
 fun DiscoverScreen(
     onOpenFilters: () -> Unit,
     onNavigateToNotifications: () -> Unit,
+    onNavigateToSettings: () -> Unit = {},
     onMessageStudent: (String) -> Unit = {},
     onOpenFriends: () -> Unit = {},
     onNavigateToEditProfile: () -> Unit = {},
@@ -170,74 +172,14 @@ fun DiscoverScreen(
         onRetry = viewModel::retryConnectRequest
     )
 
-    val hasAdvancedFilters = filters.departments.isNotEmpty() ||
-        filters.intent.isNotBlank() ||
-        filters.yearRange != 1..5
-
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = CircleShape,
-                            color = PrimaryGreenContainer,
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.School,
-                                    contentDescription = null,
-                                    tint = PrimaryGreen,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Discover",
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            fontSize = 22.sp
-                        )
-                    }
-                },
-                actions = {
-                    BadgedBox(
-                        badge = {
-                            if (unreadNotificationsCount > 0) {
-                                Badge(
-                                    containerColor = AccentPink,
-                                    contentColor = Color.White
-                                ) {
-                                    Text(text = "$unreadNotificationsCount")
-                                }
-                            }
-                        }
-                    ) {
-                        IconButton(onClick = onNavigateToNotifications) {
-                            Icon(
-                                imageVector = Icons.Outlined.Notifications,
-                                contentDescription = "Notifications",
-                                tint = TextSecondary
-                            )
-                        }
-                    }
-
-                    IconButton(onClick = onOpenFilters) {
-                        Icon(
-                            imageVector = Icons.Outlined.FilterList,
-                            contentDescription = "Filters",
-                            tint = if (hasAdvancedFilters) {
-                                if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
-                            } else {
-                                TextSecondary
-                            }
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPrimary),
-                modifier = Modifier.shadow(elevation = 2.dp, spotColor = Color.Black.copy(alpha = 0.05f))
+            DbuMainHeader(
+                title = "Discover",
+                unreadNotificationsCount = unreadNotificationsCount,
+                onNavigateToNotifications = onNavigateToNotifications,
+                onNavigateToSettings = onNavigateToSettings,
+                icon = Icons.Outlined.School
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },

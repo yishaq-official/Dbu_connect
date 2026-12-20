@@ -80,6 +80,7 @@ import com.dbuconnect.data.models.Match
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DbuCard
 import com.dbuconnect.presentation.components.DbuCardDefaults
+import com.dbuconnect.presentation.components.DbuMainHeader
 import com.dbuconnect.presentation.components.EmptyStateView
 import com.dbuconnect.presentation.components.MatchRowSkeleton
 import com.dbuconnect.presentation.components.rememberShimmerBrush
@@ -116,6 +117,7 @@ fun FriendsScreen(
     onChatClick: (String) -> Unit,
     onDiscoverClick: () -> Unit,
     onNavigateToNotifications: () -> Unit,
+    onNavigateToSettings: () -> Unit = {},
     initialTab: FriendsTab = FriendsTab.FRIENDS,
     viewModel: FriendsViewModel = hiltViewModel(),
     notificationsViewModel: NotificationsViewModel = hiltViewModel()
@@ -145,110 +147,60 @@ fun FriendsScreen(
 
     Scaffold(
         topBar = {
-            Column(
-                modifier = Modifier.shadow(
-                    elevation = 2.dp,
-                    spotColor = Color.Black.copy(alpha = 0.05f)
-                )
-            ) {
-                TopAppBar(
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                shape = CircleShape,
-                                color = PrimaryGreenContainer,
-                                modifier = Modifier.size(38.dp)
+            DbuMainHeader(
+                title = "Friends",
+                unreadNotificationsCount = unreadNotificationsCount,
+                onNavigateToNotifications = onNavigateToNotifications,
+                onNavigateToSettings = onNavigateToSettings,
+                icon = Icons.Outlined.People,
+                bottomContent = {
+                    Surface(color = BackgroundPrimary) {
+                        Column {
+                            SingleChoiceSegmentedButtonRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.People,
-                                        contentDescription = null,
-                                        tint = PrimaryGreen,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "Friends",
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary,
-                                fontSize = 22.sp
-                            )
-                        }
-                    },
-                    actions = {
-                        BadgedBox(
-                            badge = {
-                                if (unreadNotificationsCount > 0) {
-                                    Badge(
-                                        containerColor = AccentPink,
-                                        contentColor = Color.White
+                                FriendsTab.entries.forEachIndexed { index, tab ->
+                                    val isSelected = selectedTab == tab
+                                    val label = when (tab) {
+                                        FriendsTab.FRIENDS -> "Friends"
+                                        FriendsTab.REQUESTS -> if (pendingIncomingCount > 0) {
+                                            "Requests ($pendingIncomingCount)"
+                                        } else {
+                                            "Requests"
+                                        }
+                                    }
+                                    SegmentedButton(
+                                        selected = isSelected,
+                                        onClick = { selectedTab = tab },
+                                        shape = SegmentedButtonDefaults.itemShape(
+                                            index = index,
+                                            count = FriendsTab.entries.size
+                                        ),
+                                        colors = SegmentedButtonDefaults.colors(
+                                            activeContainerColor = PrimaryGreen,
+                                            activeContentColor = Color.White,
+                                            activeBorderColor = PrimaryGreen,
+                                            inactiveContainerColor = BackgroundWhite,
+                                            inactiveContentColor = TextSecondary,
+                                            inactiveBorderColor = BorderDefault
+                                        )
                                     ) {
-                                        Text(text = "$unreadNotificationsCount")
+                                        Text(
+                                            text = label,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            maxLines = 1
+                                        )
                                     }
                                 }
-                            },
-                            modifier = Modifier.padding(end = 8.dp)
-                        ) {
-                            IconButton(onClick = onNavigateToNotifications) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Notifications,
-                                    contentDescription = "Notifications",
-                                    tint = TextSecondary
-                                )
                             }
+                            HorizontalDivider(color = BorderDefault.copy(alpha = 0.45f))
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPrimary)
-                )
-
-                Surface(color = BackgroundPrimary) {
-                    Column {
-                        SingleChoiceSegmentedButtonRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
-                        ) {
-                            FriendsTab.entries.forEachIndexed { index, tab ->
-                                val isSelected = selectedTab == tab
-                                val label = when (tab) {
-                                    FriendsTab.FRIENDS -> "Friends"
-                                    FriendsTab.REQUESTS -> if (pendingIncomingCount > 0) {
-                                        "Requests ($pendingIncomingCount)"
-                                    } else {
-                                        "Requests"
-                                    }
-                                }
-                                SegmentedButton(
-                                    selected = isSelected,
-                                    onClick = { selectedTab = tab },
-                                    shape = SegmentedButtonDefaults.itemShape(
-                                        index = index,
-                                        count = FriendsTab.entries.size
-                                    ),
-                                    colors = SegmentedButtonDefaults.colors(
-                                        activeContainerColor = PrimaryGreen,
-                                        activeContentColor = Color.White,
-                                        activeBorderColor = PrimaryGreen,
-                                        inactiveContainerColor = BackgroundWhite,
-                                        inactiveContentColor = TextSecondary,
-                                        inactiveBorderColor = BorderDefault
-                                    )
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                        fontSize = 13.sp,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-                        HorizontalDivider(color = BorderDefault.copy(alpha = 0.45f))
                     }
                 }
-            }
+            )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         containerColor = BackgroundPrimary

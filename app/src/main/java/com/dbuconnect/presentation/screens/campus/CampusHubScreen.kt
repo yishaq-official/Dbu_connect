@@ -57,7 +57,9 @@ import com.dbuconnect.presentation.theme.PrimaryGreen
 import com.dbuconnect.presentation.theme.PrimaryGreenContainer
 import com.dbuconnect.presentation.theme.TextPrimary
 import com.dbuconnect.presentation.theme.TextSecondary
+import com.dbuconnect.presentation.components.DbuMainHeader
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
+import com.dbuconnect.presentation.viewmodels.NotificationsViewModel
 import com.dbuconnect.presentation.viewmodels.StudyGroupsViewModel
 
 enum class CampusHubTab(
@@ -85,20 +87,27 @@ fun CampusHubScreen(
     onEventClick: (String) -> Unit = {},
     onNavigateToCreateStudyGroup: (() -> Unit)? = null,
     onOpenStudyGroupChat: (String) -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
     createdStudyGroupMessage: String? = null,
     onClearCreatedStudyGroupMessage: () -> Unit = {},
     initialTab: CampusHubTab = CampusHubTab.EVENTS,
     eventsViewModel: EventsViewModel = hiltViewModel(),
-    studyGroupsViewModel: StudyGroupsViewModel = hiltViewModel()
+    studyGroupsViewModel: StudyGroupsViewModel = hiltViewModel(),
+    notificationsViewModel: NotificationsViewModel = hiltViewModel()
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
     val currentUser by eventsViewModel.currentUser.collectAsState()
+    val unreadNotificationsCount by notificationsViewModel.unreadCount.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     Scaffold(
         topBar = {
             CampusHubTopBar(
                 selectedTab = selectedTab,
+                unreadNotificationsCount = unreadNotificationsCount,
+                onNavigateToNotifications = onNavigateToNotifications,
+                onNavigateToSettings = onNavigateToSettings,
                 onSelectTab = { selectedTab = it }
             )
         },
@@ -168,97 +177,73 @@ fun CampusHubScreen(
 @Composable
 private fun CampusHubTopBar(
     selectedTab: CampusHubTab,
+    unreadNotificationsCount: Int,
+    onNavigateToNotifications: () -> Unit,
+    onNavigateToSettings: () -> Unit,
     onSelectTab: (CampusHubTab) -> Unit
 ) {
-    Column(
-        modifier = Modifier.shadow(
-            elevation = 2.dp,
-            spotColor = Color.Black.copy(alpha = 0.05f)
-        )
-    ) {
-        TopAppBar(
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = CircleShape,
-                        color = PrimaryGreenContainer,
-                        modifier = Modifier.size(40.dp)
+    DbuMainHeader(
+        title = selectedTab.title,
+        unreadNotificationsCount = unreadNotificationsCount,
+        onNavigateToNotifications = onNavigateToNotifications,
+        onNavigateToSettings = onNavigateToSettings,
+        icon = if (selectedTab == CampusHubTab.EVENTS) {
+            Icons.Outlined.School
+        } else {
+            Icons.Outlined.Groups
+        },
+        bottomContent = {
+            Surface(color = BackgroundPrimary) {
+                Column {
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (selectedTab == CampusHubTab.EVENTS) {
-                                    Icons.Outlined.School
-                                } else {
-                                    Icons.Outlined.Groups
-                                },
-                                contentDescription = null,
-                                tint = PrimaryGreen,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = selectedTab.title,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
-                        fontSize = 22.sp
-                    )
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPrimary)
-        )
-
-        Surface(color = BackgroundPrimary) {
-            Column {
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
-                ) {
-                    CampusHubTab.entries.forEachIndexed { index, tab ->
-                        val isSelected = selectedTab == tab
-                        SegmentedButton(
-                            selected = isSelected,
-                            onClick = { onSelectTab(tab) },
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = CampusHubTab.entries.size
-                            ),
-                            colors = SegmentedButtonDefaults.colors(
-                                activeContainerColor = PrimaryGreen,
-                                activeContentColor = Color.White,
-                                activeBorderColor = PrimaryGreen,
-                                inactiveContainerColor = BackgroundWhite,
-                                inactiveContentColor = TextSecondary,
-                                inactiveBorderColor = BorderDefault
-                            ),
-                            icon = {
-                                SegmentedButtonDefaults.Icon(
-                                    active = isSelected,
-                                    inactiveContent = {
-                                        Icon(
-                                            imageVector = tab.icon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
-                                        )
-                                    }
+                        CampusHubTab.entries.forEachIndexed { index, tab ->
+                            val isSelected = selectedTab == tab
+                            SegmentedButton(
+                                selected = isSelected,
+                                onClick = { onSelectTab(tab) },
+                                shape = SegmentedButtonDefaults.itemShape(
+                                    index = index,
+                                    count = CampusHubTab.entries.size
+                                ),
+                                colors = SegmentedButtonDefaults.colors(
+                                    activeContainerColor = PrimaryGreen,
+                                    activeContentColor = Color.White,
+                                    activeBorderColor = PrimaryGreen,
+                                    inactiveContainerColor = BackgroundWhite,
+                                    inactiveContentColor = TextSecondary,
+                                    inactiveBorderColor = BorderDefault
+                                ),
+                                icon = {
+                                    SegmentedButtonDefaults.Icon(
+                                        active = isSelected,
+                                        inactiveContent = {
+                                            Icon(
+                                                imageVector = tab.icon,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
+                                            )
+                                        }
+                                    )
+                                }
+                            ) {
+                                Text(
+                                    text = tab.label,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontSize = 13.sp,
+                                    maxLines = 1
                                 )
                             }
-                        ) {
-                            Text(
-                                text = tab.label,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                fontSize = 13.sp,
-                                maxLines = 1
-                            )
                         }
                     }
+                    HorizontalDivider(color = BorderDefault.copy(alpha = 0.45f))
                 }
-                HorizontalDivider(color = BorderDefault.copy(alpha = 0.45f))
             }
         }
-    }
+    )
 }
 
 @Preview(name = "Campus Hub Header Light", showBackground = true)
@@ -267,6 +252,9 @@ private fun CampusHubHeaderLightPreview() {
     DBUConnectTheme(darkTheme = false) {
         CampusHubTopBar(
             selectedTab = CampusHubTab.STUDY_GROUPS,
+            unreadNotificationsCount = 2,
+            onNavigateToNotifications = {},
+            onNavigateToSettings = {},
             onSelectTab = {}
         )
     }
@@ -282,6 +270,9 @@ private fun CampusHubHeaderDarkPreview() {
     DBUConnectTheme(darkTheme = true) {
         CampusHubTopBar(
             selectedTab = CampusHubTab.STUDY_GROUPS,
+            unreadNotificationsCount = 2,
+            onNavigateToNotifications = {},
+            onNavigateToSettings = {},
             onSelectTab = {}
         )
     }

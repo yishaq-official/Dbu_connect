@@ -217,6 +217,7 @@ fun DBUConnectNavHost(
                     viewModel = discoverViewModel,
                     onOpenFilters = { navController.navigate(Screen.Filters.route) },
                     onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) },
+                    onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                     onMessageStudent = { matchId ->
                         navController.navigate(Screen.Chat.createRoute(matchId))
                     },
@@ -261,7 +262,8 @@ fun DBUConnectNavHost(
                             restoreState = true
                         }
                     },
-                    onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) }
+                    onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) },
+                    onNavigateToSettings = { navController.navigate(Screen.Settings.route) }
                 )
             }
 
@@ -347,6 +349,12 @@ fun DBUConnectNavHost(
                     },
                     onOpenStudyGroupChat = { groupId ->
                         navController.navigate(Screen.StudyGroupChat.createRoute(groupId))
+                    },
+                    onNavigateToNotifications = {
+                        navController.navigate(Screen.Notifications.route)
+                    },
+                    onNavigateToSettings = {
+                        navController.navigate(Screen.Settings.route)
                     },
                     createdStudyGroupMessage = createdStudyGroupMessage,
                     onClearCreatedStudyGroupMessage = {
