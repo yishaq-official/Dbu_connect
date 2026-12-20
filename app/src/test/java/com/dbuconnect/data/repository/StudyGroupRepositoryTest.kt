@@ -15,6 +15,8 @@ import com.dbuconnect.data.models.PrivacySettings
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.models.StudyGroupInvite
+import com.dbuconnect.data.models.StudyGroupInviteCandidate
 import com.dbuconnect.data.models.StudyGroupMember
 import com.dbuconnect.data.models.User
 import kotlinx.coroutines.flow.Flow
@@ -99,6 +101,10 @@ class StudyGroupRepositoryTest {
         override suspend fun unblockUser(userId: String): Result<Unit> = error("Unused")
         override suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> = error("Unused")
         override suspend fun isUsernameAvailable(username: String): Result<Boolean> = error("Unused")
+        override suspend fun searchStudentsForInvite(groupId: String, query: String): Result<List<StudyGroupInviteCandidate>> = error("Unused")
+        override suspend fun sendStudyGroupInvite(groupId: String, targetUserId: String): Result<StudyGroupInvite> = error("Unused")
+        override suspend fun getMyStudyGroupInvites(): Result<List<StudyGroupInvite>> = error("Unused")
+        override suspend fun respondStudyGroupInvite(inviteId: String, accept: Boolean): Result<StudyGroupInvite> = error("Unused")
 
         override suspend fun login(email: String, password: String): Result<User> = error("Unused")
         override suspend fun signUp(name: String, email: String, phone: String, password: String): Result<User> = error("Unused")

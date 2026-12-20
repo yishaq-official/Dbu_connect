@@ -44,6 +44,7 @@ fun NotificationsScreen(
     val unreadCount by viewModel.unreadCount.collectAsState()
     val notificationPreferences by viewModel.notificationPreferences.collectAsState()
     val activePendingRequestIds by viewModel.activePendingRequestIds.collectAsState()
+    val activePendingStudyGroupInviteIds by viewModel.activePendingStudyGroupInviteIds.collectAsState()
     val pendingNotificationIds by viewModel.pendingNotificationIds.collectAsState()
     val actionFeedback by viewModel.actionFeedback.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -146,18 +147,29 @@ fun NotificationsScreen(
                 contentPadding = PaddingValues(vertical = 4.dp)
             ) {
                 items(notifications, key = { it.id }) { notification ->
-                    val showRequestActions =
+                    val isFriendRequestActionable =
                         notification.type == NotificationType.FRIEND_REQUEST &&
                             notification.relatedId in activePendingRequestIds
+                    val isGroupInviteActionable =
+                        notification.type == NotificationType.STUDY_GROUP_INVITE &&
+                            notification.relatedId in activePendingStudyGroupInviteIds
                     NotificationItem(
                         notification = notification,
-                        showRequestActions = showRequestActions,
+                        showRequestActions = isFriendRequestActionable || isGroupInviteActionable,
                         isActionPending = notification.id in pendingNotificationIds,
                         onAcceptRequest = {
-                            viewModel.respondToFriendRequestNotification(notification, accept = true)
+                            if (isGroupInviteActionable) {
+                                viewModel.respondToStudyGroupInviteNotification(notification, accept = true)
+                            } else {
+                                viewModel.respondToFriendRequestNotification(notification, accept = true)
+                            }
                         },
                         onDeclineRequest = {
-                            viewModel.respondToFriendRequestNotification(notification, accept = false)
+                            if (isGroupInviteActionable) {
+                                viewModel.respondToStudyGroupInviteNotification(notification, accept = false)
+                            } else {
+                                viewModel.respondToFriendRequestNotification(notification, accept = false)
+                            }
                         },
                         onClick = {
                             viewModel.markAsRead(notification.id)
@@ -186,6 +198,7 @@ private fun NotificationItem(
         NotificationType.FRIEND_REQUEST -> Triple(Icons.Filled.PersonAdd, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.REQUEST_ACCEPTED -> Triple(Icons.Filled.CheckCircle, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.EVENT_REMINDER -> Triple(Icons.Filled.Event, BrandPurple, Color(0xFFEDE9FE))
+        NotificationType.STUDY_GROUP_INVITE -> Triple(Icons.Filled.Groups, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.INCOMING_CALL -> Triple(Icons.Filled.Videocam, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.CALL_ACCEPTED -> Triple(Icons.Filled.Check, PrimaryGreen, PrimaryGreenContainer)
         NotificationType.CALL_REJECTED -> Triple(Icons.Filled.Close, StatusError, StatusError.copy(alpha = 0.15f))

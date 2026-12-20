@@ -47,4 +47,8 @@ interface DBUApiService {
     suspend fun unblockUser(userId: String): Result<Unit>
     suspend fun submitSupportFeedback(category: String, message: String): Result<Unit>
     suspend fun isUsernameAvailable(username: String): Result<Boolean>
+    suspend fun searchStudentsForInvite(groupId: String, query: String): Result<List<StudyGroupInviteCandidate>>
+    suspend fun sendStudyGroupInvite(groupId: String, targetUserId: String): Result<StudyGroupInvite>
+    suspend fun getMyStudyGroupInvites(): Result<List<StudyGroupInvite>>
+    suspend fun respondStudyGroupInvite(inviteId: String, accept: Boolean): Result<StudyGroupInvite>
 }

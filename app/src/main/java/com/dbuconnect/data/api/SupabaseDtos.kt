@@ -11,6 +11,9 @@ import com.dbuconnect.data.models.MessageStatus
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.models.StudyGroupInvite
+import com.dbuconnect.data.models.StudyGroupInviteCandidate
+import com.dbuconnect.data.models.StudyGroupInviteStatus
 import com.dbuconnect.data.models.StudyGroupMember
 import com.dbuconnect.data.models.User
 import com.dbuconnect.data.models.Notification
@@ -524,3 +527,75 @@ data class SupportFeedbackRequest(
     val message: String,
     @SerializedName("app_version") val appVersion: String = "1.0.0"
 )
+
+data class SearchInviteStudentsRequest(
+    @SerializedName("query_text") val queryText: String = "",
+    @SerializedName("target_group_id") val targetGroupId: String
+)
+
+data class SendStudyGroupInviteRequest(
+    @SerializedName("target_group_id") val targetGroupId: String,
+    @SerializedName("target_user_id") val targetUserId: String
+)
+
+data class RespondStudyGroupInviteRequest(
+    @SerializedName("invite_id") val inviteId: String,
+    @SerializedName("accept_invite") val acceptInvite: Boolean
+)
+
+data class StudyGroupInviteCandidateDto(
+    @SerializedName("user_id") val userId: String,
+    val name: String,
+    val username: String = "",
+    val department: String = "",
+    val year: Int = 1,
+    @SerializedName("photo_url") val photoUrl: String = "",
+    @SerializedName("is_friend") val isFriend: Boolean = false,
+    @SerializedName("is_already_member") val isAlreadyMember: Boolean = false,
+    @SerializedName("has_pending_invite") val hasPendingInvite: Boolean = false
+) {
+    fun toCandidate(): StudyGroupInviteCandidate = StudyGroupInviteCandidate(
+        userId = userId,
+        name = name,
+        username = username,
+        department = department,
+        year = year,
+        photoUrl = getValidPhotoUrl(photoUrl.takeIf { it.isNotBlank() }, userId, name),
+        isFriend = isFriend,
+        isAlreadyMember = isAlreadyMember,
+        hasPendingInvite = hasPendingInvite
+    )
+}
+
+data class StudyGroupInviteDto(
+    val id: String,
+    @SerializedName("group_id") val groupId: String,
+    @SerializedName("group_title") val groupTitle: String = "",
+    @SerializedName("course_code") val courseCode: String = "",
+    val department: String = "",
+    @SerializedName("inviter_id") val inviterId: String = "",
+    @SerializedName("inviter_name") val inviterName: String = "",
+    @SerializedName("inviter_username") val inviterUsername: String = "",
+    @SerializedName("inviter_photo_url") val inviterPhotoUrl: String = "",
+    val status: String = "PENDING",
+    @SerializedName("created_at") val createdAt: Long = System.currentTimeMillis()
+) {
+    fun toStudyGroupInvite(): StudyGroupInvite {
+        val parsedStatus = runCatching {
+            StudyGroupInviteStatus.valueOf(status)
+        }.getOrDefault(StudyGroupInviteStatus.PENDING)
+        return StudyGroupInvite(
+            id = id,
+            groupId = groupId,
+            groupTitle = groupTitle,
+            courseCode = courseCode,
+            department = department,
+            inviterId = inviterId,
+            inviterName = inviterName,
+            inviterUsername = inviterUsername,
+            inviterPhotoUrl = getValidPhotoUrl(inviterPhotoUrl.takeIf { it.isNotBlank() }, inviterId, inviterName),
+            status = parsedStatus,
+            createdAt = createdAt
+        )
+    }
+}

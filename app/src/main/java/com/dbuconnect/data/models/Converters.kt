@@ -48,4 +48,11 @@ class Converters {
     @TypeConverter
     fun toFriendRequestStatus(value: String): FriendRequestStatus =
         runCatching { FriendRequestStatus.valueOf(value) }.getOrDefault(FriendRequestStatus.PENDING)
+
+    @TypeConverter
+    fun fromStudyGroupInviteStatus(status: StudyGroupInviteStatus): String = status.name
+
+    @TypeConverter
+    fun toStudyGroupInviteStatus(value: String): StudyGroupInviteStatus =
+        runCatching { StudyGroupInviteStatus.valueOf(value) }.getOrDefault(StudyGroupInviteStatus.PENDING)
 }

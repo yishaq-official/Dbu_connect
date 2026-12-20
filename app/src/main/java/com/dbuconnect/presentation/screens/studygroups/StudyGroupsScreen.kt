@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
@@ -87,6 +88,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.models.StudyGroupInvite
 import com.dbuconnect.data.repository.StudyGroupViewFilter
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DBUChip
@@ -223,6 +225,14 @@ fun StudyGroupsContent(
     val isSavingGroup by viewModel.isSavingGroup.collectAsState()
     val pendingMemberIds by viewModel.pendingMemberIds.collectAsState()
     val manageError by viewModel.manageError.collectAsState()
+    val pendingInvites by viewModel.pendingInvites.collectAsState()
+    val pendingInviteIds by viewModel.pendingInviteIds.collectAsState()
+    val inviteTargetGroup by viewModel.inviteTargetGroup.collectAsState()
+    val inviteSearchQuery by viewModel.inviteSearchQuery.collectAsState()
+    val inviteCandidates by viewModel.inviteCandidates.collectAsState()
+    val isSearchingInvites by viewModel.isSearchingInvites.collectAsState()
+    val sendingInviteUserIds by viewModel.sendingInviteUserIds.collectAsState()
+    val inviteError by viewModel.inviteError.collectAsState()
 
     val coroutineScope = rememberCoroutineScope()
     var showDepartmentSheet by remember { mutableStateOf(false) }
@@ -294,6 +304,17 @@ fun StudyGroupsContent(
                             )
                         }
                     }
+                }
+            }
+
+            if (pendingInvites.isNotEmpty()) {
+                item(key = "pending_invites_section") {
+                    PendingInvitesSection(
+                        invites = pendingInvites,
+                        pendingInviteIds = pendingInviteIds,
+                        onAccept = { viewModel.respondToInvite(it, accept = true) },
+                        onDecline = { viewModel.respondToInvite(it, accept = false) }
+                    )
                 }
             }
 
@@ -467,7 +488,23 @@ fun StudyGroupsContent(
             onRemoveMember = { member -> viewModel.removeMember(group.id, member) },
             onTransferOwnership = { member -> viewModel.transferOwnership(group.id, member) },
             onDeleteGroup = { viewModel.deleteGroup(group.id) },
-            onToggleMembership = { viewModel.toggleMembership(group) }
+            onToggleMembership = { viewModel.toggleMembership(group) },
+            onInviteClick = { viewModel.openInviteSheet(group) }
+        )
+    }
+
+    inviteTargetGroup?.let { group ->
+        InviteMembersSheet(
+            group = group,
+            searchQuery = inviteSearchQuery,
+            candidates = inviteCandidates,
+            isLoading = isSearchingInvites,
+            sendingInviteUserIds = sendingInviteUserIds,
+            errorMessage = inviteError,
+            onSearchQueryChange = { viewModel.updateInviteSearchQuery(it) },
+            onInviteClick = { candidate -> viewModel.sendInvite(candidate) },
+            onClearError = { viewModel.clearInviteError() },
+            onDismiss = { viewModel.closeInviteSheet() }
         )
     }
 
@@ -482,6 +519,133 @@ fun StudyGroupsContent(
             },
             onDismiss = { showDepartmentSheet = false }
         )
+    }
+}
+
+@Composable
+private fun PendingInvitesSection(
+    invites: List<StudyGroupInvite>,
+    pendingInviteIds: Set<String>,
+    onAccept: (StudyGroupInvite) -> Unit,
+    onDecline: (StudyGroupInvite) -> Unit
+) {
+    val accentGreen = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.MailOutline,
+                contentDescription = null,
+                tint = accentGreen,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = "Pending Invites (${invites.size})",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+        }
+
+        invites.forEach { invite ->
+            val isPending = invite.id in pendingInviteIds
+            DbuCard(
+                contentPadding = PaddingValues(14.dp),
+                containerColor = PrimaryGreenContainer.copy(alpha = if (isAppInDarkTheme) 0.16f else 0.35f),
+                border = BorderStroke(1.dp, accentGreen.copy(alpha = 0.4f))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = PrimaryGreenContainer
+                    ) {
+                        Text(
+                            text = invite.courseCode,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryGreenDark,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Text(
+                        text = if (invite.inviterUsername.isNotBlank()) {
+                            "from @${invite.inviterUsername}"
+                        } else {
+                            "from ${invite.inviterName}"
+                        },
+                        fontSize = 11.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = invite.groupTitle,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (invite.department.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = invite.department,
+                        fontSize = 12.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { onAccept(invite) },
+                        enabled = !isPending,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PrimaryGreen,
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        if (isPending) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White
+                            )
+                        } else {
+                            Text("Accept", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = { onDecline(invite) },
+                        enabled = !isPending,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, BorderDefault),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Text("Decline", fontSize = 13.sp, color = TextSecondary)
+                    }
+                }
+            }
+        }
     }
 }
 

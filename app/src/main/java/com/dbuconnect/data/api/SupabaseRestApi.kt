@@ -160,4 +160,16 @@ interface SupabaseRestApi {
 
     @POST("rest/v1/rpc/check_username_available")
     suspend fun checkUsernameAvailable(@Body request: UsernameCheckRequest): Boolean
+
+    @POST("rest/v1/rpc/search_students_for_invite")
+    suspend fun searchStudentsForInvite(@Body request: SearchInviteStudentsRequest): List<StudyGroupInviteCandidateDto>
+
+    @POST("rest/v1/rpc/send_study_group_invite")
+    suspend fun sendStudyGroupInvite(@Body request: SendStudyGroupInviteRequest): List<StudyGroupInviteDto>
+
+    @POST("rest/v1/rpc/get_my_study_group_invites")
+    suspend fun getMyStudyGroupInvites(@Body request: EmptyRequest = EmptyRequest()): List<StudyGroupInviteDto>
+
+    @POST("rest/v1/rpc/respond_study_group_invite")
+    suspend fun respondStudyGroupInvite(@Body request: RespondStudyGroupInviteRequest): List<StudyGroupInviteDto>
 }

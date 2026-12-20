@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -108,7 +109,8 @@ fun ManageStudyGroupSheet(
     onRemoveMember: (StudyGroupMember) -> Unit,
     onTransferOwnership: (StudyGroupMember) -> Unit,
     onDeleteGroup: () -> Unit,
-    onToggleMembership: () -> Unit
+    onToggleMembership: () -> Unit,
+    onInviteClick: (() -> Unit)? = null
 ) {
     val isOwner = currentUserId.isNotBlank() && group.creatorId == currentUserId
     val isDark = isAppInDarkTheme
@@ -329,12 +331,38 @@ fun ManageStudyGroupSheet(
                     }
                 }
 
-                Text(
-                    text = "Members (${if (members.isNotEmpty()) members.size else group.memberCount})",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextSecondary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Members (${if (members.isNotEmpty()) members.size else group.memberCount})",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextSecondary
+                    )
+                    if ((isOwner || group.isJoined) && onInviteClick != null) {
+                        TextButton(
+                            onClick = onInviteClick,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PersonAdd,
+                                contentDescription = null,
+                                tint = accentGreen,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Invite",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentGreen
+                            )
+                        }
+                    }
+                }
 
                 when {
                     isLoadingMembers -> {

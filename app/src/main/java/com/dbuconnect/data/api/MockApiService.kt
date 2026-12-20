@@ -963,6 +963,115 @@ class MockApiService @Inject constructor() : DBUApiService {
         return Result.success(Unit)
     }
 
+    private var mockStudyGroupInvites = listOf(
+        StudyGroupInvite(
+            id = "sgi_mock_1",
+            groupId = "sg_2",
+            groupTitle = "Software Architecture & Design Patterns",
+            courseCode = "SE302",
+            department = "Software Engineering",
+            inviterId = "user_2",
+            inviterName = "Hanna Tadesse",
+            inviterUsername = "hanna_t",
+            inviterPhotoUrl = "https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=500",
+            status = StudyGroupInviteStatus.PENDING,
+            createdAt = System.currentTimeMillis() - 900_000L
+        )
+    )
+
+    private val sentGroupInvitesByGroup = mutableMapOf<String, MutableSet<String>>()
+
+    override suspend fun searchStudentsForInvite(groupId: String, query: String): Result<List<StudyGroupInviteCandidate>> {
+        delay(200)
+        val group = mockStudyGroups.find { it.id == groupId }
+            ?: return Result.failure(Exception("Study group not found"))
+        val cleaned = normalizeUsername(query)
+        val friendIds = mockMatches.flatMap { listOf(it.userAId, it.userBId) }.toSet()
+        val memberIds = mockProfiles
+            .filter { it.userId != group.creatorId }
+            .take((group.memberCount - 1).coerceAtLeast(0))
+            .map { it.userId }
+            .toSet() + group.creatorId
+        val invitedIds = sentGroupInvitesByGroup[groupId].orEmpty()
+
+        val candidates = mockProfiles
+            .filter { profile ->
+                cleaned.isEmpty() ||
+                    profile.username.lowercase().contains(cleaned) ||
+                    profile.name.lowercase().contains(cleaned) ||
+                    profile.department.lowercase().contains(cleaned)
+            }
+            .map { profile ->
+                StudyGroupInviteCandidate(
+                    userId = profile.userId,
+                    name = profile.name,
+                    username = profile.username,
+                    department = profile.department,
+                    year = profile.year,
+                    photoUrl = profile.photoUrl,
+                    isFriend = profile.userId in friendIds,
+                    isAlreadyMember = profile.userId in memberIds,
+                    hasPendingInvite = profile.userId in invitedIds
+                )
+            }
+            .sortedWith(
+                compareByDescending<StudyGroupInviteCandidate> { it.isFriend }
+                    .thenBy { it.isAlreadyMember }
+                    .thenBy { it.hasPendingInvite }
+                    .thenBy { it.name }
+            )
+        return Result.success(candidates)
+    }
+
+    override suspend fun sendStudyGroupInvite(groupId: String, targetUserId: String): Result<StudyGroupInvite> {
+        delay(250)
+        val group = mockStudyGroups.find { it.id == groupId }
+            ?: return Result.failure(Exception("Study group not found"))
+        val target = mockProfiles.find { it.userId == targetUserId }
+            ?: return Result.failure(Exception("Student not found"))
+        sentGroupInvitesByGroup.getOrPut(groupId) { mutableSetOf() }.add(targetUserId)
+        val invite = StudyGroupInvite(
+            id = "sgi_${System.currentTimeMillis()}",
+            groupId = group.id,
+            groupTitle = group.title,
+            courseCode = group.courseCode,
+            department = group.department,
+            inviterId = "current_user",
+            inviterName = "Dani M.",
+            inviterUsername = "dani_m",
+            inviterPhotoUrl = "",
+            status = StudyGroupInviteStatus.PENDING,
+            createdAt = System.currentTimeMillis()
+        )
+        return Result.success(invite)
+    }
+
+    override suspend fun getMyStudyGroupInvites(): Result<List<StudyGroupInvite>> {
+        delay(200)
+        return Result.success(mockStudyGroupInvites.filter { it.status == StudyGroupInviteStatus.PENDING })
+    }
+
+    override suspend fun respondStudyGroupInvite(inviteId: String, accept: Boolean): Result<StudyGroupInvite> {
+        delay(250)
+        val invite = mockStudyGroupInvites.find { it.id == inviteId }
+            ?: return Result.failure(Exception("Invite not found"))
+        val updatedInvite = invite.copy(
+            status = if (accept) StudyGroupInviteStatus.ACCEPTED else StudyGroupInviteStatus.DECLINED
+        )
+        if (accept) {
+            updateMockStudyGroupMembership(invite.groupId, join = true).getOrElse {
+                return Result.failure(it)
+            }
+        }
+        mockStudyGroupInvites = mockStudyGroupInvites.filterNot { it.id == inviteId }
+        mockNotifications = mockNotifications.map {
+            if (it.relatedId == inviteId && it.type == NotificationType.STUDY_GROUP_INVITE) {
+                it.copy(isRead = true)
+            } else it
+        }
+        return Result.success(updatedInvite)
+    }
+
     private suspend fun updateMockStudyGroupMembership(groupId: String, join: Boolean): Result<StudyGroup> {
         delay(350)
         val index = mockStudyGroups.indexOfFirst { it.id == groupId }

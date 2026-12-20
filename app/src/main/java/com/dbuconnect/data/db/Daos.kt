@@ -207,3 +207,24 @@ interface StudyGroupDao {
     @Query("DELETE FROM study_groups")
     suspend fun deleteAll()
 }
+
+@Dao
+interface StudyGroupInviteDao {
+    @Query("SELECT * FROM study_group_invites WHERE status = 'PENDING' ORDER BY createdAt DESC")
+    fun observePendingInvites(): Flow<List<StudyGroupInvite>>
+
+    @Query("SELECT * FROM study_group_invites WHERE id = :id LIMIT 1")
+    suspend fun getInvite(id: String): StudyGroupInvite?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertInvite(invite: StudyGroupInvite)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertInvites(invites: List<StudyGroupInvite>)
+
+    @Query("DELETE FROM study_group_invites WHERE id = :id")
+    suspend fun deleteInvite(id: String)
+
+    @Query("DELETE FROM study_group_invites")
+    suspend fun deleteAll()
+}

@@ -52,7 +52,8 @@ object AppModule {
                 DBUDatabase.MIGRATION_5_6,
                 DBUDatabase.MIGRATION_6_7,
                 DBUDatabase.MIGRATION_7_8,
-                DBUDatabase.MIGRATION_8_9
+                DBUDatabase.MIGRATION_8_9,
+                DBUDatabase.MIGRATION_9_10
             )
             .build()
     }
@@ -77,6 +78,9 @@ object AppModule {
 
     @Provides
     fun provideStudyGroupDao(db: DBUDatabase): StudyGroupDao = db.studyGroupDao()
+
+    @Provides
+    fun provideStudyGroupInviteDao(db: DBUDatabase): StudyGroupInviteDao = db.studyGroupInviteDao()
 
     @Provides
     fun provideFriendRequestDao(db: DBUDatabase): FriendRequestDao = db.friendRequestDao()

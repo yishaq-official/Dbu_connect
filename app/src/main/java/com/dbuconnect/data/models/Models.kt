@@ -184,7 +184,8 @@ fun filterNotificationsByPreferences(
         NotificationType.PROFILE_LIKED -> prefs.friendRequests
         NotificationType.REQUEST_ACCEPTED,
         NotificationType.MUTUAL_LIKE -> prefs.requestAccepted
-        NotificationType.EVENT_REMINDER -> prefs.eventsAndGroups
+        NotificationType.EVENT_REMINDER,
+        NotificationType.STUDY_GROUP_INVITE -> prefs.eventsAndGroups
         NotificationType.INCOMING_CALL,
         NotificationType.CALL_ACCEPTED,
         NotificationType.CALL_REJECTED -> true
@@ -204,6 +205,7 @@ enum class NotificationType {
     FRIEND_REQUEST,
     REQUEST_ACCEPTED,
     EVENT_REMINDER,
+    STUDY_GROUP_INVITE,
     INCOMING_CALL,
     CALL_ACCEPTED,
     CALL_REJECTED
@@ -248,4 +250,37 @@ data class StudyGroupMember(
     val photoUrl: String = "",
     val isOwner: Boolean = false,
     val joinedAt: Long = 0L
+)
+
+enum class StudyGroupInviteStatus {
+    PENDING,
+    ACCEPTED,
+    DECLINED
+}
+
+@Entity(tableName = "study_group_invites")
+data class StudyGroupInvite(
+    @PrimaryKey val id: String,
+    val groupId: String,
+    val groupTitle: String,
+    val courseCode: String,
+    val department: String = "",
+    val inviterId: String,
+    val inviterName: String,
+    val inviterUsername: String = "",
+    val inviterPhotoUrl: String = "",
+    val status: StudyGroupInviteStatus = StudyGroupInviteStatus.PENDING,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+data class StudyGroupInviteCandidate(
+    val userId: String,
+    val name: String,
+    val username: String = "",
+    val department: String = "",
+    val year: Int = 1,
+    val photoUrl: String = "",
+    val isFriend: Boolean = false,
+    val isAlreadyMember: Boolean = false,
+    val hasPendingInvite: Boolean = false
 )

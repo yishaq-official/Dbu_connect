@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.models.StudyGroupInvite
+import com.dbuconnect.data.models.StudyGroupInviteCandidate
 import com.dbuconnect.data.models.StudyGroupMember
 import com.dbuconnect.data.models.User
 import com.dbuconnect.data.repository.AppRepository
@@ -13,6 +15,8 @@ import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.screens.setup.collegesDepartments
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -78,6 +82,33 @@ class StudyGroupsViewModel @Inject constructor(
 
     private val _manageError = MutableStateFlow<String?>(null)
     val manageError: StateFlow<String?> = _manageError.asStateFlow()
+
+    val pendingInvites: StateFlow<List<StudyGroupInvite>> = studyGroupRepository
+        .observePendingInvites()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _pendingInviteIds = MutableStateFlow<Set<String>>(emptySet())
+    val pendingInviteIds: StateFlow<Set<String>> = _pendingInviteIds.asStateFlow()
+
+    private val _inviteTargetGroup = MutableStateFlow<StudyGroup?>(null)
+    val inviteTargetGroup: StateFlow<StudyGroup?> = _inviteTargetGroup.asStateFlow()
+
+    private val _inviteSearchQuery = MutableStateFlow("")
+    val inviteSearchQuery: StateFlow<String> = _inviteSearchQuery.asStateFlow()
+
+    private val _inviteCandidates = MutableStateFlow<List<StudyGroupInviteCandidate>>(emptyList())
+    val inviteCandidates: StateFlow<List<StudyGroupInviteCandidate>> = _inviteCandidates.asStateFlow()
+
+    private val _isSearchingInvites = MutableStateFlow(false)
+    val isSearchingInvites: StateFlow<Boolean> = _isSearchingInvites.asStateFlow()
+
+    private val _sendingInviteUserIds = MutableStateFlow<Set<String>>(emptySet())
+    val sendingInviteUserIds: StateFlow<Set<String>> = _sendingInviteUserIds.asStateFlow()
+
+    private val _inviteError = MutableStateFlow<String?>(null)
+    val inviteError: StateFlow<String?> = _inviteError.asStateFlow()
+
+    private var inviteSearchJob: Job? = null
 
     val selectedDepartment: StateFlow<String?> =
         savedStateHandle.getStateFlow<String?>(KEY_SELECTED_DEPARTMENT, null)
@@ -152,6 +183,7 @@ class StudyGroupsViewModel @Inject constructor(
                 _uiState.value = UiState.Loading
             }
             val result = studyGroupRepository.refreshStudyGroups()
+            studyGroupRepository.refreshPendingInvites()
             handleRefreshResult(result, emptyErrorFallback = "Failed to load study groups")
         }
     }
@@ -163,6 +195,7 @@ class StudyGroupsViewModel @Inject constructor(
             _refreshError.value = null
             try {
                 val result = studyGroupRepository.refreshStudyGroups()
+                studyGroupRepository.refreshPendingInvites()
                 handleRefreshResult(result, emptyErrorFallback = "Failed to load study groups")
             } finally {
                 _isRefreshing.value = false
@@ -347,6 +380,103 @@ class StudyGroupsViewModel @Inject constructor(
 
     fun clearManageError() {
         _manageError.value = null
+    }
+
+    fun openInviteSheet(group: StudyGroup) {
+        _inviteTargetGroup.value = group
+        _inviteSearchQuery.value = ""
+        _inviteError.value = null
+        searchInviteCandidates(group.id, "")
+    }
+
+    fun closeInviteSheet() {
+        inviteSearchJob?.cancel()
+        _inviteTargetGroup.value = null
+        _inviteSearchQuery.value = ""
+        _inviteCandidates.value = emptyList()
+        _inviteError.value = null
+    }
+
+    fun updateInviteSearchQuery(query: String) {
+        _inviteSearchQuery.value = query
+        val groupId = _inviteTargetGroup.value?.id ?: return
+        inviteSearchJob?.cancel()
+        inviteSearchJob = viewModelScope.launch {
+            delay(250)
+            searchInviteCandidates(groupId, query)
+        }
+    }
+
+    private fun searchInviteCandidates(groupId: String, query: String) {
+        viewModelScope.launch {
+            _isSearchingInvites.value = true
+            _inviteError.value = null
+            val result = studyGroupRepository.searchStudentsForInvite(groupId, query)
+            result.onSuccess { list ->
+                _inviteCandidates.value = list
+            }.onFailure { error ->
+                _inviteError.value = error.message ?: "Could not search students"
+            }
+            _isSearchingInvites.value = false
+        }
+    }
+
+    fun sendInvite(candidate: StudyGroupInviteCandidate) {
+        val group = _inviteTargetGroup.value ?: return
+        if (candidate.userId in _sendingInviteUserIds.value || candidate.isAlreadyMember || candidate.hasPendingInvite) {
+            return
+        }
+        viewModelScope.launch {
+            _sendingInviteUserIds.update { it + candidate.userId }
+            _inviteError.value = null
+            try {
+                val result = studyGroupRepository.sendStudyGroupInvite(group.id, candidate.userId)
+                result.onSuccess {
+                    _inviteCandidates.update { list ->
+                        list.map {
+                            if (it.userId == candidate.userId) it.copy(hasPendingInvite = true) else it
+                        }
+                    }
+                    _membershipFeedback.value = StudyGroupFeedback(
+                        message = "Invited ${candidate.name} to ${group.courseCode}"
+                    )
+                }.onFailure { error ->
+                    _inviteError.value = error.message ?: "Failed to send invite"
+                }
+            } finally {
+                _sendingInviteUserIds.update { it - candidate.userId }
+            }
+        }
+    }
+
+    fun respondToInvite(invite: StudyGroupInvite, accept: Boolean) {
+        if (invite.id in _pendingInviteIds.value) return
+        viewModelScope.launch {
+            _pendingInviteIds.update { it + invite.id }
+            try {
+                val result = studyGroupRepository.respondStudyGroupInvite(invite.id, accept)
+                result.onSuccess {
+                    _membershipFeedback.value = StudyGroupFeedback(
+                        message = if (accept) {
+                            "Joined ${invite.courseCode} • ${invite.groupTitle}"
+                        } else {
+                            "Declined invite to ${invite.groupTitle}"
+                        }
+                    )
+                }.onFailure { error ->
+                    _membershipFeedback.value = StudyGroupFeedback(
+                        message = error.message ?: "Could not respond to invite",
+                        isError = true
+                    )
+                }
+            } finally {
+                _pendingInviteIds.update { it - invite.id }
+            }
+        }
+    }
+
+    fun clearInviteError() {
+        _inviteError.value = null
     }
 
     fun toggleMembership(group: StudyGroup) {

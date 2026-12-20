@@ -12,6 +12,8 @@ import com.dbuconnect.data.models.PrivacySettings
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.models.StudyGroupInvite
+import com.dbuconnect.data.models.StudyGroupInviteCandidate
 import com.dbuconnect.data.models.StudyGroupMember
 import com.dbuconnect.data.models.User
 import com.dbuconnect.data.models.Notification
@@ -577,6 +579,63 @@ class SupabaseApiService @Inject constructor(
         )
     } catch (t: Throwable) {
         Result.failure(t)
+    }
+
+    override suspend fun searchStudentsForInvite(groupId: String, query: String): Result<List<StudyGroupInviteCandidate>> {
+        val userId = dataStore.userId.first()
+        if (isDemoSession(userId)) {
+            return mockApiService.searchStudentsForInvite(groupId, query)
+        }
+        return runSupabaseCatching {
+            api.searchStudentsForInvite(
+                SearchInviteStudentsRequest(
+                    queryText = normalizeUsername(query),
+                    targetGroupId = groupId
+                )
+            ).map { it.toCandidate() }
+        }
+    }
+
+    override suspend fun sendStudyGroupInvite(groupId: String, targetUserId: String): Result<StudyGroupInvite> {
+        val userId = dataStore.userId.first()
+        if (isDemoSession(userId)) {
+            return mockApiService.sendStudyGroupInvite(groupId, targetUserId)
+        }
+        return runSupabaseCatching {
+            api.sendStudyGroupInvite(
+                SendStudyGroupInviteRequest(
+                    targetGroupId = groupId,
+                    targetUserId = targetUserId
+                )
+            ).firstOrNull()?.toStudyGroupInvite()
+                ?: error("Study group invite could not be sent")
+        }
+    }
+
+    override suspend fun getMyStudyGroupInvites(): Result<List<StudyGroupInvite>> {
+        val userId = dataStore.userId.first()
+        if (isDemoSession(userId)) {
+            return mockApiService.getMyStudyGroupInvites()
+        }
+        return runSupabaseCatching {
+            api.getMyStudyGroupInvites().map { it.toStudyGroupInvite() }
+        }
+    }
+
+    override suspend fun respondStudyGroupInvite(inviteId: String, accept: Boolean): Result<StudyGroupInvite> {
+        val userId = dataStore.userId.first()
+        if (isDemoSession(userId)) {
+            return mockApiService.respondStudyGroupInvite(inviteId, accept)
+        }
+        return runSupabaseCatching {
+            api.respondStudyGroupInvite(
+                RespondStudyGroupInviteRequest(
+                    inviteId = inviteId,
+                    acceptInvite = accept
+                )
+            ).firstOrNull()?.toStudyGroupInvite()
+                ?: error("Could not respond to study group invite")
+        }
     }
 
     private fun isDemoSession(userId: String?): Boolean =

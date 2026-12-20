@@ -3,7 +3,10 @@ package com.dbuconnect.data.repository
 import com.dbuconnect.data.api.DBUApiService
 import com.dbuconnect.data.datastore.AppDataStore
 import com.dbuconnect.data.db.StudyGroupDao
+import com.dbuconnect.data.db.StudyGroupInviteDao
 import com.dbuconnect.data.models.StudyGroup
+import com.dbuconnect.data.models.StudyGroupInvite
+import com.dbuconnect.data.models.StudyGroupInviteCandidate
 import com.dbuconnect.data.models.StudyGroupMember
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -72,7 +75,8 @@ fun StudyGroup.withOptimisticMembership(join: Boolean): StudyGroup = when {
 class StudyGroupRepository @Inject constructor(
     private val api: DBUApiService,
     private val dataStore: AppDataStore,
-    private val studyGroupDao: StudyGroupDao
+    private val studyGroupDao: StudyGroupDao,
+    private val studyGroupInviteDao: StudyGroupInviteDao
 ) {
     fun observeStudyGroups(
         department: String? = null,
@@ -168,6 +172,35 @@ class StudyGroupRepository @Inject constructor(
         val result = api.deleteStudyGroup(groupId)
         result.onSuccess {
             studyGroupDao.deleteStudyGroup(groupId)
+        }
+        return result
+    }
+
+    fun observePendingInvites(): Flow<List<StudyGroupInvite>> =
+        studyGroupInviteDao.observePendingInvites()
+
+    suspend fun refreshPendingInvites(): Result<List<StudyGroupInvite>> {
+        val result = api.getMyStudyGroupInvites()
+        result.onSuccess { invites ->
+            studyGroupInviteDao.deleteAll()
+            studyGroupInviteDao.insertInvites(invites)
+        }
+        return result
+    }
+
+    suspend fun searchStudentsForInvite(groupId: String, query: String): Result<List<StudyGroupInviteCandidate>> =
+        api.searchStudentsForInvite(groupId, query)
+
+    suspend fun sendStudyGroupInvite(groupId: String, targetUserId: String): Result<StudyGroupInvite> =
+        api.sendStudyGroupInvite(groupId, targetUserId)
+
+    suspend fun respondStudyGroupInvite(inviteId: String, accept: Boolean): Result<StudyGroupInvite> {
+        val result = api.respondStudyGroupInvite(inviteId, accept)
+        result.onSuccess {
+            studyGroupInviteDao.deleteInvite(inviteId)
+            if (accept) {
+                refreshStudyGroups()
+            }
         }
         return result
     }

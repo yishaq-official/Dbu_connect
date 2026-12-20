@@ -6,6 +6,7 @@ import com.dbuconnect.data.models.FriendRequestStatus
 import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.NotificationPreferences
 import com.dbuconnect.data.repository.AppRepository
+import com.dbuconnect.data.repository.StudyGroupRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -13,7 +14,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class NotificationsViewModel @Inject constructor(
-    private val repository: AppRepository
+    private val repository: AppRepository,
+    private val studyGroupRepository: StudyGroupRepository
 ) : ViewModel() {
 
     val notifications: StateFlow<List<Notification>> = repository.observeNotifications()
@@ -34,6 +36,11 @@ class NotificationsViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
+    val activePendingStudyGroupInviteIds: StateFlow<Set<String>> = studyGroupRepository
+        .observePendingInvites()
+        .map { invites -> invites.map { it.id }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
     private val _pendingNotificationIds = MutableStateFlow<Set<String>>(emptySet())
     val pendingNotificationIds: StateFlow<Set<String>> = _pendingNotificationIds.asStateFlow()
 
@@ -52,6 +59,7 @@ class NotificationsViewModel @Inject constructor(
             while (true) {
                 repository.refreshNotifications()
                 repository.refreshFriendRequests()
+                studyGroupRepository.refreshPendingInvites()
                 kotlinx.coroutines.delay(5000) // Poll every 5 seconds for requests & messages
             }
         }
@@ -61,6 +69,7 @@ class NotificationsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.refreshNotifications()
             repository.refreshFriendRequests()
+            studyGroupRepository.refreshPendingInvites()
         }
     }
 
@@ -93,6 +102,30 @@ class NotificationsViewModel @Inject constructor(
                     }
                 }.onFailure { error ->
                     _actionFeedback.value = error.message ?: "Couldn't respond to request"
+                }
+            } finally {
+                _pendingNotificationIds.update { it - notification.id }
+            }
+        }
+    }
+
+    fun respondToStudyGroupInviteNotification(notification: Notification, accept: Boolean) {
+        val inviteId = notification.relatedId
+        if (inviteId.isBlank() || notification.id in _pendingNotificationIds.value) return
+
+        viewModelScope.launch {
+            _pendingNotificationIds.update { it + notification.id }
+            try {
+                val result = studyGroupRepository.respondStudyGroupInvite(inviteId, accept)
+                result.onSuccess { invite ->
+                    repository.markNotificationAsRead(notification.id)
+                    _actionFeedback.value = if (accept) {
+                        "Joined ${invite.groupTitle.ifBlank { "study group" }}!"
+                    } else {
+                        "Invite declined"
+                    }
+                }.onFailure { error ->
+                    _actionFeedback.value = error.message ?: "Couldn't respond to invite"
                 }
             } finally {
                 _pendingNotificationIds.update { it - notification.id }
