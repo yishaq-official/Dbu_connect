@@ -69,11 +69,10 @@ class ProfileValidationAndPrefsTest {
             sampleNotification("3", NotificationType.PROFILE_LIKED),
             sampleNotification("4", NotificationType.REQUEST_ACCEPTED),
             sampleNotification("5", NotificationType.MUTUAL_LIKE),
-            sampleNotification("6", NotificationType.EVENT_REMINDER),
-            sampleNotification("7", NotificationType.INCOMING_CALL)
+            sampleNotification("6", NotificationType.EVENT_REMINDER)
         )
 
-        val onlyMessagesAndCalls = filterNotificationsByPreferences(
+        val onlyMessages = filterNotificationsByPreferences(
             notifications = allTypes,
             prefs = NotificationPreferences(
                 directMessages = true,
@@ -82,7 +81,7 @@ class ProfileValidationAndPrefsTest {
                 eventsAndGroups = false
             )
         )
-        assertEquals(listOf("1", "7"), onlyMessagesAndCalls.map { it.id })
+        assertEquals(listOf("1"), onlyMessages.map { it.id })
 
         val noMessagesOrEvents = filterNotificationsByPreferences(
             notifications = allTypes,
@@ -93,7 +92,7 @@ class ProfileValidationAndPrefsTest {
                 eventsAndGroups = false
             )
         )
-        assertEquals(listOf("2", "3", "4", "5", "7"), noMessagesOrEvents.map { it.id })
+        assertEquals(listOf("2", "3", "4", "5"), noMessagesOrEvents.map { it.id })
     }
 
     @Test

@@ -149,9 +149,6 @@ fun filterNotificationsByPreferences(
         NotificationType.REQUEST_ACCEPTED,
         NotificationType.MUTUAL_LIKE -> prefs.requestAccepted
         NotificationType.EVENT_REMINDER -> prefs.eventsAndGroups
-        NotificationType.INCOMING_CALL,
-        NotificationType.CALL_ACCEPTED,
-        NotificationType.CALL_REJECTED -> true
     }
 }
 
@@ -167,10 +164,7 @@ enum class NotificationType {
     PROFILE_LIKED,
     FRIEND_REQUEST,
     REQUEST_ACCEPTED,
-    EVENT_REMINDER,
-    INCOMING_CALL,
-    CALL_ACCEPTED,
-    CALL_REJECTED
+    EVENT_REMINDER
 }
 
 @Entity(tableName = "notifications")
