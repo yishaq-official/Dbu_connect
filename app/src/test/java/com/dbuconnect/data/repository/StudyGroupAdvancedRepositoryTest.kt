@@ -3,7 +3,7 @@ package com.dbuconnect.data.repository
 import com.dbuconnect.data.api.MockApiService
 import com.dbuconnect.data.models.StudyGroup
 import com.dbuconnect.data.models.StudyGroupInviteStatus
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -75,7 +75,7 @@ class StudyGroupAdvancedRepositoryTest {
     }
 
     @Test
-    fun `mock invite flow searches sends and updates pending state`() = runTest {
+    fun `mock invite flow searches sends and updates pending state`() = runBlocking {
         val api = MockApiService()
         val initialInvites = api.getMyStudyGroupInvites().getOrThrow()
         assertTrue(initialInvites.isNotEmpty())
@@ -91,7 +91,7 @@ class StudyGroupAdvancedRepositoryTest {
     }
 
     @Test
-    fun `mock accept invite joins group and removes pending invite`() = runTest {
+    fun `mock accept invite joins group and removes pending invite`() = runBlocking {
         val api = MockApiService()
         val pending = api.getMyStudyGroupInvites().getOrThrow().first()
 
@@ -106,7 +106,7 @@ class StudyGroupAdvancedRepositoryTest {
     }
 
     @Test
-    fun `mock group messages support send reply and single pinned announcement`() = runTest {
+    fun `mock group messages support send reply and single pinned announcement`() = runBlocking {
         val api = MockApiService()
         val initial = api.getStudyGroupMessages("sg_1").getOrThrow()
         assertTrue(initial.any { it.isPinned })
