@@ -38,18 +38,22 @@ fun Event.effectiveEndTime(): Long = endTime ?: dateTime
 
 /**
  * Returns a copy of this [Event] updated optimistically for [targetStatus],
- * adjusting [attendeeCount] when transitioning into or out of [RsvpStatus.GOING].
+ * adjusting [attendeeCount] when moving into or out of [RsvpStatus.GOING]
+ * and [interestedCount] when moving into or out of [RsvpStatus.INTERESTED].
+ * Both counts are clamped at zero.
  */
-fun Event.withOptimisticRsvp(targetStatus: RsvpStatus): Event {
-    val delta = when {
-        rsvpStatus != RsvpStatus.GOING && targetStatus == RsvpStatus.GOING -> 1
-        rsvpStatus == RsvpStatus.GOING && targetStatus != RsvpStatus.GOING -> -1
-        else -> 0
-    }
-    return copy(
-        rsvpStatus = targetStatus,
-        attendeeCount = (attendeeCount + delta).coerceAtLeast(0)
-    )
+fun Event.withOptimisticRsvp(targetStatus: RsvpStatus): Event = copy(
+    rsvpStatus = targetStatus,
+    attendeeCount = (attendeeCount + rsvpCountDelta(rsvpStatus, targetStatus, RsvpStatus.GOING))
+        .coerceAtLeast(0),
+    interestedCount = (interestedCount + rsvpCountDelta(rsvpStatus, targetStatus, RsvpStatus.INTERESTED))
+        .coerceAtLeast(0)
+)
+
+private fun rsvpCountDelta(current: RsvpStatus, target: RsvpStatus, counted: RsvpStatus): Int = when {
+    current != counted && target == counted -> 1
+    current == counted && target != counted -> -1
+    else -> 0
 }
 
 fun Event.isPast(nowMillis: Long = System.currentTimeMillis()): Boolean =

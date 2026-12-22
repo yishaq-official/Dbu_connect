@@ -19,18 +19,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil.compose.AsyncImage
 import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.isOngoing
 import com.dbuconnect.data.models.isPast
 import com.dbuconnect.presentation.components.DbuCard
 import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.components.EmptyStateView
+import com.dbuconnect.presentation.components.EventPoster
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import java.text.SimpleDateFormat
@@ -151,13 +150,13 @@ fun EventDetailScreen(
                     .verticalScroll(rememberScrollState())
             ) {
                 Box {
-                    AsyncImage(
-                        model = currentEvent.imageUrl,
+                    EventPoster(
+                        imageUrl = currentEvent.imageUrl,
                         contentDescription = currentEvent.title,
-                        contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(240.dp)
+                            .height(240.dp),
+                        placeholderIconSize = 56.dp
                     )
                     EventStatusBadge(
                         isOngoing = isOngoing,
@@ -203,6 +202,11 @@ fun EventDetailScreen(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                         lineHeight = 32.sp
+                    )
+
+                    EventOrganizerLine(
+                        organizerName = currentEvent.organizerName,
+                        modifier = Modifier.padding(top = 10.dp)
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))

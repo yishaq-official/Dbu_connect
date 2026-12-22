@@ -1,5 +1,6 @@
 package com.dbuconnect.presentation.screens.discover
 
+import android.content.ActivityNotFoundException
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -36,13 +37,17 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.FilterAltOff
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -76,6 +81,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,7 +91,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,14 +103,17 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.dbuconnect.data.models.ConnectionStatus
+import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.FilterSettings
 import com.dbuconnect.data.models.ProfileCard
+import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.User
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DBUChip
 import com.dbuconnect.presentation.components.DbuCard
 import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.components.DbuMainHeader
+import com.dbuconnect.presentation.components.DiscoverEventsSkeleton
 import com.dbuconnect.presentation.components.DiscoverFeedSkeleton
 import com.dbuconnect.presentation.components.EmptyStateView
 import com.dbuconnect.presentation.components.PrimaryButton
@@ -124,10 +135,14 @@ import com.dbuconnect.presentation.theme.TextSecondary
 import com.dbuconnect.presentation.theme.TextTertiary
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
 import com.dbuconnect.presentation.viewmodels.ConnectionFeedback
+import com.dbuconnect.presentation.viewmodels.DiscoverEventSections
 import com.dbuconnect.presentation.viewmodels.DiscoverQuickFilter
 import com.dbuconnect.presentation.viewmodels.DiscoverSections
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
 import com.dbuconnect.presentation.viewmodels.NotificationsViewModel
+import com.dbuconnect.presentation.viewmodels.RsvpFeedback
+import com.dbuconnect.presentation.util.buildAddToCalendarIntent
+import kotlinx.coroutines.launch
 import com.dbuconnect.presentation.viewmodels.buildDiscoverSections
 import com.dbuconnect.presentation.viewmodels.countSharedInterests
 
@@ -140,6 +155,9 @@ fun DiscoverScreen(
     onMessageStudent: (String) -> Unit = {},
     onOpenFriends: () -> Unit = {},
     onNavigateToEditProfile: () -> Unit = {},
+    onOpenEvent: (String) -> Unit = {},
+    onOpenStudyGroups: () -> Unit = {},
+    onOpenEventsHub: () -> Unit = {},
     viewModel: DiscoverViewModel = hiltViewModel(),
     notificationsViewModel: NotificationsViewModel = hiltViewModel()
 ) {
@@ -154,6 +172,10 @@ fun DiscoverScreen(
     val connectionFeedback by viewModel.connectionFeedback.collectAsState()
     val hasActiveFilters by viewModel.hasActiveFilters.collectAsState()
     val friendsByUserId by viewModel.friendsByUserId.collectAsState()
+    val eventSections by viewModel.eventSections.collectAsState()
+    val isLoadingEvents by viewModel.isLoadingEvents.collectAsState()
+    val pendingEventIds by viewModel.pendingEventIds.collectAsState()
+    val eventFeedback by viewModel.eventFeedback.collectAsState()
     val unreadNotificationsCount by notificationsViewModel.unreadCount.collectAsState()
 
     var selectedStudentId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -164,12 +186,21 @@ fun DiscoverScreen(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     ConnectionFeedbackSnackbarEffect(
         feedback = connectionFeedback,
         snackbarHostState = snackbarHostState,
         onClear = viewModel::clearFeedback,
         onRetry = viewModel::retryConnectRequest
+    )
+
+    EventRsvpSnackbarEffect(
+        feedback = eventFeedback,
+        snackbarHostState = snackbarHostState,
+        onClear = viewModel::clearEventFeedback,
+        onRetry = viewModel::retryEventRsvp
     )
 
     Scaffold(
@@ -214,6 +245,30 @@ fun DiscoverScreen(
                 }
             },
             onHideStudent = { student -> viewModel.hideStudent(student.userId) },
+            eventSections = eventSections,
+            isLoadingEvents = isLoadingEvents,
+            onEventClick = { event -> onOpenEvent(event.id) },
+            pendingEventIds = pendingEventIds,
+            onToggleInterested = viewModel::toggleInterested,
+            onToggleGoing = viewModel::toggleGoing,
+            onAddToCalendar = { event ->
+                val opened = try {
+                    context.startActivity(buildAddToCalendarIntent(event))
+                    true
+                } catch (_: ActivityNotFoundException) {
+                    false
+                }
+                if (!opened) {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = "No calendar app found to add this event.",
+                            duration = SnackbarDuration.Short
+                        )
+                    }
+                }
+            },
+            onOpenStudyGroups = onOpenStudyGroups,
+            onOpenEventsHub = onOpenEventsHub,
             modifier = Modifier.padding(paddingValues)
         )
     }
@@ -278,9 +333,26 @@ internal fun DiscoverFeedBody(
     onDeclineRequest: (ProfileCard) -> Unit,
     onMessage: (ProfileCard) -> Unit,
     onHideStudent: (ProfileCard) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    eventSections: DiscoverEventSections = DiscoverEventSections(),
+    isLoadingEvents: Boolean = false,
+    onEventClick: (Event) -> Unit = {},
+    pendingEventIds: Set<String> = emptySet(),
+    onToggleInterested: (Event) -> Unit = {},
+    onToggleGoing: (Event) -> Unit = {},
+    onAddToCalendar: (Event) -> Unit = {},
+    onOpenStudyGroups: () -> Unit = {},
+    onOpenEventsHub: () -> Unit = {}
 ) {
     val loadingShimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
+    // Search and student filters only apply to students, so events step aside while they are active.
+    val showEvents = !hasActiveFilters
+    val showEventsSkeleton = showEvents && isLoadingEvents && eventSections.isEmpty
+    val headlineEvents = if (showEvents) {
+        listOfNotNull(eventSections.trending) + eventSections.featured
+    } else {
+        emptyList()
+    }
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -322,7 +394,108 @@ internal fun DiscoverFeedBody(
                             }
                         )
                     }
+                    // Shortcuts that open other screens; they never change the student filters.
+                    item(key = "nav_study_groups") {
+                        DiscoverNavChip(
+                            label = "Study Groups",
+                            icon = Icons.Outlined.Groups,
+                            onClick = onOpenStudyGroups
+                        )
+                    }
+                    item(key = "nav_events_hub") {
+                        DiscoverNavChip(
+                            label = "Events Hub",
+                            icon = Icons.Outlined.Event,
+                            onClick = onOpenEventsHub
+                        )
+                    }
                 }
+            }
+
+            if (showEventsSkeleton) {
+                item(key = "discover_events_skeleton") {
+                    DiscoverEventsSkeleton()
+                }
+            } else if (headlineEvents.isNotEmpty()) {
+                item(key = "discover_events_header") {
+                    DiscoverSectionHeader(title = "Discover Campus Events & Posts")
+                }
+
+                eventSections.trending?.let { trending ->
+                    item(key = "discover_event_trending_${trending.id}") {
+                        val isPending = trending.id in pendingEventIds
+                        val isGoing = trending.rsvpStatus == RsvpStatus.GOING
+                        TrendingEventCard(
+                            event = trending,
+                            onClick = { onEventClick(trending) }
+                        ) {
+                            // Hidden once registered, so tapping it can't cancel a registration.
+                            if (!isGoing) {
+                                EventInterestedButton(
+                                    isInterested = trending.rsvpStatus == RsvpStatus.INTERESTED,
+                                    isPending = isPending,
+                                    onClick = { onToggleInterested(trending) },
+                                    onDarkBackground = true
+                                )
+                            }
+                            EventGoingButton(
+                                isGoing = isGoing,
+                                isPending = isPending,
+                                idleLabel = "Register",
+                                onClick = { onToggleGoing(trending) },
+                                onDarkBackground = true
+                            )
+                        }
+                    }
+                }
+
+                items(
+                    items = eventSections.featured,
+                    key = { "discover_event_featured_${it.id}" }
+                ) { event ->
+                    DiscoverEventCard(
+                        event = event,
+                        onClick = { onEventClick(event) }
+                    ) {
+                        EventAddToCalendarButton(onClick = { onAddToCalendar(event) })
+                    }
+                }
+            }
+
+            if (showEvents && !showEventsSkeleton && eventSections.upcoming.isNotEmpty()) {
+                item(key = "discover_upcoming_header") {
+                    DiscoverSectionHeader(title = "Upcoming Event Posts")
+                }
+
+                items(
+                    items = eventSections.upcoming,
+                    key = { "discover_event_upcoming_${it.id}" }
+                ) { event ->
+                    val isPending = event.id in pendingEventIds
+                    UpcomingEventRow(
+                        event = event,
+                        onClick = { onEventClick(event) }
+                    ) {
+                        EventInterestedIconButton(
+                            isInterested = event.rsvpStatus == RsvpStatus.INTERESTED,
+                            isPending = isPending,
+                            onClick = { onToggleInterested(event) }
+                        )
+                        EventGoingButton(
+                            isGoing = event.rsvpStatus == RsvpStatus.GOING,
+                            isPending = isPending,
+                            idleLabel = "Join Event",
+                            onClick = { onToggleGoing(event) }
+                        )
+                    }
+                }
+            }
+
+            item(key = "discover_students_header") {
+                DiscoverSectionHeader(
+                    title = "Students on Campus",
+                    subtitle = "Find classmates to study, collaborate, or chat with"
+                )
             }
 
             when (uiState) {
@@ -515,7 +688,7 @@ private fun DiscoverSearchBar(
         modifier = Modifier.fillMaxWidth(),
         placeholder = {
             Text(
-                text = "Search students, department, or interests...",
+                text = "Search name, major, or interests...",
                 color = TextTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -557,9 +730,39 @@ private fun DiscoverSearchBar(
 }
 
 @Composable
+private fun DiscoverNavChip(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = PrimaryGreen,
+                modifier = Modifier.size(18.dp)
+            )
+        },
+        shape = RoundedCornerShape(50),
+        // A light green tint keeps TextPrimary readable on both light and dark backgrounds.
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = PrimaryGreen.copy(alpha = 0.14f),
+            labelColor = TextPrimary
+        ),
+        border = AssistChipDefaults.assistChipBorder(
+            enabled = true,
+            borderColor = PrimaryGreen.copy(alpha = 0.5f)
+        )
+    )
+}
+
+@Composable
 private fun DiscoverSectionHeader(
     title: String,
-    subtitle: String
+    subtitle: String? = null
 ) {
     Column(modifier = Modifier.padding(top = 4.dp)) {
         Text(
@@ -568,11 +771,13 @@ private fun DiscoverSectionHeader(
             fontWeight = FontWeight.Bold,
             color = TextPrimary
         )
-        Text(
-            text = subtitle,
-            fontSize = 12.sp,
-            color = TextSecondary
-        )
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = TextSecondary
+            )
+        }
     }
 }
 
@@ -1349,6 +1554,31 @@ private fun ConnectionFeedbackSnackbarEffect(
             )
             if (result == SnackbarResult.ActionPerformed && current.retryUserId != null) {
                 onRetry(current.retryUserId)
+            }
+        } finally {
+            onClear()
+        }
+    }
+}
+
+@Composable
+private fun EventRsvpSnackbarEffect(
+    feedback: RsvpFeedback?,
+    snackbarHostState: SnackbarHostState,
+    onClear: () -> Unit,
+    onRetry: (String, RsvpStatus) -> Unit
+) {
+    LaunchedEffect(feedback) {
+        val current = feedback ?: return@LaunchedEffect
+        try {
+            val canRetry = current.isError && current.retryEventId != null && current.retryStatus != null
+            val result = snackbarHostState.showSnackbar(
+                message = current.message,
+                actionLabel = if (canRetry) "Retry" else null,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed && canRetry) {
+                onRetry(current.retryEventId!!, current.retryStatus!!)
             }
         } finally {
             onClear()

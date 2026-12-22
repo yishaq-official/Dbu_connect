@@ -4,10 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dbuconnect.data.models.ConnectionStatus
+import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.FilterSettings
 import com.dbuconnect.data.models.Match
 import com.dbuconnect.data.models.ProfileCard
+import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.User
+import com.dbuconnect.data.models.isPast
 import com.dbuconnect.data.repository.AppRepository
 import com.dbuconnect.presentation.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,11 +19,16 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+
+/** Longest wait for Room to deliver freshly loaded events before the skeleton is dropped. */
+private const val EVENTS_CACHE_WAIT_MS = 3_000L
 
 enum class DiscoverQuickFilter(val label: String) {
     ALL("All"),
@@ -277,6 +285,42 @@ class DiscoverViewModel @Inject constructor(
             filterSettings.yearRange != 1..5
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    /** Event refreshes still running; several can overlap (startup, filters, pull to refresh). */
+    private val eventLoadsInFlight = MutableStateFlow(0)
+    private val firstEventLoadDone = MutableStateFlow(false)
+
+    /**
+     * True until the first event load finishes, and while any later load runs.
+     * The screen only shows the skeleton when no events are available yet.
+     */
+    val isLoadingEvents: StateFlow<Boolean> = combine(
+        firstEventLoadDone,
+        eventLoadsInFlight
+    ) { firstDone, inFlight ->
+        !firstDone || inFlight > 0
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    /** Bumped after each event refresh so events that have ended drop out of the sections. */
+    private val eventsRefreshTick = MutableStateFlow(0L)
+
+    private val cachedEvents: StateFlow<List<Event>> = repository.observeEvents()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _pendingEventIds = MutableStateFlow<Set<String>>(emptySet())
+    /** Events with an RSVP change in flight; their buttons show a spinner. */
+    val pendingEventIds: StateFlow<Set<String>> = _pendingEventIds.asStateFlow()
+
+    private val _eventFeedback = MutableStateFlow<RsvpFeedback?>(null)
+    /** Snackbar message for the last Interested / Register / Join action. */
+    val eventFeedback: StateFlow<RsvpFeedback?> = _eventFeedback.asStateFlow()
+
+    val eventSections: StateFlow<DiscoverEventSections> = combine(
+        cachedEvents,
+        eventsRefreshTick
+    ) { events, _ ->
+        buildDiscoverEventSections(events)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DiscoverEventSections())
+
     val friendsByUserId: StateFlow<Map<String, Match>> = repository.observeAllMatches()
         .map { matches ->
             buildMap {
@@ -304,6 +348,7 @@ class DiscoverViewModel @Inject constructor(
     }
 
     fun loadCards() {
+        loadEvents()
         viewModelScope.launch {
             if (cachedStudents.value.isEmpty()) {
                 _uiState.value = UiState.Loading
@@ -331,6 +376,7 @@ class DiscoverViewModel @Inject constructor(
         if (_isRefreshing.value) return
         viewModelScope.launch {
             _isRefreshing.value = true
+            loadEvents()
             try {
                 val result = repository.getDiscoverCards()
                 repository.refreshFriendRequests()
@@ -346,6 +392,79 @@ class DiscoverViewModel @Inject constructor(
                 }
             } finally {
                 _isRefreshing.value = false
+            }
+        }
+    }
+
+    /**
+     * Refreshes campus events in their own coroutine, so the student list never waits on them.
+     * A failure keeps any cached events and leaves the student feed untouched.
+     */
+    private fun loadEvents() {
+        viewModelScope.launch {
+            eventLoadsInFlight.update { it + 1 }
+            try {
+                val loaded = repository.refreshEvents().getOrNull().orEmpty()
+                if (loaded.isNotEmpty()) {
+                    // Room delivers the saved events a moment later; keep the skeleton until then.
+                    withTimeoutOrNull(EVENTS_CACHE_WAIT_MS) {
+                        cachedEvents.first { it.isNotEmpty() }
+                    }
+                }
+            } finally {
+                eventsRefreshTick.update { it + 1 }
+                firstEventLoadDone.value = true
+                eventLoadsInFlight.update { it - 1 }
+            }
+        }
+    }
+
+    /** Interested button: INTERESTED <-> NONE. */
+    fun toggleInterested(event: Event) {
+        performEventRsvp(event, nextDiscoverRsvpStatus(event.rsvpStatus, DiscoverEventAction.INTERESTED))
+    }
+
+    /** Register / Join Event button: GOING <-> NONE. */
+    fun toggleGoing(event: Event) {
+        performEventRsvp(event, nextDiscoverRsvpStatus(event.rsvpStatus, DiscoverEventAction.GOING))
+    }
+
+    /** Snackbar Retry after a failed RSVP; uses the event as it is now (rolled back). */
+    fun retryEventRsvp(eventId: String, status: RsvpStatus) {
+        val event = cachedEvents.value.find { it.id == eventId } ?: return
+        performEventRsvp(event, status)
+    }
+
+    fun clearEventFeedback() {
+        _eventFeedback.value = null
+    }
+
+    /**
+     * Sends the RSVP through the existing optimistic repository flow: the card updates at once,
+     * and rolls back with an error snackbar (with Retry) if the request fails.
+     */
+    private fun performEventRsvp(event: Event, target: RsvpStatus) {
+        if (event.isPast() || event.id in _pendingEventIds.value || target == event.rsvpStatus) return
+        val previous = event.rsvpStatus
+        viewModelScope.launch {
+            _pendingEventIds.update { it + event.id }
+            try {
+                repository.rsvpEvent(event.id, target)
+                    .onSuccess {
+                        _eventFeedback.value = RsvpFeedback(
+                            message = discoverRsvpSuccessMessage(event.title, previous, target)
+                        )
+                    }
+                    .onFailure {
+                        _eventFeedback.value = RsvpFeedback(
+                            message = "Couldn't update ${event.title}. Check your connection and try again.",
+                            isError = true,
+                            retryEventId = event.id,
+                            retryStatus = target
+                        )
+                    }
+            } finally {
+                _pendingEventIds.update { it - event.id }
             }
         }
     }

@@ -144,7 +144,11 @@ data class Event(
     val tags: List<String>,
     val rsvpStatus: RsvpStatus = RsvpStatus.NONE,
     val attendeeCount: Int = 0,
-    val attendeesFromDept: Int = 0
+    val attendeesFromDept: Int = 0,
+    val organizerId: String = "",
+    val organizerName: String = "",
+    val interestedCount: Int = 0,
+    val attendeePhotos: List<String> = emptyList()
 )
 
 enum class RsvpStatus {
