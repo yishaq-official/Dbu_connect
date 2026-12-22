@@ -44,10 +44,14 @@ import com.dbuconnect.data.models.Event
 import com.dbuconnect.presentation.components.DbuCard
 import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.theme.BackgroundPrimary
+import com.dbuconnect.presentation.theme.BorderDefault
 import com.dbuconnect.presentation.theme.DBUConnectTheme
 import com.dbuconnect.presentation.theme.PrimaryGreen
 import com.dbuconnect.presentation.theme.PrimaryGreenDark
 import com.dbuconnect.presentation.theme.PrimaryGreenLight
+import com.dbuconnect.presentation.theme.SurfaceMuted
+import com.dbuconnect.presentation.theme.TextPrimary
+import com.dbuconnect.presentation.theme.TextSecondary
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
 import com.dbuconnect.presentation.viewmodels.discoverEventInfoLine
 import com.dbuconnect.presentation.viewmodels.discoverJoinedLabel
@@ -267,6 +271,103 @@ internal fun AttendeeAvatars(
     }
 }
 
+/**
+ * The smaller event card shown under the Trending Event card: poster thumbnail on the left,
+ * title, organizer • date • location and up to 2 tag chips on the right.
+ * [actions] holds the card's button (Add to Calendar), placed bottom-right.
+ */
+@Composable
+internal fun DiscoverEventCard(
+    event: Event,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    nowMillis: Long = System.currentTimeMillis(),
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    val infoLine = discoverEventInfoLine(
+        organizerName = event.organizerName,
+        timeLabel = formatDiscoverEventTime(event.dateTime, event.endTime, nowMillis),
+        location = event.location
+    )
+    val tags = event.tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(2)
+
+    DbuCard(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = PaddingValues(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            EventPoster(
+                imageUrl = event.imageUrl,
+                contentDescription = "${event.title} poster",
+                placeholderIconSize = 28.dp,
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(RoundedCornerShape(12.dp))
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = event.title,
+                    color = TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 21.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (infoLine.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = infoLine,
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                tags.forEach { tag -> EventTagChip(tag) }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions
+            )
+        }
+    }
+}
+
+@Composable
+private fun EventTagChip(label: String) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = SurfaceMuted.copy(alpha = 0.6f),
+        border = BorderStroke(1.dp, BorderDefault)
+    ) {
+        Text(
+            text = label,
+            color = TextSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Previews (sample data for the Android Studio preview only)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -311,6 +412,60 @@ private fun TrendingEventCardPreviewContent(darkTheme: Boolean) {
             }
         }
     }
+}
+
+private val previewCompactEvent = Event(
+    id = "preview_compact",
+    title = "Annual Cultural Food Festival",
+    description = "",
+    dateTime = previewNow + 4 * 24 * 60 * 60 * 1000L,
+    location = "Quad Lawn",
+    tags = listOf("Culture", "Food & Music", "Social"),
+    organizerName = "International Student Association"
+)
+
+@Composable
+private fun DiscoverEventCardPreviewContent(darkTheme: Boolean) {
+    DBUConnectTheme(darkTheme = darkTheme) {
+        Surface(color = BackgroundPrimary) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                DiscoverEventCard(
+                    event = previewCompactEvent,
+                    onClick = {},
+                    nowMillis = previewNow
+                )
+                DiscoverEventCard(
+                    event = previewCompactEvent.copy(
+                        title = "Library Hall Study Night with a Long Title That Wraps",
+                        organizerName = "",
+                        tags = emptyList()
+                    ),
+                    onClick = {},
+                    nowMillis = previewNow
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Compact Event Light", showBackground = true, widthDp = 380)
+@Composable
+private fun DiscoverEventCardLightPreview() {
+    DiscoverEventCardPreviewContent(darkTheme = false)
+}
+
+@Preview(
+    name = "Compact Event Dark",
+    showBackground = true,
+    widthDp = 380,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun DiscoverEventCardDarkPreview() {
+    DiscoverEventCardPreviewContent(darkTheme = true)
 }
 
 @Preview(name = "Trending Event Light", showBackground = true, widthDp = 380)
