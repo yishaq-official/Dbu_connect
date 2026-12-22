@@ -135,6 +135,21 @@ class DiscoverEventSectionsTest {
     }
 
     @Test
+    fun `upcoming list is capped and keeps the soonest events`() {
+        val events = (1..12).map { event("e$it", startOffsetHours = it.toLong()) }
+
+        val sections = buildDiscoverEventSections(events, nowMillis = now)
+
+        assertNull(sections.trending)
+        assertEquals(listOf("e1", "e2"), sections.featured.map { it.id })
+        assertEquals(DISCOVER_UPCOMING_EVENT_LIMIT, sections.upcoming.size)
+        assertEquals(listOf("e3", "e4", "e5", "e6", "e7"), sections.upcoming.map { it.id })
+
+        val custom = buildDiscoverEventSections(events, nowMillis = now, upcomingLimit = 2)
+        assertEquals(listOf("e3", "e4"), custom.upcoming.map { it.id })
+    }
+
+    @Test
     fun `featured count is respected and handles fewer events`() {
         val events = listOf(
             event("top", startOffsetHours = 1, attendees = 9),

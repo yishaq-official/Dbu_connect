@@ -368,6 +368,22 @@ internal fun DiscoverFeedBody(
                 }
             }
 
+            if (!showEventsSkeleton && eventSections.upcoming.isNotEmpty()) {
+                item(key = "discover_upcoming_header") {
+                    DiscoverSectionHeader(title = "Upcoming Event Posts")
+                }
+
+                items(
+                    items = eventSections.upcoming,
+                    key = { "discover_event_upcoming_${it.id}" }
+                ) { event ->
+                    UpcomingEventRow(
+                        event = event,
+                        onClick = { onEventClick(event) }
+                    )
+                }
+            }
+
             when (uiState) {
                 is UiState.Loading -> {
                     item(key = "discover_skeleton") {

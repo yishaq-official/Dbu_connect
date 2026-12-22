@@ -13,6 +13,9 @@ import kotlin.math.roundToLong
 /** Number of smaller event cards shown under the Trending Event card. */
 internal const val DISCOVER_FEATURED_EVENT_COUNT = 2
 
+/** Most rows in the "Upcoming Event Posts" list; the full list lives on the Events tab. */
+internal const val DISCOVER_UPCOMING_EVENT_LIMIT = 5
+
 /**
  * Campus events for the Discover screen.
  *
@@ -35,12 +38,13 @@ data class DiscoverEventSections(
  *   When no event has any attendees there is no trending event, so the badge is never
  *   shown for an event nobody has joined.
  * - Featured: the next [featuredCount] events, soonest first.
- * - Upcoming: all remaining events, soonest first.
+ * - Upcoming: the next [upcomingLimit] remaining events, soonest first.
  */
 internal fun buildDiscoverEventSections(
     events: List<Event>,
     nowMillis: Long = System.currentTimeMillis(),
-    featuredCount: Int = DISCOVER_FEATURED_EVENT_COUNT
+    featuredCount: Int = DISCOVER_FEATURED_EVENT_COUNT,
+    upcomingLimit: Int = DISCOVER_UPCOMING_EVENT_LIMIT
 ): DiscoverEventSections {
     val active = partitionAndSortEvents(events, nowMillis).upcoming
     if (active.isEmpty()) return DiscoverEventSections()
@@ -56,7 +60,7 @@ internal fun buildDiscoverEventSections(
 
     val remaining = active.filterNot { it.id == trending?.id }
     val featured = remaining.take(featuredCount.coerceAtLeast(0))
-    val upcoming = remaining.drop(featured.size)
+    val upcoming = remaining.drop(featured.size).take(upcomingLimit.coerceAtLeast(0))
 
     return DiscoverEventSections(
         trending = trending,
