@@ -219,15 +219,7 @@ fun DBUConnectNavHost(
                     onMessageStudent = { matchId ->
                         navController.navigate(Screen.Chat.createRoute(matchId))
                     },
-                    onOpenFriends = {
-                        navController.navigate(Screen.Friends.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onOpenMessages = { navigateToMainTab(navController, Screen.Messages.route) },
                     onNavigateToEditProfile = { navController.navigate(Screen.EditProfile.route) },
                     onOpenEvent = { eventId ->
                         navController.navigate(Screen.EventDetail.createRoute(eventId))
@@ -293,6 +285,8 @@ fun DBUConnectNavHost(
                                 val chatId = notification.relatedId
                                 if (chatId.isNotBlank()) {
                                     navController.navigate(Screen.Chat.createRoute(chatId))
+                                } else {
+                                    navigateToMainTab(navController, Screen.Messages.route)
                                 }
                             }
                             NotificationType.STUDY_GROUP_MENTION -> {

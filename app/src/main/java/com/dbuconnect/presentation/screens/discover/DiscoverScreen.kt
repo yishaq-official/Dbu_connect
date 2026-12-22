@@ -154,7 +154,7 @@ fun DiscoverScreen(
     onNavigateToNotifications: () -> Unit,
     onNavigateToSettings: () -> Unit = {},
     onMessageStudent: (String) -> Unit = {},
-    onOpenFriends: () -> Unit = {},
+    onOpenMessages: () -> Unit = {},
     onNavigateToEditProfile: () -> Unit = {},
     onOpenEvent: (String) -> Unit = {},
     onOpenStudyGroups: () -> Unit = {},
@@ -242,7 +242,7 @@ fun DiscoverScreen(
                 if (match != null) {
                     onMessageStudent(match.id)
                 } else {
-                    onOpenFriends()
+                    onOpenMessages()
                 }
             },
             onHideStudent = { student -> viewModel.hideStudent(student.userId) },
@@ -299,7 +299,7 @@ fun DiscoverScreen(
                 if (match != null) {
                     onMessageStudent(match.id)
                 } else {
-                    onOpenFriends()
+                    onOpenMessages()
                 }
             },
             onHideStudent = {
