@@ -334,8 +334,14 @@ internal fun DiscoverFeedBody(
     onAddToCalendar: (Event) -> Unit = {}
 ) {
     val loadingShimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
-    val showEventsSkeleton = isLoadingEvents && eventSections.isEmpty
-    val headlineEvents = listOfNotNull(eventSections.trending) + eventSections.featured
+    // Search and student filters only apply to students, so events step aside while they are active.
+    val showEvents = !hasActiveFilters
+    val showEventsSkeleton = showEvents && isLoadingEvents && eventSections.isEmpty
+    val headlineEvents = if (showEvents) {
+        listOfNotNull(eventSections.trending) + eventSections.featured
+    } else {
+        emptyList()
+    }
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -430,7 +436,7 @@ internal fun DiscoverFeedBody(
                 }
             }
 
-            if (!showEventsSkeleton && eventSections.upcoming.isNotEmpty()) {
+            if (showEvents && !showEventsSkeleton && eventSections.upcoming.isNotEmpty()) {
                 item(key = "discover_upcoming_header") {
                     DiscoverSectionHeader(title = "Upcoming Event Posts")
                 }
@@ -457,6 +463,13 @@ internal fun DiscoverFeedBody(
                         )
                     }
                 }
+            }
+
+            item(key = "discover_students_header") {
+                DiscoverSectionHeader(
+                    title = "Students on Campus",
+                    subtitle = "Find classmates to study, collaborate, or chat with"
+                )
             }
 
             when (uiState) {
@@ -649,7 +662,7 @@ private fun DiscoverSearchBar(
         modifier = Modifier.fillMaxWidth(),
         placeholder = {
             Text(
-                text = "Search students, department, or interests...",
+                text = "Search name, major, or interests...",
                 color = TextTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
