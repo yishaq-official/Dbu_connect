@@ -158,36 +158,31 @@ internal fun TrendingEventCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                // The joined row gets its own line so the label is never squeezed by the buttons.
+                if (joinedLabel.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (event.attendeePhotos.isNotEmpty()) {
+                            AttendeeAvatars(photos = event.attendeePhotos)
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = joinedLabel,
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 12.sp,
+                            lineHeight = 15.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (joinedLabel.isNotEmpty()) {
-                            if (event.attendeePhotos.isNotEmpty()) {
-                                AttendeeAvatars(photos = event.attendeePhotos)
-                                Spacer(modifier = Modifier.width(8.dp))
-                            }
-                            Text(
-                                text = joinedLabel,
-                                color = Color.White.copy(alpha = 0.9f),
-                                fontSize = 12.sp,
-                                lineHeight = 15.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        content = actions
-                    )
-                }
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = actions
+                )
             }
         }
     }
@@ -414,7 +409,8 @@ internal fun UpcomingEventRow(
                     color = TextPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    lineHeight = 19.sp,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (infoLine.isNotEmpty()) {
