@@ -220,6 +220,19 @@ class DiscoverEventSectionsTest {
     }
 
     @Test
+    fun `upcoming info line uses first non blank tag and skips blanks`() {
+        assertEquals(
+            "Study • Today, 4:00 PM • Library Hall",
+            discoverUpcomingInfoLine(listOf("Study", "CS"), "Today, 4:00 PM", "Library Hall")
+        )
+        assertEquals(
+            "Social • Friday, 6:00 PM",
+            discoverUpcomingInfoLine(listOf(" ", " Social "), "Friday, 6:00 PM", "")
+        )
+        assertEquals("Friday, 6:00 PM • Events Hub", discoverUpcomingInfoLine(emptyList(), "Friday, 6:00 PM", "Events Hub"))
+    }
+
+    @Test
     fun `joined label is empty when nobody joined`() {
         assertEquals("", discoverJoinedLabel(0))
         assertEquals("Joined by 1 student", discoverJoinedLabel(1))

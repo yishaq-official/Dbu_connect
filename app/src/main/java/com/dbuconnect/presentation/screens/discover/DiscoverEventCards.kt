@@ -56,6 +56,7 @@ import com.dbuconnect.presentation.theme.isAppInDarkTheme
 import com.dbuconnect.presentation.viewmodels.discoverEventInfoLine
 import com.dbuconnect.presentation.viewmodels.discoverJoinedLabel
 import com.dbuconnect.presentation.viewmodels.discoverOrganizerLabel
+import com.dbuconnect.presentation.viewmodels.discoverUpcomingInfoLine
 import com.dbuconnect.presentation.viewmodels.formatDiscoverEventTime
 
 private val TrendingCardHeight = 260.dp
@@ -367,6 +368,65 @@ internal fun DiscoverEventCard(
     }
 }
 
+/**
+ * One row of the compact "Upcoming Event Posts" list: title and
+ * "<category> • <time> • <location>" on the left, [actions] (Join Event / Interested) on the right.
+ */
+@Composable
+internal fun UpcomingEventRow(
+    event: Event,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    nowMillis: Long = System.currentTimeMillis(),
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    val infoLine = discoverUpcomingInfoLine(
+        tags = event.tags,
+        timeLabel = formatDiscoverEventTime(event.dateTime, event.endTime, nowMillis),
+        location = event.location
+    )
+
+    DbuCard(
+        onClick = onClick,
+        modifier = modifier,
+        minHeight = 64.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = event.title,
+                    color = TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (infoLine.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = infoLine,
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions
+            )
+        }
+    }
+}
+
 @Composable
 private fun EventTagChip(label: String) {
     Surface(
@@ -467,6 +527,55 @@ private fun DiscoverEventCardPreviewContent(darkTheme: Boolean) {
             }
         }
     }
+}
+
+@Composable
+private fun UpcomingEventRowPreviewContent(darkTheme: Boolean) {
+    DBUConnectTheme(darkTheme = darkTheme) {
+        Surface(color = BackgroundPrimary) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                UpcomingEventRow(
+                    event = previewCompactEvent.copy(
+                        title = "Bio-Chemistry Lab Meetup & Discussion",
+                        dateTime = previewNow + 6 * 60 * 60 * 1000L,
+                        location = "Library Hall",
+                        tags = listOf("Study")
+                    ),
+                    onClick = {},
+                    nowMillis = previewNow
+                )
+                UpcomingEventRow(
+                    event = previewCompactEvent.copy(
+                        title = "Campus Quiz Night & Trivia",
+                        location = "Events Hub",
+                        tags = listOf("Social")
+                    ),
+                    onClick = {},
+                    nowMillis = previewNow
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Upcoming Event Row Light", showBackground = true, widthDp = 380)
+@Composable
+private fun UpcomingEventRowLightPreview() {
+    UpcomingEventRowPreviewContent(darkTheme = false)
+}
+
+@Preview(
+    name = "Upcoming Event Row Dark",
+    showBackground = true,
+    widthDp = 380,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun UpcomingEventRowDarkPreview() {
+    UpcomingEventRowPreviewContent(darkTheme = true)
 }
 
 @Preview(name = "Compact Event Light", showBackground = true, widthDp = 380)

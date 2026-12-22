@@ -135,6 +135,20 @@ internal fun discoverEventInfoLine(
     location.trim().takeIf { it.isNotEmpty() }
 ).joinToString(" • ")
 
+/**
+ * The line under a title in the "Upcoming Event Posts" list: "<first tag> • <time> • <location>",
+ * for example "Study • Today, 4:00 PM • Library Hall". Blank parts are skipped.
+ */
+internal fun discoverUpcomingInfoLine(
+    tags: List<String>,
+    timeLabel: String,
+    location: String
+): String = listOfNotNull(
+    tags.firstOrNull { it.isNotBlank() }?.trim(),
+    timeLabel.trim().takeIf { it.isNotEmpty() },
+    location.trim().takeIf { it.isNotEmpty() }
+).joinToString(" • ")
+
 /** "Organized by X", or empty when the event has no organizer. */
 internal fun discoverOrganizerLabel(organizerName: String): String =
     organizerName.trim().takeIf { it.isNotEmpty() }?.let { "Organized by $it" }.orEmpty()
