@@ -149,7 +149,7 @@ fun FriendsScreen(
     Scaffold(
         topBar = {
             DbuMainHeader(
-                title = "Friends",
+                title = "Connections",
                 unreadNotificationsCount = unreadNotificationsCount,
                 onNavigateToNotifications = onNavigateToNotifications,
                 onNavigateToSettings = onNavigateToSettings,
@@ -165,7 +165,7 @@ fun FriendsScreen(
                                 FriendsTab.entries.forEachIndexed { index, tab ->
                                     val isSelected = selectedTab == tab
                                     val label = when (tab) {
-                                        FriendsTab.FRIENDS -> "Friends"
+                                        FriendsTab.FRIENDS -> "Connections"
                                         FriendsTab.REQUESTS -> if (pendingIncomingCount > 0) {
                                             "Requests ($pendingIncomingCount)"
                                         } else {
