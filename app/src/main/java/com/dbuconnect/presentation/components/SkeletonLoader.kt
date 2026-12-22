@@ -413,6 +413,58 @@ fun DiscoverFeedSkeleton(
 }
 
 /**
+ * Skeleton preset matching the Discover events section
+ * (one large Trending Event card and one smaller event card).
+ */
+@Composable
+fun DiscoverEventsSkeleton(
+    modifier: Modifier = Modifier,
+    brush: Brush = rememberShimmerBrush()
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SkeletonTextLine(widthFraction = 0.62f, height = 18.dp, brush = brush)
+
+        SkeletonBox(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp),
+            shape = DbuCardDefaults.Shape,
+            brush = brush
+        )
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = DbuCardDefaults.Shape,
+            color = DbuCardDefaults.containerColor(),
+            shadowElevation = DbuCardDefaults.Elevation,
+            border = DbuCardDefaults.border()
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SkeletonBox(
+                    modifier = Modifier.size(84.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    brush = brush
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    SkeletonTextLine(widthFraction = 0.75f, height = 16.dp, brush = brush)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SkeletonTextLine(widthFraction = 0.9f, height = 12.dp, brush = brush)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SkeletonTextLine(widthFraction = 0.5f, height = 12.dp, brush = brush)
+                }
+            }
+        }
+    }
+}
+
+/**
  * Skeleton preset matching legacy swipeable card on the Discover screen.
  */
 @Composable
@@ -808,6 +860,38 @@ private fun DiscoverFeedSkeletonDarkPreview() {
                 .padding(16.dp)
         ) {
             DiscoverFeedSkeleton()
+        }
+    }
+}
+
+@Preview(name = "Discover Events Skeleton Light", showBackground = true)
+@Composable
+private fun DiscoverEventsSkeletonLightPreview() {
+    DBUConnectTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .background(BackgroundPrimary)
+                .padding(16.dp)
+        ) {
+            DiscoverEventsSkeleton()
+        }
+    }
+}
+
+@Preview(
+    name = "Discover Events Skeleton Dark",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun DiscoverEventsSkeletonDarkPreview() {
+    DBUConnectTheme(darkTheme = true) {
+        Box(
+            modifier = Modifier
+                .background(BackgroundPrimary)
+                .padding(16.dp)
+        ) {
+            DiscoverEventsSkeleton()
         }
     }
 }

@@ -41,7 +41,7 @@ interface SupabaseRestApi {
 
     @Headers("Prefer: return=representation")
     @POST("rest/v1/events")
-    suspend fun createEvent(@Body event: EventDto): List<EventDto>
+    suspend fun createEvent(@Body event: CreateEventRequest): List<EventDto>
 
     @Headers("Prefer: return=representation")
     @PATCH("rest/v1/events")

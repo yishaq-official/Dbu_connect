@@ -47,6 +47,13 @@ fun CreateEventScreen(
     val isPublishing by viewModel.isPublishing.collectAsState()
     val publishSuccess by viewModel.publishSuccess.collectAsState()
     val error by viewModel.error.collectAsState()
+    val currentUser by viewModel.currentUser.collectAsState()
+    val scrollState = rememberScrollState()
+
+    // The error box sits at the top of the form, so bring it into view when it appears.
+    LaunchedEffect(error) {
+        if (error != null) scrollState.animateScrollTo(0)
+    }
 
     // Issue #18: image picker launcher
     val imagePickerLauncher = rememberLauncherForActivityResult(
@@ -61,7 +68,6 @@ fun CreateEventScreen(
         }
     }
 
-    val isFormValid = title.isNotBlank() && date.isNotBlank() && location.isNotBlank() && !isPublishing
 
     Scaffold(
         topBar = {
@@ -90,8 +96,18 @@ fun CreateEventScreen(
             ) {
                 PrimaryButton(
                     text = if (isPublishing) "Publishing..." else "Publish Event",
-                    onClick = { viewModel.publishEvent(title, description, date, time, location) },
-                    enabled = isFormValid,
+                    // Stays enabled so missing fields get a clear message instead of a dead button.
+                    onClick = {
+                        viewModel.publishEvent(
+                            title = title,
+                            description = description,
+                            date = date,
+                            time = time,
+                            location = location,
+                            posterUri = imageUri?.toString()
+                        )
+                    },
+                    enabled = !isPublishing,
                     modifier = Modifier.padding(20.dp).height(54.dp)
                 )
             }
@@ -102,7 +118,7 @@ fun CreateEventScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
@@ -113,6 +129,23 @@ fun CreateEventScreen(
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
             )
+
+            currentUser?.name?.takeIf { it.isNotBlank() }?.let { organizerName ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.Person,
+                        contentDescription = null,
+                        tint = PrimaryGreen,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Organized by $organizerName",
+                        color = TextSecondary,
+                        fontSize = 14.sp
+                    )
+                }
+            }
 
             // Issue #19: display error if publishing fails
             if (error != null) {

@@ -45,6 +45,8 @@ interface DBUApiService {
     suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?>
     suspend fun getFriendRequests(): Result<List<FriendRequest>>
     suspend fun uploadProfilePhoto(userId: String, bytes: ByteArray, mimeType: String, extension: String): Result<String>
+    /** Uploads an event poster and returns its public URL. Only admins may upload posters. */
+    suspend fun uploadEventPoster(userId: String, bytes: ByteArray, mimeType: String, extension: String): Result<String>
     suspend fun getBlockedUsers(): Result<List<BlockedUser>>
     suspend fun unblockUser(userId: String): Result<Unit>
     suspend fun submitSupportFeedback(category: String, message: String): Result<Unit>

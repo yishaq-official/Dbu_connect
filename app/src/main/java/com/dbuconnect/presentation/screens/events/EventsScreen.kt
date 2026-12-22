@@ -18,13 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil.compose.AsyncImage
 import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.EventFilter
 import com.dbuconnect.data.models.RsvpStatus
@@ -35,10 +33,12 @@ import com.dbuconnect.presentation.components.DbuCard
 import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.components.EmptyStateView
 import com.dbuconnect.presentation.components.EventCardSkeleton
+import com.dbuconnect.presentation.components.EventPoster
 import com.dbuconnect.presentation.components.rememberShimmerBrush
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import com.dbuconnect.presentation.viewmodels.RsvpFeedback
+import com.dbuconnect.presentation.viewmodels.discoverOrganizerLabel
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -402,14 +402,14 @@ private fun EventCard(
         contentPadding = PaddingValues(0.dp)
     ) {
         Box {
-            // Event image
-            AsyncImage(
-                model = event.imageUrl,
+            // Event poster, or the themed placeholder when there is none or it fails to load
+            EventPoster(
+                imageUrl = event.imageUrl,
                 contentDescription = event.title,
-                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(180.dp)
+                    .height(180.dp),
+                placeholderIconSize = 48.dp
             )
 
             EventStatusBadge(
@@ -450,6 +450,11 @@ private fun EventCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     lineHeight = 28.sp
+                )
+
+                EventOrganizerLine(
+                    organizerName = event.organizerName,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -638,6 +643,35 @@ internal fun EventRsvpButton(
                 color = if (isGoing) PrimaryGreenDark else Color.White
             )
         }
+    }
+}
+
+/** "Organized by X" with a person icon. Shows nothing when the event has no organizer. */
+@Composable
+internal fun EventOrganizerLine(
+    organizerName: String,
+    modifier: Modifier = Modifier
+) {
+    val label = discoverOrganizerLabel(organizerName)
+    if (label.isEmpty()) return
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Person,
+            contentDescription = null,
+            tint = PrimaryGreen,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            color = TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

@@ -20,7 +20,7 @@ import com.dbuconnect.data.models.*
         StudyGroupMessage::class,
         FriendRequest::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -217,6 +217,15 @@ abstract class DBUDatabase : RoomDatabase() {
                         timestamp INTEGER NOT NULL
                     )"""
                 )
+            }
+        }
+
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE events ADD COLUMN organizerId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE events ADD COLUMN organizerName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE events ADD COLUMN interestedCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE events ADD COLUMN attendeePhotos TEXT NOT NULL DEFAULT '[]'")
             }
         }
     }
