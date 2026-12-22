@@ -20,6 +20,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.dbuconnect.presentation.components.FloatingBarItem
+import com.dbuconnect.presentation.components.FloatingBottomBar
 import com.dbuconnect.presentation.screens.auth.LoginScreen
 import com.dbuconnect.presentation.screens.auth.SignUpScreen
 import com.dbuconnect.presentation.screens.chat.ChatScreen
@@ -95,47 +97,29 @@ fun DBUConnectNavHost(
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar(
-                    containerColor = BackgroundWhite,
-                    contentColor = PrimaryGreen,
-                    tonalElevation = 0.dp
-                ) {
-                    BottomNavItem.entries.forEach { item ->
-                        val selected = currentDestination?.hierarchy?.any { it.route == item.route } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(item.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                    contentDescription = item.label
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = item.label,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = PrimaryGreen,
-                                selectedTextColor = PrimaryGreen,
-                                unselectedIconColor = TextTertiary,
-                                unselectedTextColor = TextTertiary,
-                                indicatorColor = PrimaryGreenContainer
-                            )
+                val selectedRoute = BottomNavItem.entries.firstOrNull { item ->
+                    currentDestination?.hierarchy?.any { it.route == item.route } == true
+                }?.route
+                FloatingBottomBar(
+                    items = BottomNavItem.entries.map { item ->
+                        FloatingBarItem(
+                            key = item.route,
+                            label = item.label,
+                            selectedIcon = item.selectedIcon,
+                            unselectedIcon = item.unselectedIcon
                         )
+                    },
+                    selectedKey = selectedRoute,
+                    onItemClick = { item ->
+                        navController.navigate(item.key) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
-                }
+                )
             }
         }
     ) { innerPadding ->
