@@ -1,5 +1,6 @@
 package com.dbuconnect.presentation.screens.discover
 
+import android.content.ActivityNotFoundException
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -76,6 +77,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,6 +87,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -133,6 +136,8 @@ import com.dbuconnect.presentation.viewmodels.DiscoverSections
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
 import com.dbuconnect.presentation.viewmodels.NotificationsViewModel
 import com.dbuconnect.presentation.viewmodels.RsvpFeedback
+import com.dbuconnect.presentation.util.buildAddToCalendarIntent
+import kotlinx.coroutines.launch
 import com.dbuconnect.presentation.viewmodels.buildDiscoverSections
 import com.dbuconnect.presentation.viewmodels.countSharedInterests
 
@@ -174,6 +179,8 @@ fun DiscoverScreen(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     ConnectionFeedbackSnackbarEffect(
         feedback = connectionFeedback,
@@ -237,6 +244,22 @@ fun DiscoverScreen(
             pendingEventIds = pendingEventIds,
             onToggleInterested = viewModel::toggleInterested,
             onToggleGoing = viewModel::toggleGoing,
+            onAddToCalendar = { event ->
+                val opened = try {
+                    context.startActivity(buildAddToCalendarIntent(event))
+                    true
+                } catch (_: ActivityNotFoundException) {
+                    false
+                }
+                if (!opened) {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = "No calendar app found to add this event.",
+                            duration = SnackbarDuration.Short
+                        )
+                    }
+                }
+            },
             modifier = Modifier.padding(paddingValues)
         )
     }
@@ -307,7 +330,8 @@ internal fun DiscoverFeedBody(
     onEventClick: (Event) -> Unit = {},
     pendingEventIds: Set<String> = emptySet(),
     onToggleInterested: (Event) -> Unit = {},
-    onToggleGoing: (Event) -> Unit = {}
+    onToggleGoing: (Event) -> Unit = {},
+    onAddToCalendar: (Event) -> Unit = {}
 ) {
     val loadingShimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
     val showEventsSkeleton = isLoadingEvents && eventSections.isEmpty
@@ -400,7 +424,9 @@ internal fun DiscoverFeedBody(
                     DiscoverEventCard(
                         event = event,
                         onClick = { onEventClick(event) }
-                    )
+                    ) {
+                        EventAddToCalendarButton(onClick = { onAddToCalendar(event) })
+                    }
                 }
             }
 

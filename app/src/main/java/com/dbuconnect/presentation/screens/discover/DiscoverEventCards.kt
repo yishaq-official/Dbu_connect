@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.StarBorder
@@ -572,6 +573,30 @@ internal fun EventGoingButton(
             Spacer(modifier = Modifier.width(6.dp))
             Text("Going", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
+    }
+}
+
+/** Outlined "Add to Calendar" button for the smaller event cards. */
+@Composable
+internal fun EventAddToCalendarButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.height(36.dp),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, BorderDefault),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.CalendarMonth,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text("Add to Calendar", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
