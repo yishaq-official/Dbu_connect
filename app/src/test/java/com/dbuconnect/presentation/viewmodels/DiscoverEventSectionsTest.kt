@@ -5,6 +5,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 class DiscoverEventSectionsTest {
@@ -142,6 +145,76 @@ class DiscoverEventSectionsTest {
 
         assertEquals(listOf("only"), sections.featured.map { it.id })
         assertTrue(sections.upcoming.isEmpty())
+    }
+
+    private val utc = TimeZone.getTimeZone("UTC")
+
+    private fun utcMillis(year: Int, month: Int, day: Int, hour: Int, minute: Int = 0): Long =
+        Calendar.getInstance(utc, Locale.US).apply {
+            clear()
+            set(year, month - 1, day, hour, minute)
+        }.timeInMillis
+
+    private fun timeLabel(start: Long, end: Long?, now: Long) =
+        formatDiscoverEventTime(start, end, nowMillis = now, timeZone = utc, locale = Locale.US)
+
+    @Test
+    fun `time label uses Today and Tomorrow with same day end time`() {
+        val now = utcMillis(2026, 12, 22, 9)
+
+        assertEquals(
+            "Today, 4:00 PM",
+            timeLabel(utcMillis(2026, 12, 22, 16), null, now)
+        )
+        assertEquals(
+            "Tomorrow, 2:00 PM - 6:00 PM",
+            timeLabel(utcMillis(2026, 12, 23, 14), utcMillis(2026, 12, 23, 18), now)
+        )
+    }
+
+    @Test
+    fun `time label uses weekday within a week and short date after`() {
+        val now = utcMillis(2026, 12, 22, 9) // Tuesday
+
+        assertEquals("Friday, 6:00 PM", timeLabel(utcMillis(2026, 12, 25, 18), null, now))
+        assertEquals("Wed, Dec 30, 10:30 AM", timeLabel(utcMillis(2026, 12, 30, 10, 30), null, now))
+        assertEquals("Fri, Jan 8, 2027, 9:00 AM", timeLabel(utcMillis(2027, 1, 8, 9), null, now))
+    }
+
+    @Test
+    fun `time label for ongoing and multi day events`() {
+        val now = utcMillis(2026, 12, 22, 15)
+
+        assertEquals(
+            "Happening now, until 6:00 PM",
+            timeLabel(utcMillis(2026, 12, 22, 14), utcMillis(2026, 12, 22, 18), now)
+        )
+        assertEquals(
+            "Happening now",
+            timeLabel(utcMillis(2026, 12, 22, 14), utcMillis(2026, 12, 24, 18), now)
+        )
+        // Multi-day upcoming event: only the start time is shown.
+        assertEquals(
+            "Tomorrow, 9:00 AM",
+            timeLabel(utcMillis(2026, 12, 23, 9), utcMillis(2026, 12, 25, 17), now)
+        )
+    }
+
+    @Test
+    fun `info line skips blank organizer and location`() {
+        assertEquals(
+            "Organized by Engineering Club • Tomorrow, 2:00 PM • Main Auditorium",
+            discoverEventInfoLine("Engineering Club", "Tomorrow, 2:00 PM", "Main Auditorium")
+        )
+        assertEquals("Today, 4:00 PM • Library Hall", discoverEventInfoLine("  ", "Today, 4:00 PM", "Library Hall"))
+        assertEquals("Today, 4:00 PM", discoverEventInfoLine("", "Today, 4:00 PM", ""))
+    }
+
+    @Test
+    fun `joined label is empty when nobody joined`() {
+        assertEquals("", discoverJoinedLabel(0))
+        assertEquals("Joined by 1 student", discoverJoinedLabel(1))
+        assertEquals("Joined by 142 students", discoverJoinedLabel(142))
     }
 
     @Test

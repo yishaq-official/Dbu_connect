@@ -2,6 +2,13 @@ package com.dbuconnect.presentation.viewmodels
 
 import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.partitionAndSortEvents
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToLong
 
 /** Number of smaller event cards shown under the Trending Event card. */
 internal const val DISCOVER_FEATURED_EVENT_COUNT = 2
@@ -56,4 +63,81 @@ internal fun buildDiscoverEventSections(
         featured = featured,
         upcoming = upcoming
     )
+}
+
+/**
+ * Short, human date label for Discover event cards, for example
+ * "Today, 4:00 PM", "Tomorrow, 2:00 PM - 6:00 PM", "Friday, 6:00 PM" or "Fri, Oct 24, 6:00 PM".
+ * Ongoing events read "Happening now, until 6:00 PM". The end time is shown only when the
+ * event ends on the same day it starts.
+ */
+internal fun formatDiscoverEventTime(
+    startMillis: Long,
+    endMillis: Long?,
+    nowMillis: Long = System.currentTimeMillis(),
+    timeZone: TimeZone = TimeZone.getDefault(),
+    locale: Locale = Locale.getDefault()
+): String {
+    fun pattern(value: String) = SimpleDateFormat(value, locale).apply { this.timeZone = timeZone }
+    fun startOfDay(millis: Long): Long = Calendar.getInstance(timeZone, locale).apply {
+        timeInMillis = millis
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    fun yearOf(millis: Long): Int =
+        Calendar.getInstance(timeZone, locale).apply { timeInMillis = millis }.get(Calendar.YEAR)
+
+    val time = pattern("h:mm a")
+    val validEnd = endMillis?.takeIf { it > startMillis }
+    val endsSameDay = validEnd != null && startOfDay(validEnd) == startOfDay(startMillis)
+
+    if (validEnd != null && startMillis <= nowMillis && validEnd >= nowMillis) {
+        return if (endsSameDay) {
+            "Happening now, until ${time.format(Date(validEnd))}"
+        } else {
+            "Happening now"
+        }
+    }
+
+    val timeRange = if (endsSameDay) {
+        "${time.format(Date(startMillis))} - ${time.format(Date(validEnd!!))}"
+    } else {
+        time.format(Date(startMillis))
+    }
+
+    // Rounded so daylight-saving shifts never turn "tomorrow" into "today".
+    val dayDifference = ((startOfDay(startMillis) - startOfDay(nowMillis)).toDouble() /
+        TimeUnit.DAYS.toMillis(1)).roundToLong()
+
+    val dayLabel = when {
+        dayDifference == 0L -> "Today"
+        dayDifference == 1L -> "Tomorrow"
+        dayDifference in 2L..6L -> pattern("EEEE").format(Date(startMillis))
+        yearOf(startMillis) != yearOf(nowMillis) -> pattern("EEE, MMM d, yyyy").format(Date(startMillis))
+        else -> pattern("EEE, MMM d").format(Date(startMillis))
+    }
+    return "$dayLabel, $timeRange"
+}
+
+/**
+ * The info line under an event title: "Organized by X • <time> • <location>".
+ * Blank parts are skipped, so events without an organizer never show an empty "Organized by".
+ */
+internal fun discoverEventInfoLine(
+    organizerName: String,
+    timeLabel: String,
+    location: String
+): String = listOfNotNull(
+    organizerName.trim().takeIf { it.isNotEmpty() }?.let { "Organized by $it" },
+    timeLabel.trim().takeIf { it.isNotEmpty() },
+    location.trim().takeIf { it.isNotEmpty() }
+).joinToString(" • ")
+
+/** "Joined by 1 student" / "Joined by 142 students"; empty when nobody has joined yet. */
+internal fun discoverJoinedLabel(attendeeCount: Int): String = when {
+    attendeeCount <= 0 -> ""
+    attendeeCount == 1 -> "Joined by 1 student"
+    else -> "Joined by $attendeeCount students"
 }
