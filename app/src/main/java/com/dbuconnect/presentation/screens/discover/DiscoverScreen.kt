@@ -98,6 +98,7 @@ import com.dbuconnect.data.models.ConnectionStatus
 import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.FilterSettings
 import com.dbuconnect.data.models.ProfileCard
+import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.User
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DBUChip
@@ -131,6 +132,7 @@ import com.dbuconnect.presentation.viewmodels.DiscoverQuickFilter
 import com.dbuconnect.presentation.viewmodels.DiscoverSections
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
 import com.dbuconnect.presentation.viewmodels.NotificationsViewModel
+import com.dbuconnect.presentation.viewmodels.RsvpFeedback
 import com.dbuconnect.presentation.viewmodels.buildDiscoverSections
 import com.dbuconnect.presentation.viewmodels.countSharedInterests
 
@@ -160,6 +162,8 @@ fun DiscoverScreen(
     val friendsByUserId by viewModel.friendsByUserId.collectAsState()
     val eventSections by viewModel.eventSections.collectAsState()
     val isLoadingEvents by viewModel.isLoadingEvents.collectAsState()
+    val pendingEventIds by viewModel.pendingEventIds.collectAsState()
+    val eventFeedback by viewModel.eventFeedback.collectAsState()
     val unreadNotificationsCount by notificationsViewModel.unreadCount.collectAsState()
 
     var selectedStudentId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -176,6 +180,13 @@ fun DiscoverScreen(
         snackbarHostState = snackbarHostState,
         onClear = viewModel::clearFeedback,
         onRetry = viewModel::retryConnectRequest
+    )
+
+    EventRsvpSnackbarEffect(
+        feedback = eventFeedback,
+        snackbarHostState = snackbarHostState,
+        onClear = viewModel::clearEventFeedback,
+        onRetry = viewModel::retryEventRsvp
     )
 
     Scaffold(
@@ -223,6 +234,9 @@ fun DiscoverScreen(
             eventSections = eventSections,
             isLoadingEvents = isLoadingEvents,
             onEventClick = { event -> onOpenEvent(event.id) },
+            pendingEventIds = pendingEventIds,
+            onToggleInterested = viewModel::toggleInterested,
+            onToggleGoing = viewModel::toggleGoing,
             modifier = Modifier.padding(paddingValues)
         )
     }
@@ -290,7 +304,10 @@ internal fun DiscoverFeedBody(
     modifier: Modifier = Modifier,
     eventSections: DiscoverEventSections = DiscoverEventSections(),
     isLoadingEvents: Boolean = false,
-    onEventClick: (Event) -> Unit = {}
+    onEventClick: (Event) -> Unit = {},
+    pendingEventIds: Set<String> = emptySet(),
+    onToggleInterested: (Event) -> Unit = {},
+    onToggleGoing: (Event) -> Unit = {}
 ) {
     val loadingShimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
     val showEventsSkeleton = isLoadingEvents && eventSections.isEmpty
@@ -350,10 +367,29 @@ internal fun DiscoverFeedBody(
 
                 eventSections.trending?.let { trending ->
                     item(key = "discover_event_trending_${trending.id}") {
+                        val isPending = trending.id in pendingEventIds
+                        val isGoing = trending.rsvpStatus == RsvpStatus.GOING
                         TrendingEventCard(
                             event = trending,
                             onClick = { onEventClick(trending) }
-                        )
+                        ) {
+                            // Hidden once registered, so tapping it can't cancel a registration.
+                            if (!isGoing) {
+                                EventInterestedButton(
+                                    isInterested = trending.rsvpStatus == RsvpStatus.INTERESTED,
+                                    isPending = isPending,
+                                    onClick = { onToggleInterested(trending) },
+                                    onDarkBackground = true
+                                )
+                            }
+                            EventGoingButton(
+                                isGoing = isGoing,
+                                isPending = isPending,
+                                idleLabel = "Register",
+                                onClick = { onToggleGoing(trending) },
+                                onDarkBackground = true
+                            )
+                        }
                     }
                 }
 
@@ -377,10 +413,23 @@ internal fun DiscoverFeedBody(
                     items = eventSections.upcoming,
                     key = { "discover_event_upcoming_${it.id}" }
                 ) { event ->
+                    val isPending = event.id in pendingEventIds
                     UpcomingEventRow(
                         event = event,
                         onClick = { onEventClick(event) }
-                    )
+                    ) {
+                        EventInterestedIconButton(
+                            isInterested = event.rsvpStatus == RsvpStatus.INTERESTED,
+                            isPending = isPending,
+                            onClick = { onToggleInterested(event) }
+                        )
+                        EventGoingButton(
+                            isGoing = event.rsvpStatus == RsvpStatus.GOING,
+                            isPending = isPending,
+                            idleLabel = "Join Event",
+                            onClick = { onToggleGoing(event) }
+                        )
+                    }
                 }
             }
 
@@ -1410,6 +1459,31 @@ private fun ConnectionFeedbackSnackbarEffect(
             )
             if (result == SnackbarResult.ActionPerformed && current.retryUserId != null) {
                 onRetry(current.retryUserId)
+            }
+        } finally {
+            onClear()
+        }
+    }
+}
+
+@Composable
+private fun EventRsvpSnackbarEffect(
+    feedback: RsvpFeedback?,
+    snackbarHostState: SnackbarHostState,
+    onClear: () -> Unit,
+    onRetry: (String, RsvpStatus) -> Unit
+) {
+    LaunchedEffect(feedback) {
+        val current = feedback ?: return@LaunchedEffect
+        try {
+            val canRetry = current.isError && current.retryEventId != null && current.retryStatus != null
+            val result = snackbarHostState.showSnackbar(
+                message = current.message,
+                actionLabel = if (canRetry) "Retry" else null,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed && canRetry) {
+                onRetry(current.retryEventId!!, current.retryStatus!!)
             }
         } finally {
             onClear()

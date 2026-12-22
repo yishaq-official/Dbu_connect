@@ -21,9 +21,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +41,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -165,7 +175,8 @@ internal fun TrendingEventCard(
                                 text = joinedLabel,
                                 color = Color.White.copy(alpha = 0.9f),
                                 fontSize = 12.sp,
-                                maxLines = 1,
+                                lineHeight = 15.sp,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -422,6 +433,173 @@ internal fun UpcomingEventRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 content = actions
+            )
+        }
+    }
+}
+
+/**
+ * "Interested" toggle button (outlined star / filled star).
+ * [onDarkBackground] switches to white outline and text for use on top of a poster.
+ */
+@Composable
+internal fun EventInterestedButton(
+    isInterested: Boolean,
+    isPending: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onDarkBackground: Boolean = false
+) {
+    val accent = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
+    val contentColor = when {
+        onDarkBackground -> Color.White
+        isInterested -> accent
+        else -> TextPrimary
+    }
+    val borderColor = when {
+        onDarkBackground -> Color.White.copy(alpha = if (isInterested) 1f else 0.75f)
+        isInterested -> accent
+        else -> BorderDefault
+    }
+    val containerColor = when {
+        onDarkBackground && isInterested -> Color.White.copy(alpha = 0.2f)
+        onDarkBackground -> Color.Black.copy(alpha = 0.25f)
+        isInterested -> accent.copy(alpha = 0.12f)
+        else -> Color.Transparent
+    }
+
+    OutlinedButton(
+        onClick = { if (!isPending) onClick() },
+        modifier = modifier
+            .height(36.dp)
+            .semantics { stateDescription = if (isInterested) "Interested" else "Not interested" },
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, borderColor),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+    ) {
+        if (isPending) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(14.dp),
+                strokeWidth = 2.dp,
+                color = contentColor
+            )
+        } else {
+            Icon(
+                imageVector = if (isInterested) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        Text("Interested", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/**
+ * Register / Join Event button. Filled green with [idleLabel] until the student is going,
+ * then a tonal "Going" button with a check; tapping it again cancels.
+ */
+@Composable
+internal fun EventGoingButton(
+    isGoing: Boolean,
+    isPending: Boolean,
+    idleLabel: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onDarkBackground: Boolean = false
+) {
+    val buttonModifier = modifier
+        .height(36.dp)
+        .semantics { stateDescription = if (isGoing) "Going" else "Not going" }
+    val padding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+
+    if (!isGoing) {
+        Button(
+            onClick = { if (!isPending) onClick() },
+            modifier = buttonModifier,
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = PrimaryGreen,
+                contentColor = Color.White
+            ),
+            contentPadding = padding
+        ) {
+            if (isPending) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(idleLabel, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    } else {
+        val accent = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
+        val contentColor = when {
+            onDarkBackground -> Color.White
+            isAppInDarkTheme -> PrimaryGreenLight
+            else -> PrimaryGreenDark
+        }
+        OutlinedButton(
+            onClick = { if (!isPending) onClick() },
+            modifier = buttonModifier,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, if (onDarkBackground) Color.White else accent),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = if (onDarkBackground) PrimaryGreen.copy(alpha = 0.85f) else accent.copy(alpha = 0.14f),
+                contentColor = contentColor
+            ),
+            contentPadding = padding
+        ) {
+            if (isPending) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = contentColor
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Going", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+/** Compact star toggle for Interested, used in the Upcoming Event Posts rows. */
+@Composable
+internal fun EventInterestedIconButton(
+    isInterested: Boolean,
+    isPending: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accent = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
+    IconButton(
+        onClick = { if (!isPending) onClick() },
+        modifier = modifier.size(36.dp)
+    ) {
+        if (isPending) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+                color = accent
+            )
+        } else {
+            Icon(
+                imageVector = if (isInterested) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                contentDescription = if (isInterested) "Remove interest" else "Mark as interested",
+                tint = if (isInterested) accent else TextSecondary,
+                modifier = Modifier.size(22.dp)
             )
         }
     }
