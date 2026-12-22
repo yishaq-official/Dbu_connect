@@ -245,6 +245,13 @@ class MockApiService @Inject constructor() : DBUApiService {
 
     private var mockEvents = buildInitialMockEvents()
 
+    /** Attendee preview photos taken from the mock student profiles above (max 3, like the RPC). */
+    private fun mockAttendeePhotos(vararg profileIndexes: Int): List<String> =
+        profileIndexes
+            .toList()
+            .mapNotNull { index -> mockProfiles.getOrNull(index)?.photoUrl?.takeIf { it.isNotBlank() } }
+            .take(3)
+
     private fun buildInitialMockEvents(): List<Event> {
         val now = System.currentTimeMillis()
         return listOf(
@@ -258,7 +265,11 @@ class MockApiService @Inject constructor() : DBUApiService {
                 imageUrl = "https://images.unsplash.com/photo-1523580494863-6f3031224c94?w=600",
                 tags = listOf("Engineering", "Social", "Networking"),
                 attendeeCount = 142,
-                attendeesFromDept = 15
+                attendeesFromDept = 15,
+                organizerId = "admin_user",
+                organizerName = "Engineering & Tech Club",
+                interestedCount = 38,
+                attendeePhotos = mockAttendeePhotos(1, 5, 7)
             ),
             Event(
                 id = "event_2",
@@ -270,7 +281,11 @@ class MockApiService @Inject constructor() : DBUApiService {
                 imageUrl = "https://images.unsplash.com/photo-1511920170033-f8396924c348?w=600",
                 tags = listOf("Social", "Coffee", "Casual"),
                 attendeeCount = 67,
-                attendeesFromDept = 8
+                attendeesFromDept = 8,
+                organizerId = "admin_user",
+                organizerName = "Student Union",
+                interestedCount = 21,
+                attendeePhotos = mockAttendeePhotos(0, 2, 8)
             ),
             Event(
                 id = "event_3",
@@ -282,7 +297,11 @@ class MockApiService @Inject constructor() : DBUApiService {
                 imageUrl = "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=600",
                 tags = listOf("Study", "CS", "Academic"),
                 attendeeCount = 28,
-                attendeesFromDept = 20
+                attendeesFromDept = 20,
+                organizerId = "admin_user",
+                organizerName = "Computer Science Department",
+                interestedCount = 12,
+                attendeePhotos = mockAttendeePhotos(5, 1)
             ),
             Event(
                 id = "event_4",
@@ -294,7 +313,11 @@ class MockApiService @Inject constructor() : DBUApiService {
                 imageUrl = "https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=600",
                 tags = listOf("Sports", "Tournament", "Fun"),
                 attendeeCount = 200,
-                attendeesFromDept = 30
+                attendeesFromDept = 30,
+                organizerId = "admin_user",
+                organizerName = "DBU Sports Office",
+                interestedCount = 54,
+                attendeePhotos = mockAttendeePhotos(3, 7, 9)
             ),
             Event(
                 id = "event_5",
@@ -306,7 +329,11 @@ class MockApiService @Inject constructor() : DBUApiService {
                 imageUrl = "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600",
                 tags = listOf("Campus", "Orientation"),
                 attendeeCount = 310,
-                attendeesFromDept = 42
+                attendeesFromDept = 42,
+                organizerId = "admin_user",
+                organizerName = "Office of Student Affairs",
+                interestedCount = 75,
+                attendeePhotos = mockAttendeePhotos(2, 4, 6)
             ),
             Event(
                 id = "event_6",
@@ -318,7 +345,11 @@ class MockApiService @Inject constructor() : DBUApiService {
                 imageUrl = "https://images.unsplash.com/photo-1515187029135-18ee286d815b?w=600",
                 tags = listOf("Tech", "CS", "Workshop"),
                 attendeeCount = 85,
-                attendeesFromDept = 24
+                attendeesFromDept = 24,
+                organizerId = "admin_user",
+                organizerName = "Engineering & Tech Club",
+                interestedCount = 19,
+                attendeePhotos = mockAttendeePhotos(5, 7)
             ),
             Event(
                 id = "event_7",
@@ -329,7 +360,11 @@ class MockApiService @Inject constructor() : DBUApiService {
                 imageUrl = "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=600",
                 tags = listOf("Academic", "Debate"),
                 attendeeCount = 54,
-                attendeesFromDept = 6
+                attendeesFromDept = 6,
+                organizerId = "admin_user",
+                organizerName = "Debate Society",
+                interestedCount = 9,
+                attendeePhotos = mockAttendeePhotos(4)
             )
         )
     }
