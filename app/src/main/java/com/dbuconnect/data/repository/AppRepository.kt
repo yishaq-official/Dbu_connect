@@ -259,6 +259,33 @@ class AppRepository @Inject constructor(
         }
     }
 
+    /**
+     * Uploads a poster picked for a new event and returns the URL to save on the event.
+     * Web URLs are kept as they are. Demo sessions and builds without Supabase keep the
+     * local URI, so the poster still shows on this device.
+     */
+    suspend fun uploadEventPoster(uriString: String): Result<String> {
+        val trimmed = uriString.trim()
+        if (trimmed.isBlank()) {
+            return Result.failure(IllegalArgumentException("No poster selected"))
+        }
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            return Result.success(trimmed)
+        }
+        val userId = dataStore.userId.first().orEmpty()
+        if (!SupabaseConfig.isConfigured ||
+            userId.isBlank() || userId == "current_user" || userId == "admin_user"
+        ) {
+            return Result.success(trimmed)
+        }
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val image = readPickedImage(trimmed, maxMegabytes = 10, label = "poster")
+                api.uploadEventPoster(userId, image.bytes, image.mimeType, image.extension).getOrThrow()
+            }
+        }
+    }
+
     private class PickedImage(val bytes: ByteArray, val mimeType: String, val extension: String)
 
     /**
