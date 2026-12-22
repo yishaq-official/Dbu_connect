@@ -20,13 +20,13 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.dbuconnect.data.models.Match
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DbuMainHeader
@@ -60,9 +60,10 @@ fun MessagesScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val unreadNotificationsCount by notificationsViewModel.unreadCount.collectAsState()
 
-    DisposableEffect(viewModel) {
+    // Refresh only while this screen is visible and the app is in the foreground
+    LifecycleStartEffect(viewModel) {
         viewModel.startPolling()
-        onDispose { viewModel.stopPolling() }
+        onStopOrDispose { viewModel.stopPolling() }
     }
 
     Scaffold(

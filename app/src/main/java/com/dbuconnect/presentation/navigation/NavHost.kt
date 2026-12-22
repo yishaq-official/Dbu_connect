@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -100,11 +101,12 @@ fun DBUConnectNavHost(
     // Activity-scoped, so the Messages tab badge stays current on every main tab
     val messagesBadgeViewModel: MessagesViewModel = hiltViewModel()
     val unreadMessages by messagesBadgeViewModel.totalUnread.collectAsState()
-    DisposableEffect(showBottomBar) {
+    // Refresh the badge only while a main tab is showing and the app is in the foreground
+    LifecycleStartEffect(showBottomBar) {
         if (showBottomBar) {
             messagesBadgeViewModel.startPolling(MessagesViewModel.BADGE_POLL_INTERVAL_MS)
         }
-        onDispose { messagesBadgeViewModel.stopPolling() }
+        onStopOrDispose { messagesBadgeViewModel.stopPolling() }
     }
 
     Scaffold(
