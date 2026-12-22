@@ -470,6 +470,16 @@ class MockApiService @Inject constructor() : DBUApiService {
         return Result.success(message)
     }
 
+    override suspend fun deleteMessage(messageId: String, deleteForBoth: Boolean): Result<Unit> {
+        delay(300)
+        return Result.success(Unit)
+    }
+
+    override suspend fun editMessage(messageId: String, newText: String): Result<Unit> {
+        delay(300)
+        return Result.success(Unit)
+    }
+
     override suspend fun getEvents(): Result<List<Event>> {
         delay(600)
         return Result.success(partitionAndSortEvents(mockEvents).allOrdered)

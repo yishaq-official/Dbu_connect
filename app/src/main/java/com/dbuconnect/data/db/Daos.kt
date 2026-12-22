@@ -134,6 +134,14 @@ interface MessageDao {
 
     @Query("DELETE FROM messages")
     suspend fun deleteAll()
+    @Query("SELECT * FROM messages WHERE chatId = :chatId")
+    suspend fun getAllMessagesForChatSync(chatId: String): List<Message>
+
+    @Query("DELETE FROM messages WHERE id = :messageId")
+    suspend fun deleteMessageById(messageId: String)
+
+    @Query("UPDATE messages SET text = :newText WHERE id = :messageId")
+    suspend fun updateMessageText(messageId: String, newText: String)
 }
 
 @Dao

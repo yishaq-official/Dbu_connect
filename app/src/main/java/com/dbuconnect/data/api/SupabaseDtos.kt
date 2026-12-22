@@ -329,7 +329,7 @@ data class MessageDto(
         senderId = senderId,
         text = text,
         timestamp = timestamp,
-        status = runCatching { MessageStatus.valueOf(status) }.getOrDefault(MessageStatus.SENT)
+        status = runCatching { MessageStatus.valueOf(status.trim().uppercase()) }.getOrDefault(MessageStatus.SENT)
     )
 }
 
@@ -647,3 +647,16 @@ data class StudyGroupMessageDto(
         timestamp = timestamp
     )
 }
+data class EditMessageRequest(
+    val p_message_id: String,
+    val p_new_text: String
+)
+
+data class DeleteMessageRequest(
+    val p_message_id: String
+)
+
+data class MarkMessagesReadRequest(
+    val p_chat_id: String,
+    val p_user_id: String
+)

@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -47,6 +49,8 @@ fun NotificationsScreen(
     val activePendingStudyGroupInviteIds by viewModel.activePendingStudyGroupInviteIds.collectAsState()
     val pendingNotificationIds by viewModel.pendingNotificationIds.collectAsState()
     val actionFeedback by viewModel.actionFeedback.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val pullRefreshState = rememberPullToRefreshState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(actionFeedback) {
@@ -140,42 +144,47 @@ fun NotificationsScreen(
                 )
             }
         } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentPadding = PaddingValues(vertical = 4.dp)
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = { viewModel.refresh() },
+                state = pullRefreshState,
+                modifier = Modifier.padding(paddingValues).fillMaxSize()
             ) {
-                items(notifications, key = { it.id }) { notification ->
-                    val isFriendRequestActionable =
-                        notification.type == NotificationType.FRIEND_REQUEST &&
-                            notification.relatedId in activePendingRequestIds
-                    val isGroupInviteActionable =
-                        notification.type == NotificationType.STUDY_GROUP_INVITE &&
-                            notification.relatedId in activePendingStudyGroupInviteIds
-                    NotificationItem(
-                        notification = notification,
-                        showRequestActions = isFriendRequestActionable || isGroupInviteActionable,
-                        isActionPending = notification.id in pendingNotificationIds,
-                        onAcceptRequest = {
-                            if (isGroupInviteActionable) {
-                                viewModel.respondToStudyGroupInviteNotification(notification, accept = true)
-                            } else {
-                                viewModel.respondToFriendRequestNotification(notification, accept = true)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    items(notifications, key = { it.id }) { notification ->
+                        val isFriendRequestActionable =
+                            notification.type == NotificationType.FRIEND_REQUEST &&
+                                notification.relatedId in activePendingRequestIds
+                        val isGroupInviteActionable =
+                            notification.type == NotificationType.STUDY_GROUP_INVITE &&
+                                notification.relatedId in activePendingStudyGroupInviteIds
+                        NotificationItem(
+                            notification = notification,
+                            showRequestActions = isFriendRequestActionable || isGroupInviteActionable,
+                            isActionPending = notification.id in pendingNotificationIds,
+                            onAcceptRequest = {
+                                if (isGroupInviteActionable) {
+                                    viewModel.respondToStudyGroupInviteNotification(notification, accept = true)
+                                } else {
+                                    viewModel.respondToFriendRequestNotification(notification, accept = true)
+                                }
+                            },
+                            onDeclineRequest = {
+                                if (isGroupInviteActionable) {
+                                    viewModel.respondToStudyGroupInviteNotification(notification, accept = false)
+                                } else {
+                                    viewModel.respondToFriendRequestNotification(notification, accept = false)
+                                }
+                            },
+                            onClick = {
+                                viewModel.markAsRead(notification.id)
+                                onNotificationClick(notification)
                             }
-                        },
-                        onDeclineRequest = {
-                            if (isGroupInviteActionable) {
-                                viewModel.respondToStudyGroupInviteNotification(notification, accept = false)
-                            } else {
-                                viewModel.respondToFriendRequestNotification(notification, accept = false)
-                            }
-                        },
-                        onClick = {
-                            viewModel.markAsRead(notification.id)
-                            onNotificationClick(notification)
-                        }
-                    )
+                        )
+                    }
                 }
             }
         }

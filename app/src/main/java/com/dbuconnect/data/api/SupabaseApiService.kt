@@ -273,6 +273,18 @@ class SupabaseApiService @Inject constructor(
         }
     }
 
+    override suspend fun deleteMessage(messageId: String, deleteForBoth: Boolean): Result<Unit> = runCatching {
+        if (deleteForBoth && !messageId.startsWith("msg_")) {
+            api.deleteMessage(DeleteMessageRequest(messageId))
+        }
+    }
+
+    override suspend fun editMessage(messageId: String, newText: String): Result<Unit> = runCatching {
+        if (!messageId.startsWith("msg_")) {
+            api.editMessage(EditMessageRequest(messageId, newText))
+        }
+    }
+
     override suspend fun getEvents(): Result<List<Event>> = runCatching {
         val remote = runCatching { api.getEventsForCurrentUser().map { it.toEvent() } }.getOrNull() ?: emptyList()
         if (remote.isEmpty()) {
@@ -401,11 +413,16 @@ class SupabaseApiService @Inject constructor(
 
     override suspend fun markMessagesAsRead(chatId: String, currentUserId: String): Result<Unit> = runCatching {
         if (!chatId.startsWith("match_")) {
-            api.updateMessagesStatus(
-                chatFilter = "eq.$chatId",
-                senderFilter = "neq.$currentUserId",
-                updates = mapOf("status" to "READ")
-            )
+            val rpcResult = runCatching {
+                api.markMessagesAsRead(MarkMessagesReadRequest(chatId, currentUserId))
+            }
+            if (rpcResult.isFailure) {
+                api.updateMessagesStatus(
+                    chatFilter = "eq.$chatId",
+                    senderFilter = "neq.$currentUserId",
+                    updates = mapOf("status" to MessageStatus.READ.name)
+                )
+            }
         }
     }
 

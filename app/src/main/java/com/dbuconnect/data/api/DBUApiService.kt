@@ -18,6 +18,8 @@ interface DBUApiService {
     suspend fun getMatches(): Result<List<Match>>
     suspend fun getMessages(chatId: String): Result<List<Message>>
     suspend fun sendMessage(chatId: String, text: String): Result<Message>
+    suspend fun deleteMessage(messageId: String, deleteForBoth: Boolean): Result<Unit>
+    suspend fun editMessage(messageId: String, newText: String): Result<Unit>
     suspend fun getEvents(): Result<List<Event>>
     suspend fun createEvent(event: Event): Result<Event>
     suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event>
