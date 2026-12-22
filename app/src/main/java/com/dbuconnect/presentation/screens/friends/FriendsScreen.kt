@@ -534,7 +534,7 @@ private fun NewFriendAvatarItem(
 }
 
 @Composable
-private fun FriendChatRow(
+internal fun FriendChatRow(
     friend: Match,
     onClick: () -> Unit
 ) {
