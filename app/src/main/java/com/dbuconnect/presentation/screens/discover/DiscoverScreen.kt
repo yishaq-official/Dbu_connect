@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.dbuconnect.data.models.ConnectionStatus
+import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.FilterSettings
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.data.models.User
@@ -103,6 +104,7 @@ import com.dbuconnect.presentation.components.DBUChip
 import com.dbuconnect.presentation.components.DbuCard
 import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.components.DbuMainHeader
+import com.dbuconnect.presentation.components.DiscoverEventsSkeleton
 import com.dbuconnect.presentation.components.DiscoverFeedSkeleton
 import com.dbuconnect.presentation.components.EmptyStateView
 import com.dbuconnect.presentation.components.PrimaryButton
@@ -124,6 +126,7 @@ import com.dbuconnect.presentation.theme.TextSecondary
 import com.dbuconnect.presentation.theme.TextTertiary
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
 import com.dbuconnect.presentation.viewmodels.ConnectionFeedback
+import com.dbuconnect.presentation.viewmodels.DiscoverEventSections
 import com.dbuconnect.presentation.viewmodels.DiscoverQuickFilter
 import com.dbuconnect.presentation.viewmodels.DiscoverSections
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
@@ -140,6 +143,7 @@ fun DiscoverScreen(
     onMessageStudent: (String) -> Unit = {},
     onOpenFriends: () -> Unit = {},
     onNavigateToEditProfile: () -> Unit = {},
+    onOpenEvent: (String) -> Unit = {},
     viewModel: DiscoverViewModel = hiltViewModel(),
     notificationsViewModel: NotificationsViewModel = hiltViewModel()
 ) {
@@ -154,6 +158,8 @@ fun DiscoverScreen(
     val connectionFeedback by viewModel.connectionFeedback.collectAsState()
     val hasActiveFilters by viewModel.hasActiveFilters.collectAsState()
     val friendsByUserId by viewModel.friendsByUserId.collectAsState()
+    val eventSections by viewModel.eventSections.collectAsState()
+    val isLoadingEvents by viewModel.isLoadingEvents.collectAsState()
     val unreadNotificationsCount by notificationsViewModel.unreadCount.collectAsState()
 
     var selectedStudentId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -214,6 +220,9 @@ fun DiscoverScreen(
                 }
             },
             onHideStudent = { student -> viewModel.hideStudent(student.userId) },
+            eventSections = eventSections,
+            isLoadingEvents = isLoadingEvents,
+            onEventClick = { event -> onOpenEvent(event.id) },
             modifier = Modifier.padding(paddingValues)
         )
     }
@@ -278,9 +287,14 @@ internal fun DiscoverFeedBody(
     onDeclineRequest: (ProfileCard) -> Unit,
     onMessage: (ProfileCard) -> Unit,
     onHideStudent: (ProfileCard) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    eventSections: DiscoverEventSections = DiscoverEventSections(),
+    isLoadingEvents: Boolean = false,
+    onEventClick: (Event) -> Unit = {}
 ) {
     val loadingShimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
+    val showEventsSkeleton = isLoadingEvents && eventSections.isEmpty
+    val headlineEvents = listOfNotNull(eventSections.trending) + eventSections.featured
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -322,6 +336,35 @@ internal fun DiscoverFeedBody(
                             }
                         )
                     }
+                }
+            }
+
+            if (showEventsSkeleton) {
+                item(key = "discover_events_skeleton") {
+                    DiscoverEventsSkeleton()
+                }
+            } else if (headlineEvents.isNotEmpty()) {
+                item(key = "discover_events_header") {
+                    DiscoverSectionHeader(title = "Discover Campus Events & Posts")
+                }
+
+                eventSections.trending?.let { trending ->
+                    item(key = "discover_event_trending_${trending.id}") {
+                        TrendingEventCard(
+                            event = trending,
+                            onClick = { onEventClick(trending) }
+                        )
+                    }
+                }
+
+                items(
+                    items = eventSections.featured,
+                    key = { "discover_event_featured_${it.id}" }
+                ) { event ->
+                    DiscoverEventCard(
+                        event = event,
+                        onClick = { onEventClick(event) }
+                    )
                 }
             }
 
@@ -559,7 +602,7 @@ private fun DiscoverSearchBar(
 @Composable
 private fun DiscoverSectionHeader(
     title: String,
-    subtitle: String
+    subtitle: String? = null
 ) {
     Column(modifier = Modifier.padding(top = 4.dp)) {
         Text(
@@ -568,11 +611,13 @@ private fun DiscoverSectionHeader(
             fontWeight = FontWeight.Bold,
             color = TextPrimary
         )
-        Text(
-            text = subtitle,
-            fontSize = 12.sp,
-            color = TextSecondary
-        )
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = TextSecondary
+            )
+        }
     }
 }
 
