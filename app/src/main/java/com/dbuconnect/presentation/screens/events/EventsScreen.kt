@@ -633,7 +633,8 @@ internal fun EventRsvpButton(
                 else -> "RSVP Now"
             },
             fontWeight = FontWeight.Bold,
-            fontSize = 14.sp
+            fontSize = 14.sp,
+            color = LocalContentColor.current
         )
         if (isPending && !isPast) {
             Spacer(modifier = Modifier.width(8.dp))

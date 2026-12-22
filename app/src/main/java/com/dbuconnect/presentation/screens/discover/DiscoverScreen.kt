@@ -57,6 +57,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -1150,7 +1151,7 @@ private fun DiscoverDirectoryCard(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                             modifier = Modifier.height(36.dp)
                         ) {
-                            Text("Accept", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Accept", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LocalContentColor.current)
                             if (isPending) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 CircularProgressIndicator(
@@ -1220,7 +1221,7 @@ private fun CompactConnectionButton(
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Connect", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Connect", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LocalContentColor.current)
                 }
             }
         }
@@ -1273,7 +1274,7 @@ private fun CompactConnectionButton(
                         color = Color.White
                     )
                 } else {
-                    Text("Accept", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Accept", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LocalContentColor.current)
                 }
             }
         }

@@ -38,6 +38,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -302,7 +303,12 @@ fun ManageStudyGroupSheet(
                                 inactiveContentColor = TextSecondary
                             )
                         ) {
-                            Text(section.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                section.label,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = LocalContentColor.current
+                            )
                         }
                     }
                 }
@@ -334,7 +340,8 @@ fun ManageStudyGroupSheet(
                         Text(
                             text = "Open Group Discussion",
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = LocalContentColor.current
                         )
                     }
                 }

@@ -29,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -457,7 +458,13 @@ internal fun EventInterestedButton(
             )
         }
         Spacer(modifier = Modifier.width(6.dp))
-        Text("Interested", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(
+            "Interested",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            color = contentColor
+        )
     }
 }
 
@@ -498,7 +505,13 @@ internal fun EventGoingButton(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
             }
-            Text(idleLabel, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(
+                idleLabel,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                color = LocalContentColor.current
+            )
         }
     } else {
         val accent = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
@@ -532,7 +545,13 @@ internal fun EventGoingButton(
                 )
             }
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Going", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(
+                "Going",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                color = contentColor
+            )
         }
     }
 }

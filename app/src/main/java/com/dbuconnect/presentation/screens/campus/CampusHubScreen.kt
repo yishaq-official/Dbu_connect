@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -234,7 +235,8 @@ private fun CampusHubTopBar(
                                     text = tab.label,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     fontSize = 13.sp,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    color = LocalContentColor.current
                                 )
                             }
                         }

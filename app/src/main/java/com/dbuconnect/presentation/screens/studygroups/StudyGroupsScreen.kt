@@ -44,6 +44,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -303,7 +304,8 @@ fun StudyGroupsContent(
                                 text = tab.label,
                                 fontSize = 13.sp,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1
+                                maxLines = 1,
+                                color = LocalContentColor.current
                             )
                         }
                     }
@@ -633,7 +635,7 @@ private fun PendingInvitesSection(
                                 color = Color.White
                             )
                         } else {
-                            Text("Accept", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Accept", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LocalContentColor.current)
                         }
                     }
 
@@ -1233,7 +1235,8 @@ private fun StudyGroupMembershipButton(
                 Text(
                     text = "Join",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
+                    color = LocalContentColor.current
                 )
                 if (isPending) {
                     Spacer(modifier = Modifier.width(8.dp))
