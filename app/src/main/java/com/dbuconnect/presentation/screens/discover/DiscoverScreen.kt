@@ -747,13 +747,14 @@ private fun DiscoverNavChip(
             )
         },
         shape = RoundedCornerShape(50),
+        // A light green tint keeps TextPrimary readable on both light and dark backgrounds.
         colors = AssistChipDefaults.assistChipColors(
-            containerColor = PrimaryGreenContainer,
+            containerColor = PrimaryGreen.copy(alpha = 0.14f),
             labelColor = TextPrimary
         ),
         border = AssistChipDefaults.assistChipBorder(
             enabled = true,
-            borderColor = BorderDefault
+            borderColor = PrimaryGreen.copy(alpha = 0.5f)
         )
     )
 }
