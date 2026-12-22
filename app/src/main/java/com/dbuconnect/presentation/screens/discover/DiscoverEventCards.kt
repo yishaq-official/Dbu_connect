@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
@@ -54,6 +52,7 @@ import coil.compose.AsyncImage
 import com.dbuconnect.data.models.Event
 import com.dbuconnect.presentation.components.DbuCard
 import com.dbuconnect.presentation.components.DbuCardDefaults
+import com.dbuconnect.presentation.components.EventPoster
 import com.dbuconnect.presentation.theme.BackgroundPrimary
 import com.dbuconnect.presentation.theme.BorderDefault
 import com.dbuconnect.presentation.theme.DBUConnectTheme
@@ -211,40 +210,6 @@ private fun TrendingBadge(modifier: Modifier = Modifier) {
                 color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
-            )
-        }
-    }
-}
-
-/**
- * Event poster with a themed placeholder. The placeholder shows when the event has no
- * poster and stays visible behind the image while it loads or if it fails to load.
- */
-@Composable
-internal fun EventPoster(
-    imageUrl: String,
-    contentDescription: String,
-    modifier: Modifier = Modifier,
-    placeholderIconSize: Dp = 40.dp
-) {
-    Box(
-        modifier = modifier.background(
-            Brush.linearGradient(listOf(PrimaryGreenDark, PrimaryGreen, PrimaryGreenLight))
-        ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Event,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.55f),
-            modifier = Modifier.size(placeholderIconSize)
-        )
-        if (imageUrl.isNotBlank()) {
-            AsyncImage(
-                model = imageUrl,
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
             )
         }
     }
