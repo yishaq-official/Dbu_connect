@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dbuconnect.data.models.ConnectionStatus
+import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.FilterSettings
 import com.dbuconnect.data.models.Match
 import com.dbuconnect.data.models.ProfileCard
@@ -277,6 +278,23 @@ class DiscoverViewModel @Inject constructor(
             filterSettings.yearRange != 1..5
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    private val _isLoadingEvents = MutableStateFlow(false)
+    /** True while the first event load runs and nothing is cached yet. */
+    val isLoadingEvents: StateFlow<Boolean> = _isLoadingEvents.asStateFlow()
+
+    /** Bumped after each event refresh so events that have ended drop out of the sections. */
+    private val eventsRefreshTick = MutableStateFlow(0L)
+
+    private val cachedEvents: StateFlow<List<Event>> = repository.observeEvents()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val eventSections: StateFlow<DiscoverEventSections> = combine(
+        cachedEvents,
+        eventsRefreshTick
+    ) { events, _ ->
+        buildDiscoverEventSections(events)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DiscoverEventSections())
+
     val friendsByUserId: StateFlow<Map<String, Match>> = repository.observeAllMatches()
         .map { matches ->
             buildMap {
@@ -304,6 +322,7 @@ class DiscoverViewModel @Inject constructor(
     }
 
     fun loadCards() {
+        loadEvents()
         viewModelScope.launch {
             if (cachedStudents.value.isEmpty()) {
                 _uiState.value = UiState.Loading
@@ -331,6 +350,7 @@ class DiscoverViewModel @Inject constructor(
         if (_isRefreshing.value) return
         viewModelScope.launch {
             _isRefreshing.value = true
+            loadEvents()
             try {
                 val result = repository.getDiscoverCards()
                 repository.refreshFriendRequests()
@@ -346,6 +366,24 @@ class DiscoverViewModel @Inject constructor(
                 }
             } finally {
                 _isRefreshing.value = false
+            }
+        }
+    }
+
+    /**
+     * Refreshes campus events in their own coroutine, so the student list never waits on them.
+     * A failure keeps any cached events and leaves the student feed untouched.
+     */
+    private fun loadEvents() {
+        viewModelScope.launch {
+            if (cachedEvents.value.isEmpty()) {
+                _isLoadingEvents.value = true
+            }
+            try {
+                repository.refreshEvents()
+            } finally {
+                _isLoadingEvents.value = false
+                eventsRefreshTick.update { it + 1 }
             }
         }
     }
