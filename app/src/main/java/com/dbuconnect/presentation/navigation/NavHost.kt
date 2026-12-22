@@ -230,7 +230,10 @@ fun DBUConnectNavHost(
                             restoreState = true
                         }
                     },
-                    onNavigateToEditProfile = { navController.navigate(Screen.EditProfile.route) }
+                    onNavigateToEditProfile = { navController.navigate(Screen.EditProfile.route) },
+                    onOpenEvent = { eventId ->
+                        navController.navigate(Screen.EventDetail.createRoute(eventId))
+                    }
                 )
             }
 
