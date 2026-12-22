@@ -253,21 +253,33 @@ class AppRepository @Inject constructor(
         }
         return withContext(Dispatchers.IO) {
             runCatching {
-                val uri = Uri.parse(trimmed)
-                val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
-                val extension = when {
-                    mimeType.contains("png", ignoreCase = true) -> "png"
-                    mimeType.contains("webp", ignoreCase = true) -> "webp"
-                    else -> "jpg"
-                }
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Could not read selected photo")
-                if (bytes.size > 5 * 1024 * 1024) {
-                    error("Selected photo exceeds the 5 MB limit")
-                }
-                api.uploadProfilePhoto(userId, bytes, mimeType, extension).getOrThrow()
+                val image = readPickedImage(trimmed, maxMegabytes = 5, label = "photo")
+                api.uploadProfilePhoto(userId, image.bytes, image.mimeType, image.extension).getOrThrow()
             }
         }
+    }
+
+    private class PickedImage(val bytes: ByteArray, val mimeType: String, val extension: String)
+
+    /**
+     * Reads an image the user picked (a content URI) with its type and file extension.
+     * Throws with a readable message when it can't be read or is larger than [maxMegabytes].
+     * Call it off the main thread.
+     */
+    private fun readPickedImage(uriString: String, maxMegabytes: Int, label: String): PickedImage {
+        val uri = Uri.parse(uriString)
+        val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
+        val extension = when {
+            mimeType.contains("png", ignoreCase = true) -> "png"
+            mimeType.contains("webp", ignoreCase = true) -> "webp"
+            else -> "jpg"
+        }
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: error("Could not read selected $label")
+        if (bytes.size > maxMegabytes * 1024 * 1024) {
+            error("Selected $label exceeds the $maxMegabytes MB limit")
+        }
+        return PickedImage(bytes, mimeType, extension)
     }
 
     suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> =
