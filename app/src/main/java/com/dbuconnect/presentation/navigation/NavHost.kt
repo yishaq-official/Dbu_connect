@@ -31,6 +31,7 @@ import com.dbuconnect.presentation.screens.discover.FiltersScreen
 import com.dbuconnect.presentation.screens.campus.CampusHubScreen
 import com.dbuconnect.presentation.screens.events.EventDetailScreen
 import com.dbuconnect.presentation.screens.friends.FriendsScreen
+import com.dbuconnect.presentation.screens.messages.MessagesScreen
 import com.dbuconnect.presentation.screens.studygroups.CreateStudyGroupScreen
 import com.dbuconnect.presentation.screens.studygroups.StudyGroupsScreen
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
@@ -45,6 +46,7 @@ import com.dbuconnect.presentation.screens.notifications.NotificationsScreen
 import com.dbuconnect.data.models.NotificationType
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
+import com.dbuconnect.presentation.viewmodels.MessagesViewModel
 import com.dbuconnect.presentation.viewmodels.StartupViewModel
 
 @Composable
@@ -90,9 +92,20 @@ fun DBUConnectNavHost(
     val showBottomBar = currentDestination?.route in listOf(
         Screen.Discover.route,
         Screen.Friends.route,
+        Screen.Messages.route,
         Screen.Events.route,
         Screen.Profile.route
     )
+
+    // Activity-scoped, so the Messages tab badge stays current on every main tab
+    val messagesBadgeViewModel: MessagesViewModel = hiltViewModel()
+    val unreadMessages by messagesBadgeViewModel.totalUnread.collectAsState()
+    DisposableEffect(showBottomBar) {
+        if (showBottomBar) {
+            messagesBadgeViewModel.startPolling(MessagesViewModel.BADGE_POLL_INTERVAL_MS)
+        }
+        onDispose { messagesBadgeViewModel.stopPolling() }
+    }
 
     Scaffold(
         bottomBar = {
@@ -106,7 +119,8 @@ fun DBUConnectNavHost(
                             key = item.route,
                             label = item.label,
                             selectedIcon = item.selectedIcon,
-                            unselectedIcon = item.unselectedIcon
+                            unselectedIcon = item.unselectedIcon,
+                            badgeCount = if (item == BottomNavItem.MESSAGES) unreadMessages else 0
                         )
                     },
                     selectedKey = selectedRoute,
@@ -251,6 +265,18 @@ fun DBUConnectNavHost(
                             restoreState = true
                         }
                     },
+                    onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) },
+                    onNavigateToSettings = { navController.navigate(Screen.Settings.route) }
+                )
+            }
+
+            // Messages
+            composable(Screen.Messages.route) {
+                MessagesScreen(
+                    onChatClick = { matchId ->
+                        navController.navigate(Screen.Chat.createRoute(matchId))
+                    },
+                    onOpenConnections = { navigateToMainTab(navController, Screen.Friends.route) },
                     onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) },
                     onNavigateToSettings = { navController.navigate(Screen.Settings.route) }
                 )
