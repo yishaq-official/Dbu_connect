@@ -273,13 +273,13 @@ class SupabaseApiService @Inject constructor(
         }
     }
 
-    override suspend fun getEvents(): Result<List<Event>> = runCatching {
-        val remote = runCatching { api.getEventsForCurrentUser().map { it.toEvent() } }.getOrNull() ?: emptyList()
-        if (remote.isEmpty()) {
-            mockApiService.getEvents().getOrThrow()
-        } else {
-            remote
+    override suspend fun getEvents(): Result<List<Event>> = runSupabaseCatching {
+        val currentUserId = dataStore.userId.first()
+        if (isDemoSession(currentUserId)) {
+            return@runSupabaseCatching mockApiService.getEvents().getOrThrow()
         }
+        // Signed-in users only see real events: an empty list stays empty and errors are reported.
+        api.getEventsForCurrentUser().map { it.toEvent() }
     }
 
     override suspend fun createEvent(event: Event): Result<Event> = runCatching {
