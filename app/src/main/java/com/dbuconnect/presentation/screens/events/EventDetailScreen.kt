@@ -205,6 +205,11 @@ fun EventDetailScreen(
                         lineHeight = 32.sp
                     )
 
+                    EventOrganizerLine(
+                        organizerName = currentEvent.organizerName,
+                        modifier = Modifier.padding(top = 10.dp)
+                    )
+
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Prominent attendee count card

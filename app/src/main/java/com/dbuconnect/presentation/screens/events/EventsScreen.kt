@@ -39,6 +39,7 @@ import com.dbuconnect.presentation.components.rememberShimmerBrush
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
 import com.dbuconnect.presentation.viewmodels.RsvpFeedback
+import com.dbuconnect.presentation.viewmodels.discoverOrganizerLabel
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -452,6 +453,11 @@ private fun EventCard(
                     lineHeight = 28.sp
                 )
 
+                EventOrganizerLine(
+                    organizerName = event.organizerName,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Date info
@@ -638,6 +644,35 @@ internal fun EventRsvpButton(
                 color = if (isGoing) PrimaryGreenDark else Color.White
             )
         }
+    }
+}
+
+/** "Organized by X" with a person icon. Shows nothing when the event has no organizer. */
+@Composable
+internal fun EventOrganizerLine(
+    organizerName: String,
+    modifier: Modifier = Modifier
+) {
+    val label = discoverOrganizerLabel(organizerName)
+    if (label.isEmpty()) return
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Person,
+            contentDescription = null,
+            tint = PrimaryGreen,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            color = TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
