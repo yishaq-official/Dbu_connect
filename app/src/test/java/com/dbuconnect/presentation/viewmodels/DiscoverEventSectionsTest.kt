@@ -1,6 +1,7 @@
 package com.dbuconnect.presentation.viewmodels
 
 import com.dbuconnect.data.models.Event
+import com.dbuconnect.data.models.RsvpStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -245,6 +246,41 @@ class DiscoverEventSectionsTest {
             discoverUpcomingInfoLine(listOf(" ", " Social "), "Friday, 6:00 PM", "")
         )
         assertEquals("Friday, 6:00 PM • Events Hub", discoverUpcomingInfoLine(emptyList(), "Friday, 6:00 PM", "Events Hub"))
+    }
+
+    @Test
+    fun `interested and going buttons toggle their own status`() {
+        val interested = DiscoverEventAction.INTERESTED
+        val going = DiscoverEventAction.GOING
+
+        assertEquals(RsvpStatus.INTERESTED, nextDiscoverRsvpStatus(RsvpStatus.NONE, interested))
+        assertEquals(RsvpStatus.NONE, nextDiscoverRsvpStatus(RsvpStatus.INTERESTED, interested))
+        assertEquals(RsvpStatus.INTERESTED, nextDiscoverRsvpStatus(RsvpStatus.GOING, interested))
+        assertEquals(RsvpStatus.INTERESTED, nextDiscoverRsvpStatus(RsvpStatus.NOT_GOING, interested))
+
+        assertEquals(RsvpStatus.GOING, nextDiscoverRsvpStatus(RsvpStatus.NONE, going))
+        assertEquals(RsvpStatus.NONE, nextDiscoverRsvpStatus(RsvpStatus.GOING, going))
+        assertEquals(RsvpStatus.GOING, nextDiscoverRsvpStatus(RsvpStatus.INTERESTED, going))
+    }
+
+    @Test
+    fun `rsvp success messages describe the change`() {
+        assertEquals(
+            "You're registered for Quiz Night",
+            discoverRsvpSuccessMessage("Quiz Night", RsvpStatus.NONE, RsvpStatus.GOING)
+        )
+        assertEquals(
+            "Marked as interested in Quiz Night",
+            discoverRsvpSuccessMessage("Quiz Night", RsvpStatus.NONE, RsvpStatus.INTERESTED)
+        )
+        assertEquals(
+            "Registration canceled for Quiz Night",
+            discoverRsvpSuccessMessage("Quiz Night", RsvpStatus.GOING, RsvpStatus.NONE)
+        )
+        assertEquals(
+            "Removed interest in Quiz Night",
+            discoverRsvpSuccessMessage("Quiz Night", RsvpStatus.INTERESTED, RsvpStatus.NONE)
+        )
     }
 
     @Test

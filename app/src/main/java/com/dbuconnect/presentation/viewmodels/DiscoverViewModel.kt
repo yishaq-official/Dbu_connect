@@ -8,7 +8,9 @@ import com.dbuconnect.data.models.Event
 import com.dbuconnect.data.models.FilterSettings
 import com.dbuconnect.data.models.Match
 import com.dbuconnect.data.models.ProfileCard
+import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.User
+import com.dbuconnect.data.models.isPast
 import com.dbuconnect.data.repository.AppRepository
 import com.dbuconnect.presentation.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -288,6 +290,14 @@ class DiscoverViewModel @Inject constructor(
     private val cachedEvents: StateFlow<List<Event>> = repository.observeEvents()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val _pendingEventIds = MutableStateFlow<Set<String>>(emptySet())
+    /** Events with an RSVP change in flight; their buttons show a spinner. */
+    val pendingEventIds: StateFlow<Set<String>> = _pendingEventIds.asStateFlow()
+
+    private val _eventFeedback = MutableStateFlow<RsvpFeedback?>(null)
+    /** Snackbar message for the last Interested / Register / Join action. */
+    val eventFeedback: StateFlow<RsvpFeedback?> = _eventFeedback.asStateFlow()
+
     val eventSections: StateFlow<DiscoverEventSections> = combine(
         cachedEvents,
         eventsRefreshTick
@@ -384,6 +394,56 @@ class DiscoverViewModel @Inject constructor(
             } finally {
                 _isLoadingEvents.value = false
                 eventsRefreshTick.update { it + 1 }
+            }
+        }
+    }
+
+    /** Interested button: INTERESTED <-> NONE. */
+    fun toggleInterested(event: Event) {
+        performEventRsvp(event, nextDiscoverRsvpStatus(event.rsvpStatus, DiscoverEventAction.INTERESTED))
+    }
+
+    /** Register / Join Event button: GOING <-> NONE. */
+    fun toggleGoing(event: Event) {
+        performEventRsvp(event, nextDiscoverRsvpStatus(event.rsvpStatus, DiscoverEventAction.GOING))
+    }
+
+    /** Snackbar Retry after a failed RSVP; uses the event as it is now (rolled back). */
+    fun retryEventRsvp(eventId: String, status: RsvpStatus) {
+        val event = cachedEvents.value.find { it.id == eventId } ?: return
+        performEventRsvp(event, status)
+    }
+
+    fun clearEventFeedback() {
+        _eventFeedback.value = null
+    }
+
+    /**
+     * Sends the RSVP through the existing optimistic repository flow: the card updates at once,
+     * and rolls back with an error snackbar (with Retry) if the request fails.
+     */
+    private fun performEventRsvp(event: Event, target: RsvpStatus) {
+        if (event.isPast() || event.id in _pendingEventIds.value || target == event.rsvpStatus) return
+        val previous = event.rsvpStatus
+        viewModelScope.launch {
+            _pendingEventIds.update { it + event.id }
+            try {
+                repository.rsvpEvent(event.id, target)
+                    .onSuccess {
+                        _eventFeedback.value = RsvpFeedback(
+                            message = discoverRsvpSuccessMessage(event.title, previous, target)
+                        )
+                    }
+                    .onFailure {
+                        _eventFeedback.value = RsvpFeedback(
+                            message = "Couldn't update ${event.title}. Check your connection and try again.",
+                            isError = true,
+                            retryEventId = event.id,
+                            retryStatus = target
+                        )
+                    }
+            } finally {
+                _pendingEventIds.update { it - event.id }
             }
         }
     }

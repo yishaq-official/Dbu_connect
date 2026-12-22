@@ -1,6 +1,7 @@
 package com.dbuconnect.presentation.viewmodels
 
 import com.dbuconnect.data.models.Event
+import com.dbuconnect.data.models.RsvpStatus
 import com.dbuconnect.data.models.partitionAndSortEvents
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -162,4 +163,35 @@ internal fun discoverJoinedLabel(attendeeCount: Int): String = when {
     attendeeCount <= 0 -> ""
     attendeeCount == 1 -> "Joined by 1 student"
     else -> "Joined by $attendeeCount students"
+}
+
+/** The two RSVP buttons on Discover event cards. */
+enum class DiscoverEventAction { INTERESTED, GOING }
+
+/**
+ * The RSVP status a Discover button moves to. Each button toggles its own status:
+ * Interested switches INTERESTED <-> NONE, and Register/Join switches GOING <-> NONE.
+ * Pressing a button while in the other status switches to this button's status.
+ */
+internal fun nextDiscoverRsvpStatus(current: RsvpStatus, action: DiscoverEventAction): RsvpStatus {
+    val target = when (action) {
+        DiscoverEventAction.INTERESTED -> RsvpStatus.INTERESTED
+        DiscoverEventAction.GOING -> RsvpStatus.GOING
+    }
+    return if (current == target) RsvpStatus.NONE else target
+}
+
+/** Snackbar text after a Discover RSVP change succeeds. */
+internal fun discoverRsvpSuccessMessage(
+    eventTitle: String,
+    previous: RsvpStatus,
+    target: RsvpStatus
+): String = when (target) {
+    RsvpStatus.GOING -> "You're registered for $eventTitle"
+    RsvpStatus.INTERESTED -> "Marked as interested in $eventTitle"
+    RsvpStatus.NONE, RsvpStatus.NOT_GOING -> when (previous) {
+        RsvpStatus.GOING -> "Registration canceled for $eventTitle"
+        RsvpStatus.INTERESTED -> "Removed interest in $eventTitle"
+        else -> "RSVP updated for $eventTitle"
+    }
 }
