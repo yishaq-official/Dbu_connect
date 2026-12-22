@@ -274,6 +274,61 @@ class EventSortingTest {
     }
 
     @Test
+    fun `withOptimisticRsvp increments decrements and clamps interestedCount safely`() {
+        val base = testEvent("e1", dateTime = 1_000_000L).copy(attendeeCount = 4, interestedCount = 0)
+
+        val interested = base.withOptimisticRsvp(RsvpStatus.INTERESTED)
+        assertEquals(RsvpStatus.INTERESTED, interested.rsvpStatus)
+        assertEquals(1, interested.interestedCount)
+        assertEquals(4, interested.attendeeCount)
+
+        val idempotent = interested.withOptimisticRsvp(RsvpStatus.INTERESTED)
+        assertEquals(1, idempotent.interestedCount)
+
+        val removed = interested.withOptimisticRsvp(RsvpStatus.NONE)
+        assertEquals(0, removed.interestedCount)
+        assertEquals(4, removed.attendeeCount)
+
+        val zeroInterested = base.copy(rsvpStatus = RsvpStatus.INTERESTED, interestedCount = 0)
+        assertEquals(0, zeroInterested.withOptimisticRsvp(RsvpStatus.NONE).interestedCount)
+    }
+
+    @Test
+    fun `withOptimisticRsvp moves counts between INTERESTED and GOING`() {
+        val interested = testEvent("e1", dateTime = 1_000_000L, rsvpStatus = RsvpStatus.INTERESTED)
+            .copy(attendeeCount = 10, interestedCount = 3)
+
+        val going = interested.withOptimisticRsvp(RsvpStatus.GOING)
+        assertEquals(11, going.attendeeCount)
+        assertEquals(2, going.interestedCount)
+
+        val backToInterested = going.withOptimisticRsvp(RsvpStatus.INTERESTED)
+        assertEquals(10, backToInterested.attendeeCount)
+        assertEquals(3, backToInterested.interestedCount)
+
+        val notGoing = backToInterested.withOptimisticRsvp(RsvpStatus.NOT_GOING)
+        assertEquals(10, notGoing.attendeeCount)
+        assertEquals(2, notGoing.interestedCount)
+    }
+
+    @Test
+    fun `MockApiService rsvpEvent tracks interestedCount across getEvents calls`() = runBlocking {
+        val service = MockApiService()
+        val initial = service.getEvents().getOrThrow().first()
+
+        val interested = service.rsvpEvent(initial.id, RsvpStatus.INTERESTED).getOrThrow()
+        assertEquals(RsvpStatus.INTERESTED, interested.rsvpStatus)
+        assertEquals(initial.interestedCount + 1, interested.interestedCount)
+        assertEquals(initial.attendeeCount, interested.attendeeCount)
+
+        val refreshed = service.getEvents().getOrThrow().first { it.id == initial.id }
+        assertEquals(initial.interestedCount + 1, refreshed.interestedCount)
+
+        val removed = service.rsvpEvent(initial.id, RsvpStatus.NONE).getOrThrow()
+        assertEquals(initial.interestedCount, removed.interestedCount)
+    }
+
+    @Test
     fun `filterAndSortEvents filters by selectedTag and restores all when tag cleared`() {
         val now = 10_000_000_000L
         val csEvent = testEvent("cs", dateTime = now + 10_000L, tags = listOf("CS"))
