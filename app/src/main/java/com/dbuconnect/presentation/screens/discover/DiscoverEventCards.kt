@@ -55,6 +55,7 @@ import com.dbuconnect.presentation.theme.TextSecondary
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
 import com.dbuconnect.presentation.viewmodels.discoverEventInfoLine
 import com.dbuconnect.presentation.viewmodels.discoverJoinedLabel
+import com.dbuconnect.presentation.viewmodels.discoverOrganizerLabel
 import com.dbuconnect.presentation.viewmodels.formatDiscoverEventTime
 
 private val TrendingCardHeight = 260.dp
@@ -102,10 +103,13 @@ internal fun TrendingEventCard(
                 modifier = Modifier
                     .matchParentSize()
                     .background(
+                        // Darkest behind the title, info line and buttons, so white text
+                        // stays readable on bright posters.
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.05f),
-                            0.35f to Color.Black.copy(alpha = 0.25f),
-                            1f to Color.Black.copy(alpha = 0.85f)
+                            0f to Color.Black.copy(alpha = 0.15f),
+                            0.3f to Color.Black.copy(alpha = 0.4f),
+                            0.55f to Color.Black.copy(alpha = 0.72f),
+                            1f to Color.Black.copy(alpha = 0.92f)
                         )
                     )
             )
@@ -284,8 +288,11 @@ internal fun DiscoverEventCard(
     nowMillis: Long = System.currentTimeMillis(),
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    val infoLine = discoverEventInfoLine(
-        organizerName = event.organizerName,
+    val organizerLabel = discoverOrganizerLabel(event.organizerName)
+    // Time and location share their own line (no organizer), and may wrap to 2 lines,
+    // so the location is never cut off by a long organizer name.
+    val timeAndLocation = discoverEventInfoLine(
+        organizerName = "",
         timeLabel = formatDiscoverEventTime(event.dateTime, event.endTime, nowMillis),
         location = event.location
     )
@@ -316,10 +323,21 @@ internal fun DiscoverEventCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (infoLine.isNotEmpty()) {
+                if (organizerLabel.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = infoLine,
+                        text = organizerLabel,
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (timeAndLocation.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = timeAndLocation,
                         color = TextSecondary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,

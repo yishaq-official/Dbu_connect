@@ -211,6 +211,15 @@ class DiscoverEventSectionsTest {
     }
 
     @Test
+    fun `organizer label is empty for blank organizer`() {
+        assertEquals("Organized by Student Union", discoverOrganizerLabel("  Student Union "))
+        assertEquals("", discoverOrganizerLabel(""))
+        assertEquals("", discoverOrganizerLabel("   "))
+        // Compact card's second line: time and location only.
+        assertEquals("Friday, 6:00 PM • Quad Lawn", discoverEventInfoLine("", "Friday, 6:00 PM", "Quad Lawn"))
+    }
+
+    @Test
     fun `joined label is empty when nobody joined`() {
         assertEquals("", discoverJoinedLabel(0))
         assertEquals("Joined by 1 student", discoverJoinedLabel(1))

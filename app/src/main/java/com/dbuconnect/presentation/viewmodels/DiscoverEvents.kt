@@ -130,10 +130,14 @@ internal fun discoverEventInfoLine(
     timeLabel: String,
     location: String
 ): String = listOfNotNull(
-    organizerName.trim().takeIf { it.isNotEmpty() }?.let { "Organized by $it" },
+    discoverOrganizerLabel(organizerName).takeIf { it.isNotEmpty() },
     timeLabel.trim().takeIf { it.isNotEmpty() },
     location.trim().takeIf { it.isNotEmpty() }
 ).joinToString(" • ")
+
+/** "Organized by X", or empty when the event has no organizer. */
+internal fun discoverOrganizerLabel(organizerName: String): String =
+    organizerName.trim().takeIf { it.isNotEmpty() }?.let { "Organized by $it" }.orEmpty()
 
 /** "Joined by 1 student" / "Joined by 142 students"; empty when nobody has joined yet. */
 internal fun discoverJoinedLabel(attendeeCount: Int): String = when {
