@@ -53,42 +53,15 @@ class CreateEventViewModel @Inject constructor(
             _isPublishing.value = true
             _error.value = null
             try {
-                val dateTimeMillis = when (
-                    val validation = validateNewEvent(title, date, time, location, System.currentTimeMillis())
-                ) {
-                    is NewEventValidation.Invalid -> {
-                        _error.value = validation.message
-                        return@launch
-                    }
-                    is NewEventValidation.Valid -> validation.dateTimeMillis
-                }
-
-                val organizer = repository.getCurrentUser()
-                if (organizer?.isAdmin != true) {
-                    _error.value = "Only admins can post events."
+                val event = prepareNewEvent(
+                    form = NewEventForm(title, description, date, time, location, posterUri),
+                    nowMillis = System.currentTimeMillis(),
+                    loadCurrentUser = repository::getCurrentUser,
+                    uploadPoster = repository::uploadEventPoster
+                ).getOrElse { failure ->
+                    _error.value = failure.message ?: "Failed to publish event"
                     return@launch
                 }
-
-                val imageUrl = if (posterUri.isNullOrBlank()) {
-                    ""
-                } else {
-                    repository.uploadEventPoster(posterUri).getOrElse { failure ->
-                        _error.value = "Couldn't upload the poster: ${failure.message ?: "please try again."}"
-                        return@launch
-                    }
-                }
-
-                val event = Event(
-                    id = "", // Set by the backend
-                    title = title.trim(),
-                    description = description.trim(),
-                    dateTime = dateTimeMillis,
-                    location = location.trim(),
-                    imageUrl = imageUrl,
-                    tags = listOf("Campus", "General"),
-                    organizerId = organizer.id,
-                    organizerName = organizer.name
-                )
 
                 repository.createEvent(event)
                     .onSuccess { _publishSuccess.value = true }
@@ -98,6 +71,65 @@ class CreateEventViewModel @Inject constructor(
             }
         }
     }
+}
+
+/** What the admin typed and picked on the Create Event screen. */
+internal data class NewEventForm(
+    val title: String,
+    val description: String,
+    val date: String,
+    val time: String,
+    val location: String,
+    val posterUri: String? = null
+)
+
+/**
+ * Turns the form into the event to create: validates it, refuses anyone who isn't an admin,
+ * uploads the poster only after those checks pass, and sets the organizer.
+ * A failure's message is ready to show to the user.
+ */
+internal suspend fun prepareNewEvent(
+    form: NewEventForm,
+    nowMillis: Long,
+    loadCurrentUser: suspend () -> User?,
+    uploadPoster: suspend (String) -> Result<String>
+): Result<Event> {
+    val dateTimeMillis = when (
+        val validation = validateNewEvent(form.title, form.date, form.time, form.location, nowMillis)
+    ) {
+        is NewEventValidation.Invalid -> return Result.failure(IllegalArgumentException(validation.message))
+        is NewEventValidation.Valid -> validation.dateTimeMillis
+    }
+
+    val organizer = loadCurrentUser()
+    if (organizer?.isAdmin != true) {
+        return Result.failure(SecurityException("Only admins can post events."))
+    }
+
+    val posterUri = form.posterUri?.trim().orEmpty()
+    val imageUrl = if (posterUri.isEmpty()) {
+        ""
+    } else {
+        uploadPoster(posterUri).getOrElse { failure ->
+            return Result.failure(
+                IllegalStateException("Couldn't upload the poster: ${failure.message ?: "please try again."}")
+            )
+        }
+    }
+
+    return Result.success(
+        Event(
+            id = "", // Set by the backend
+            title = form.title.trim(),
+            description = form.description.trim(),
+            dateTime = dateTimeMillis,
+            location = form.location.trim(),
+            imageUrl = imageUrl,
+            tags = listOf("Campus", "General"),
+            organizerId = organizer.id,
+            organizerName = organizer.name
+        )
+    )
 }
 
 internal sealed interface NewEventValidation {
