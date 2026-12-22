@@ -158,7 +158,12 @@ fun EventsContent(
     ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 20.dp, bottom = 100.dp, start = 20.dp, end = 20.dp),
+                contentPadding = PaddingValues(
+                    top = 20.dp,
+                    bottom = ListEndClearanceForFab,
+                    start = 20.dp,
+                    end = 20.dp
+                ),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 // Filter chips & category tags
@@ -605,6 +610,12 @@ internal fun EventAttendeeSummary(
         }
     }
 }
+
+/**
+ * Space at the end of a list that sits under the Create FAB (56dp, plus its 8dp padding and
+ * the 16dp Scaffold margin), with a 32dp gap, so the last card's buttons scroll clear of it.
+ */
+internal val ListEndClearanceForFab = 112.dp
 
 @Composable
 internal fun EventRsvpButton(

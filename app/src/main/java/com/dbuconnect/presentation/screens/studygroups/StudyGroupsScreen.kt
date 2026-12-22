@@ -98,6 +98,7 @@ import com.dbuconnect.presentation.components.DbuCardDefaults
 import com.dbuconnect.presentation.components.EmptyStateView
 import com.dbuconnect.presentation.components.StudyGroupCardSkeleton
 import com.dbuconnect.presentation.components.rememberShimmerBrush
+import com.dbuconnect.presentation.screens.events.ListEndClearanceForFab
 import com.dbuconnect.presentation.theme.BackgroundPrimary
 import com.dbuconnect.presentation.theme.BackgroundWhite
 import com.dbuconnect.presentation.theme.BorderDefault
@@ -277,7 +278,12 @@ fun StudyGroupsContent(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 100.dp, start = 20.dp, end = 20.dp),
+            contentPadding = PaddingValues(
+                top = 16.dp,
+                bottom = ListEndClearanceForFab,
+                start = 20.dp,
+                end = 20.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item(key = "study_group_view_tabs") {
@@ -1294,7 +1300,7 @@ private val previewSampleGroups = listOf(
         courseCode = "CS204",
         department = "Computer Science",
         description = "Weekly problem solving on trees, graphs, and dynamic programming before midterm exams.",
-        meetingTime = "Tue & Thu • 4:30 PM",
+        meetingTime = "Tue & Thu â€¢ 4:30 PM",
         location = "Main Library, 2nd Floor Room 4",
         creatorId = "user-1",
         memberCount = 5,
@@ -1307,7 +1313,7 @@ private val previewSampleGroups = listOf(
         courseCode = "SE312",
         department = "Software Engineering",
         description = "Hands-on lab review for Hilt, Room persistence, and Material 3 layouts.",
-        meetingTime = "Wed • 3:00 PM",
+        meetingTime = "Wed â€¢ 3:00 PM",
         location = "Engineering Block B, Lab 2",
         creatorId = "user-2",
         memberCount = 4,
@@ -1320,7 +1326,7 @@ private val previewSampleGroups = listOf(
         courseCode = "ECE201",
         department = "Electrical Engineering",
         description = "Intensive practice on AC circuits and Thevenin equivalents.",
-        meetingTime = "Sat • 10:00 AM",
+        meetingTime = "Sat â€¢ 10:00 AM",
         location = "Central Hall Study Lounge",
         creatorId = "user-3",
         memberCount = 6,
