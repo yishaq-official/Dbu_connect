@@ -286,7 +286,13 @@ class SupabaseApiService @Inject constructor(
         val eventToCreate = event.copy(
             id = event.id.ifBlank { UUID.randomUUID().toString() }
         )
-        api.createEvent(eventToCreate.toEventDto()).firstOrNull()?.toEvent() ?: eventToCreate
+        // The insert returns the table row, which has no organizer_name, so keep the local organizer.
+        api.createEvent(eventToCreate.toCreateEventRequest()).firstOrNull()?.toEvent()?.let { created ->
+            created.copy(
+                organizerId = created.organizerId.ifBlank { eventToCreate.organizerId },
+                organizerName = created.organizerName.ifBlank { eventToCreate.organizerName }
+            )
+        } ?: eventToCreate
     }
 
     override suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event> = runCatching {

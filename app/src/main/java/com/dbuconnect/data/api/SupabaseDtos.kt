@@ -256,7 +256,12 @@ data class EventDto(
     val tags: List<String> = emptyList(),
     @SerializedName("rsvp_status") val rsvpStatus: String = RsvpStatus.NONE.name,
     @SerializedName("attendee_count") val attendeeCount: Int = 0,
-    @SerializedName("attendees_from_dept") val attendeesFromDept: Int = 0
+    @SerializedName("attendees_from_dept") val attendeesFromDept: Int = 0,
+    // Returned by migration 011. Nullable so older databases without it still parse.
+    @SerializedName("organizer_id") val organizerId: String? = null,
+    @SerializedName("organizer_name") val organizerName: String? = null,
+    @SerializedName("interested_count") val interestedCount: Int? = null,
+    @SerializedName("attendee_photos") val attendeePhotos: List<String>? = null
 ) {
     fun toEvent(): Event = Event(
         id = id,
@@ -269,9 +274,42 @@ data class EventDto(
         tags = tags,
         rsvpStatus = runCatching { RsvpStatus.valueOf(rsvpStatus) }.getOrDefault(RsvpStatus.NONE),
         attendeeCount = attendeeCount,
-        attendeesFromDept = attendeesFromDept
+        attendeesFromDept = attendeesFromDept,
+        organizerId = organizerId.orEmpty(),
+        organizerName = organizerName.orEmpty(),
+        interestedCount = (interestedCount ?: 0).coerceAtLeast(0),
+        attendeePhotos = attendeePhotos.orEmpty().filter { it.isNotBlank() }
     )
 }
+
+/**
+ * Insert body for the events table. Holds table columns only, so RPC-only fields
+ * (rsvp_status, counts, organizer_name, attendee_photos) are never sent.
+ * A null created_by is left out and the database default (auth.uid()) applies.
+ */
+data class CreateEventRequest(
+    val id: String,
+    val title: String,
+    val description: String,
+    @SerializedName("date_time") val dateTime: Long,
+    @SerializedName("end_time") val endTime: Long? = null,
+    val location: String,
+    @SerializedName("image_url") val imageUrl: String = "",
+    val tags: List<String> = emptyList(),
+    @SerializedName("created_by") val createdBy: String? = null
+)
+
+fun Event.toCreateEventRequest(): CreateEventRequest = CreateEventRequest(
+    id = id,
+    title = title,
+    description = description,
+    dateTime = dateTime,
+    endTime = endTime,
+    location = location,
+    imageUrl = imageUrl,
+    tags = tags,
+    createdBy = organizerId.ifBlank { null }
+)
 
 fun Event.toEventDto(): EventDto = EventDto(
     id = id,
