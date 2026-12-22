@@ -617,6 +617,10 @@ class MockApiService @Inject constructor() : DBUApiService {
 
     override suspend fun markMessagesAsRead(chatId: String, currentUserId: String): Result<Unit> {
         delay(100)
+        // Keep the chat read, so the next getMatches() doesn't bring the unread count back
+        mockMatches = mockMatches.map { match ->
+            if (match.id == chatId && match.unreadCount != 0) match.copy(unreadCount = 0) else match
+        }
         return Result.success(Unit)
     }
 
