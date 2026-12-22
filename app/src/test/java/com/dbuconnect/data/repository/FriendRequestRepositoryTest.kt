@@ -188,6 +188,7 @@ class FriendRequestRepositoryTest {
         override suspend fun transferStudyGroupOwnership(groupId: String, newOwnerId: String): Result<StudyGroup> = error("Unused")
         override suspend fun deleteStudyGroup(groupId: String): Result<Unit> = error("Unused")
         override suspend fun uploadProfilePhoto(userId: String, bytes: ByteArray, mimeType: String, extension: String): Result<String> = error("Unused")
+        override suspend fun uploadEventPoster(userId: String, bytes: ByteArray, mimeType: String, extension: String): Result<String> = error("Unused")
         override suspend fun getBlockedUsers(): Result<List<BlockedUser>> = error("Unused")
         override suspend fun unblockUser(userId: String): Result<Unit> = error("Unused")
         override suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> = error("Unused")

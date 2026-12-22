@@ -102,6 +102,7 @@ class AppRepositoryRsvpTest {
         override suspend fun respondFriendRequest(requestId: String, accept: Boolean): Result<Match?> = error("Unused")
         override suspend fun getFriendRequests(): Result<List<FriendRequest>> = error("Unused")
         override suspend fun uploadProfilePhoto(userId: String, bytes: ByteArray, mimeType: String, extension: String): Result<String> = error("Unused")
+        override suspend fun uploadEventPoster(userId: String, bytes: ByteArray, mimeType: String, extension: String): Result<String> = error("Unused")
         override suspend fun getBlockedUsers(): Result<List<BlockedUser>> = error("Unused")
         override suspend fun unblockUser(userId: String): Result<Unit> = error("Unused")
         override suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> = error("Unused")

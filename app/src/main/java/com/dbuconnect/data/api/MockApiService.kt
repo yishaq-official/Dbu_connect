@@ -587,6 +587,19 @@ class MockApiService @Inject constructor() : DBUApiService {
         return Result.success("https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=500")
     }
 
+    override suspend fun uploadEventPoster(
+        userId: String,
+        bytes: ByteArray,
+        mimeType: String,
+        extension: String
+    ): Result<String> {
+        delay(300)
+        if (bytes.isEmpty()) return Result.failure(IllegalArgumentException("Empty image file"))
+        // Demo sessions keep the poster's local URI (the repository never uploads it), and
+        // there is no stock poster to fall back on, so a direct call has nothing to return.
+        return Result.failure(UnsupportedOperationException("Poster upload needs a signed-in account"))
+    }
+
     override suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> {
         delay(300)
         if (message.isBlank()) return Result.failure(IllegalArgumentException("Please enter feedback details"))

@@ -367,27 +367,65 @@ class SupabaseApiService @Inject constructor(
         mimeType: String,
         extension: String
     ): Result<String> = runCatching {
-        withContext(Dispatchers.IO) {
-            val cleanExt = extension.trimStart('.').ifBlank { "jpg" }
-            val fileName = "avatar_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.$cleanExt"
-            val objectPath = "$userId/$fileName"
-            val uploadUrl = "${SupabaseConfig.url}/storage/v1/object/profile-photos/$objectPath"
-            val body = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
-            val request = Request.Builder()
-                .url(uploadUrl)
-                .post(body)
-                .addHeader("x-upsert", "true")
-                .addHeader("Content-Type", mimeType)
-                .build()
+        uploadToBucket(
+            bucket = "profile-photos",
+            userId = userId,
+            filePrefix = "avatar",
+            bytes = bytes,
+            mimeType = mimeType,
+            extension = extension,
+            failureLabel = "Photo"
+        )
+    }
 
-            okHttpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    val errorText = response.body?.string().orEmpty()
-                    error("Photo upload failed (${response.code}): ${errorText.ifBlank { response.message }}")
-                }
+    override suspend fun uploadEventPoster(
+        userId: String,
+        bytes: ByteArray,
+        mimeType: String,
+        extension: String
+    ): Result<String> = runCatching {
+        if (bytes.isEmpty()) throw IllegalArgumentException("Empty image file")
+        // Storage policies only let admins add files to event-posters.
+        uploadToBucket(
+            bucket = "event-posters",
+            userId = userId,
+            filePrefix = "poster",
+            bytes = bytes,
+            mimeType = mimeType,
+            extension = extension,
+            failureLabel = "Poster"
+        )
+    }
+
+    /** Uploads to `bucket/{userId}/{filePrefix}_*.ext` and returns the file's public URL. */
+    private suspend fun uploadToBucket(
+        bucket: String,
+        userId: String,
+        filePrefix: String,
+        bytes: ByteArray,
+        mimeType: String,
+        extension: String,
+        failureLabel: String
+    ): String = withContext(Dispatchers.IO) {
+        val cleanExt = extension.trimStart('.').ifBlank { "jpg" }
+        val fileName = "${filePrefix}_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.$cleanExt"
+        val objectPath = "$userId/$fileName"
+        val uploadUrl = "${SupabaseConfig.url}/storage/v1/object/$bucket/$objectPath"
+        val body = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
+        val request = Request.Builder()
+            .url(uploadUrl)
+            .post(body)
+            .addHeader("x-upsert", "true")
+            .addHeader("Content-Type", mimeType)
+            .build()
+
+        okHttpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                val errorText = response.body?.string().orEmpty()
+                error("$failureLabel upload failed (${response.code}): ${errorText.ifBlank { response.message }}")
             }
-            "${SupabaseConfig.url}/storage/v1/object/public/profile-photos/$objectPath"
         }
+        "${SupabaseConfig.url}/storage/v1/object/public/$bucket/$objectPath"
     }
 
     override suspend fun submitSupportFeedback(category: String, message: String): Result<Unit> = runCatching {
