@@ -142,7 +142,13 @@ fun DBUConnectNavHost(
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
+                .padding(innerPadding)
+                // The pill bar already sits above the system navigation bar, so the tab
+                // screens must not add that space again (it left an empty band above the bar)
+                .then(
+                    if (showBottomBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier
+                )
         ) {
             // Startup router
             composable(Screen.Splash.route) {
