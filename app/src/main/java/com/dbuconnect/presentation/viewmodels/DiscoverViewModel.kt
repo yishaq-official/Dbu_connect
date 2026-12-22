@@ -19,11 +19,16 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+
+/** Longest wait for Room to deliver freshly loaded events before the skeleton is dropped. */
+private const val EVENTS_CACHE_WAIT_MS = 3_000L
 
 enum class DiscoverQuickFilter(val label: String) {
     ALL("All"),
@@ -280,9 +285,20 @@ class DiscoverViewModel @Inject constructor(
             filterSettings.yearRange != 1..5
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    private val _isLoadingEvents = MutableStateFlow(false)
-    /** True while the first event load runs and nothing is cached yet. */
-    val isLoadingEvents: StateFlow<Boolean> = _isLoadingEvents.asStateFlow()
+    /** Event refreshes still running; several can overlap (startup, filters, pull to refresh). */
+    private val eventLoadsInFlight = MutableStateFlow(0)
+    private val firstEventLoadDone = MutableStateFlow(false)
+
+    /**
+     * True until the first event load finishes, and while any later load runs.
+     * The screen only shows the skeleton when no events are available yet.
+     */
+    val isLoadingEvents: StateFlow<Boolean> = combine(
+        firstEventLoadDone,
+        eventLoadsInFlight
+    ) { firstDone, inFlight ->
+        !firstDone || inFlight > 0
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     /** Bumped after each event refresh so events that have ended drop out of the sections. */
     private val eventsRefreshTick = MutableStateFlow(0L)
@@ -386,14 +402,19 @@ class DiscoverViewModel @Inject constructor(
      */
     private fun loadEvents() {
         viewModelScope.launch {
-            if (cachedEvents.value.isEmpty()) {
-                _isLoadingEvents.value = true
-            }
+            eventLoadsInFlight.update { it + 1 }
             try {
-                repository.refreshEvents()
+                val loaded = repository.refreshEvents().getOrNull().orEmpty()
+                if (loaded.isNotEmpty()) {
+                    // Room delivers the saved events a moment later; keep the skeleton until then.
+                    withTimeoutOrNull(EVENTS_CACHE_WAIT_MS) {
+                        cachedEvents.first { it.isNotEmpty() }
+                    }
+                }
             } finally {
-                _isLoadingEvents.value = false
                 eventsRefreshTick.update { it + 1 }
+                firstEventLoadDone.value = true
+                eventLoadsInFlight.update { it - 1 }
             }
         }
     }
