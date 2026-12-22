@@ -233,7 +233,9 @@ fun DBUConnectNavHost(
                     onNavigateToEditProfile = { navController.navigate(Screen.EditProfile.route) },
                     onOpenEvent = { eventId ->
                         navController.navigate(Screen.EventDetail.createRoute(eventId))
-                    }
+                    },
+                    onOpenStudyGroups = { navController.navigate(Screen.StudyGroups.route) },
+                    onOpenEventsHub = { navigateToMainTab(navController, Screen.Events.route) }
                 )
             }
 

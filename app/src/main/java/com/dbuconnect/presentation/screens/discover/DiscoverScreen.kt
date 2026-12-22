@@ -37,13 +37,17 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.FilterAltOff
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -89,6 +93,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -151,6 +156,8 @@ fun DiscoverScreen(
     onOpenFriends: () -> Unit = {},
     onNavigateToEditProfile: () -> Unit = {},
     onOpenEvent: (String) -> Unit = {},
+    onOpenStudyGroups: () -> Unit = {},
+    onOpenEventsHub: () -> Unit = {},
     viewModel: DiscoverViewModel = hiltViewModel(),
     notificationsViewModel: NotificationsViewModel = hiltViewModel()
 ) {
@@ -260,6 +267,8 @@ fun DiscoverScreen(
                     }
                 }
             },
+            onOpenStudyGroups = onOpenStudyGroups,
+            onOpenEventsHub = onOpenEventsHub,
             modifier = Modifier.padding(paddingValues)
         )
     }
@@ -331,7 +340,9 @@ internal fun DiscoverFeedBody(
     pendingEventIds: Set<String> = emptySet(),
     onToggleInterested: (Event) -> Unit = {},
     onToggleGoing: (Event) -> Unit = {},
-    onAddToCalendar: (Event) -> Unit = {}
+    onAddToCalendar: (Event) -> Unit = {},
+    onOpenStudyGroups: () -> Unit = {},
+    onOpenEventsHub: () -> Unit = {}
 ) {
     val loadingShimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
     // Search and student filters only apply to students, so events step aside while they are active.
@@ -381,6 +392,21 @@ internal fun DiscoverFeedBody(
                                     onSelectQuickFilter(filter)
                                 }
                             }
+                        )
+                    }
+                    // Shortcuts that open other screens; they never change the student filters.
+                    item(key = "nav_study_groups") {
+                        DiscoverNavChip(
+                            label = "Study Groups",
+                            icon = Icons.Outlined.Groups,
+                            onClick = onOpenStudyGroups
+                        )
+                    }
+                    item(key = "nav_events_hub") {
+                        DiscoverNavChip(
+                            label = "Events Hub",
+                            icon = Icons.Outlined.Event,
+                            onClick = onOpenEventsHub
                         )
                     }
                 }
@@ -699,6 +725,35 @@ private fun DiscoverSearchBar(
             focusedTextColor = TextPrimary,
             unfocusedTextColor = TextPrimary,
             cursorColor = PrimaryGreen
+        )
+    )
+}
+
+@Composable
+private fun DiscoverNavChip(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = PrimaryGreen,
+                modifier = Modifier.size(18.dp)
+            )
+        },
+        shape = RoundedCornerShape(50),
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = PrimaryGreenContainer,
+            labelColor = TextPrimary
+        ),
+        border = AssistChipDefaults.assistChipBorder(
+            enabled = true,
+            borderColor = BorderDefault
         )
     )
 }
