@@ -7,35 +7,36 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val LightColorScheme = lightColorScheme(
     primary = PrimaryGreen,
-    onPrimary = BackgroundWhite,
+    onPrimary = Color(0xFFFFFFFF),
     primaryContainer = PrimaryGreenContainer,
     onPrimaryContainer = PrimaryGreenDark,
-    secondary = PrimaryGreen,
-    onSecondary = BackgroundWhite,
-    secondaryContainer = PrimaryGreenContainer,
-    onSecondaryContainer = PrimaryGreenDark,
+    secondary = AccentGold,
+    onSecondary = Color(0xFF111827),
+    secondaryContainer = Color(0xFFFEF3C7),
+    onSecondaryContainer = Color(0xFF78350F),
     tertiary = BrandPurple,
-    onTertiary = BackgroundWhite,
+    onTertiary = Color(0xFFFFFFFF),
     error = StatusError,
-    onError = BackgroundWhite,
+    onError = Color(0xFFFFFFFF),
     errorContainer = AccentPinkContainer,
     onErrorContainer = AccentPink,
-    background = BackgroundPrimary,
-    onBackground = TextPrimary,
-    surface = BackgroundWhite,
-    onSurface = TextPrimary,
-    surfaceVariant = SurfaceMuted,
-    onSurfaceVariant = TextSecondary,
-    outline = BorderDefault,
-    outlineVariant = BorderDefault,
-    inverseSurface = TextPrimary,
-    inverseOnSurface = BackgroundWhite,
+    background = Color(0xFFF8FAFC),
+    onBackground = Color(0xFF111827),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF111827),
+    surfaceVariant = Color(0xFFF3F4F6),
+    onSurfaceVariant = Color(0xFF6B7280),
+    outline = Color(0xFFE5E7EB),
+    outlineVariant = Color(0xFFE5E7EB),
+    inverseSurface = Color(0xFF111827),
+    inverseOnSurface = Color(0xFFFFFFFF),
     surfaceTint = PrimaryGreen
 )
 
@@ -44,12 +45,12 @@ private val DarkColorScheme = darkColorScheme(
     onPrimary = DarkBackground,
     primaryContainer = PrimaryGreenDark,
     onPrimaryContainer = PrimaryGreenContainer,
-    secondary = PrimaryGreenLight,
+    secondary = AccentGoldLight,
     onSecondary = DarkBackground,
-    secondaryContainer = PrimaryGreenDark,
-    onSecondaryContainer = PrimaryGreenContainer,
+    secondaryContainer = Color(0xFF422006),
+    onSecondaryContainer = Color(0xFFFEF3C7),
     tertiary = BrandPurple,
-    onTertiary = BackgroundWhite,
+    onTertiary = DarkTextPrimary,
     error = AccentPinkLight,
     onError = DarkBackground,
     errorContainer = AccentPink,

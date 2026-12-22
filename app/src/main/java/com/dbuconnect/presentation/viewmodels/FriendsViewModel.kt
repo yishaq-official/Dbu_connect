@@ -8,6 +8,7 @@ import com.dbuconnect.data.models.Match
 import com.dbuconnect.data.models.NotificationType
 import com.dbuconnect.data.repository.AppRepository
 import com.dbuconnect.presentation.common.UiState
+import com.dbuconnect.presentation.common.toUserFriendlyMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -136,7 +137,7 @@ class FriendsViewModel @Inject constructor(
                     _uiState.value = UiState.Success(Unit)
                 }.onFailure { error ->
                     if (isFirstLoad) {
-                        _uiState.value = UiState.Error(error.message ?: "Failed to load connections")
+                        _uiState.value = UiState.Error(error.toUserFriendlyMessage("Couldn't load your connections. Pull down to retry."))
                     }
                 }
                 isFirstLoad = false
@@ -175,7 +176,7 @@ class FriendsViewModel @Inject constructor(
                 result.onSuccess {
                     _feedback.value = "You and ${request.otherUserName} are now connected!"
                 }.onFailure { error ->
-                    _feedback.value = error.message ?: "Failed to accept request"
+                    _feedback.value = error.toUserFriendlyMessage("Couldn't accept request. Please try again.")
                 }
             } finally {
                 _pendingRequestIds.update { it - request.id }
@@ -192,7 +193,7 @@ class FriendsViewModel @Inject constructor(
                 result.onSuccess {
                     _feedback.value = "Request declined"
                 }.onFailure { error ->
-                    _feedback.value = error.message ?: "Failed to decline request"
+                    _feedback.value = error.toUserFriendlyMessage("Couldn't decline request. Please try again.")
                 }
             } finally {
                 _pendingRequestIds.update { it - request.id }
@@ -209,7 +210,7 @@ class FriendsViewModel @Inject constructor(
                 result.onSuccess {
                     _feedback.value = "Canceled request to ${request.otherUserName}"
                 }.onFailure { error ->
-                    _feedback.value = error.message ?: "Failed to cancel request"
+                    _feedback.value = error.toUserFriendlyMessage("Couldn't cancel request. Please try again.")
                 }
             } finally {
                 _pendingRequestIds.update { it - request.id }
