@@ -6,6 +6,10 @@ This directory contains the SQL backend setup for DBU Connect.
 
 Apply `migrations/001_initial_backend.sql` in the Supabase SQL editor, or run it from a secure terminal with `psql`.
 
+Later migrations are applied the same way, in number order. `011_discover_events.sql` adds the
+event organizer, interested count and attendee preview used by Discover; see
+[docs/Discover/discover-events-and-posts.md](../docs/Discover/discover-events-and-posts.md).
+
 Do **not** put the Postgres connection string or database password in the Android app. The mobile app should only use:
 
 - `SUPABASE_URL`
