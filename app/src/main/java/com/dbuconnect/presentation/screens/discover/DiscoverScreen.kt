@@ -1539,8 +1539,7 @@ private val previewDiscoverStudents = listOf(
     )
 )
 
-private fun formatStudentTitle(name: String, age: Int): String =
-    if (age > 0) "$name, $age" else name
+private fun formatStudentTitle(name: String, age: Int): String = name
 
 internal fun formatDiscoverAcademicInfo(
     department: String,
