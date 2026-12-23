@@ -1,0 +1,196 @@
+package com.dbuconnect.presentation.screens.discover
+
+import android.content.res.Configuration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.dbuconnect.data.models.ConnectionStatus
+import com.dbuconnect.data.models.ProfileCard
+import com.dbuconnect.presentation.components.DbuCard
+import com.dbuconnect.presentation.theme.BackgroundPrimary
+import com.dbuconnect.presentation.theme.DBUConnectTheme
+import com.dbuconnect.presentation.theme.PrimaryGreen
+import com.dbuconnect.presentation.theme.PrimaryGreenLight
+import com.dbuconnect.presentation.theme.SurfaceMuted
+import com.dbuconnect.presentation.theme.TextPrimary
+import com.dbuconnect.presentation.theme.TextSecondary
+import com.dbuconnect.presentation.theme.isAppInDarkTheme
+
+/** Width of a student card in the horizontal Discover rows. */
+internal val DiscoverStudentCardWidth: Dp = 156.dp
+
+/**
+ * A student card for the horizontal Discover rows: round photo, name, department and year,
+ * and the connect button (Connect, Requested, Accept or Message, from the connection status).
+ */
+@Composable
+internal fun RecommendedProfileCard(
+    student: ProfileCard,
+    isPending: Boolean,
+    onClick: () -> Unit,
+    onConnect: () -> Unit,
+    onCancelRequest: () -> Unit,
+    onAccept: () -> Unit,
+    onMessage: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accent = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
+
+    DbuCard(
+        onClick = onClick,
+        modifier = modifier.width(DiscoverStudentCardWidth),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            AsyncImage(
+                model = student.photoUrl,
+                contentDescription = "${student.name}'s photo",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(76.dp)
+                    .clip(CircleShape)
+                    .background(SurfaceMuted)
+                    .border(2.dp, accent.copy(alpha = 0.6f), CircleShape)
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = student.name,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            // Two lines are reserved so the buttons line up across a row.
+            Text(
+                text = formatDiscoverAcademicInfo(student.department, student.year, shortYear = false),
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = TextSecondary,
+                maxLines = 2,
+                minLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            CompactConnectionButton(
+                status = student.connectionStatus,
+                isPending = isPending,
+                onConnect = onConnect,
+                onCancelRequest = onCancelRequest,
+                onAccept = onAccept,
+                onMessage = onMessage,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+private val previewRecommendedStudents = listOf(
+    ProfileCard(
+        id = "r0",
+        userId = "u0",
+        photoUrl = "",
+        name = "Kirubel Worku",
+        age = 21,
+        department = "Computer Science",
+        year = 3,
+        interests = emptyList()
+    ),
+    ProfileCard(
+        id = "r1",
+        userId = "u1",
+        photoUrl = "",
+        name = "Bethlehem Kassahun",
+        age = 20,
+        department = "Accounting and Finance",
+        year = 2,
+        interests = emptyList(),
+        connectionStatus = ConnectionStatus.REQUEST_SENT
+    ),
+    ProfileCard(
+        id = "r2",
+        userId = "u2",
+        photoUrl = "",
+        name = "Senait Hailu",
+        age = 22,
+        department = "Law (LLB)",
+        year = 4,
+        interests = emptyList(),
+        connectionStatus = ConnectionStatus.REQUEST_RECEIVED
+    )
+)
+
+@Composable
+private fun RecommendedProfileCardPreviewContent(darkTheme: Boolean) {
+    DBUConnectTheme(darkTheme = darkTheme) {
+        Surface(color = BackgroundPrimary) {
+            Row(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .heightIn(min = 240.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                previewRecommendedStudents.forEach { student ->
+                    RecommendedProfileCard(
+                        student = student,
+                        isPending = false,
+                        onClick = {},
+                        onConnect = {},
+                        onCancelRequest = {},
+                        onAccept = {},
+                        onMessage = {}
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "Recommended profile cards - light", showBackground = true, widthDp = 520)
+@Composable
+private fun RecommendedProfileCardLightPreview() {
+    RecommendedProfileCardPreviewContent(darkTheme = false)
+}
+
+@Preview(
+    name = "Recommended profile cards - dark",
+    showBackground = true,
+    widthDp = 520,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun RecommendedProfileCardDarkPreview() {
+    RecommendedProfileCardPreviewContent(darkTheme = true)
+}

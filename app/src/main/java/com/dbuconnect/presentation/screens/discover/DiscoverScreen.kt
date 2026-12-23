@@ -1180,7 +1180,7 @@ private fun DiscoverDirectoryCard(
 }
 
 @Composable
-private fun CompactConnectionButton(
+internal fun CompactConnectionButton(
     status: ConnectionStatus,
     isPending: Boolean,
     onConnect: () -> Unit,
@@ -1698,7 +1698,7 @@ private val previewDiscoverStudents = listOf(
 private fun formatStudentTitle(name: String, age: Int): String =
     if (age > 0) "$name, $age" else name
 
-private fun formatDiscoverAcademicInfo(
+internal fun formatDiscoverAcademicInfo(
     department: String,
     year: Int,
     shortYear: Boolean
