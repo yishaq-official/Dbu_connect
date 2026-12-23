@@ -38,7 +38,11 @@ enum class DiscoverQuickFilter(val label: String) {
     FRIENDS("Friends")
 }
 
+/** Most cards in one horizontal Discover row; See All shows the rest. */
+internal const val DISCOVER_ROW_LIMIT = 10
+
 data class DiscoverSections(
+    val recommended: List<ProfileCard> = emptyList(),
     val departmentHighlights: List<ProfileCard> = emptyList(),
     val gridHighlights: List<ProfileCard> = emptyList(),
     val directoryStudents: List<ProfileCard> = emptyList(),
@@ -136,6 +140,19 @@ internal fun filterAndRankStudents(
         )
 }
 
+/**
+ * Recommended Profiles: the best-ranked students the user isn't connected with yet, at most
+ * [limit]. [ranked] is already sorted by [filterAndRankStudents] (incoming requests, then same
+ * department, same year and shared interests).
+ */
+internal fun recommendedStudents(
+    ranked: List<ProfileCard>,
+    limit: Int = DISCOVER_ROW_LIMIT
+): List<ProfileCard> = ranked
+    .filter { it.connectionStatus != ConnectionStatus.CONNECTED }
+    .distinctBy { it.userId }
+    .take(limit.coerceAtLeast(0))
+
 internal fun buildDiscoverSections(
     students: List<ProfileCard>,
     currentUser: User?,
@@ -168,8 +185,11 @@ internal fun buildDiscoverSections(
         )
     }
 
+    val recommended = recommendedStudents(ranked)
+
     if (ranked.size == 1) {
         return DiscoverSections(
+            recommended = recommended,
             departmentHighlights = ranked,
             allMatchingStudents = ranked
         )
@@ -177,6 +197,7 @@ internal fun buildDiscoverSections(
 
     if (ranked.size == 2) {
         return DiscoverSections(
+            recommended = recommended,
             gridHighlights = ranked,
             allMatchingStudents = ranked
         )
@@ -206,6 +227,7 @@ internal fun buildDiscoverSections(
 
     val directory = afterSpotlight.filterNot { it.userId in gridIds }
     return DiscoverSections(
+        recommended = recommended,
         departmentHighlights = spotlight,
         gridHighlights = grid,
         directoryStudents = directory,

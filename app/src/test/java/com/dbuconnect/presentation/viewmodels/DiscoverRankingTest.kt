@@ -152,6 +152,59 @@ class DiscoverRankingTest {
     }
 
     @Test
+    fun `recommended puts same department first, then shared interests, and leaves out friends`() {
+        val me = currentUser()
+        val students = listOf(
+            student("u1", "Other", department = "Economics", year = 2),
+            student("u2", "Interests", department = "Economics", year = 2, interests = listOf("Coffee")),
+            student("u3", "SameDept", department = "Computer Science", year = 2),
+            student("u4", "Friend", department = "Computer Science", year = 3, status = ConnectionStatus.CONNECTED)
+        )
+
+        val sections = buildDiscoverSections(students, me)
+
+        assertEquals(listOf("u3", "u2", "u1"), sections.recommended.map { it.userId })
+    }
+
+    @Test
+    fun `recommended shows at most 10 students and keeps the best ranked`() {
+        val me = currentUser()
+        val students = (1..14).map { index ->
+            student(
+                userId = "u$index",
+                name = "Student %02d".format(index),
+                department = if (index <= 4) "Computer Science" else "Economics"
+            )
+        }
+
+        val recommended = buildDiscoverSections(students, me).recommended
+
+        assertEquals(DISCOVER_ROW_LIMIT, recommended.size)
+        assertEquals(listOf("u1", "u2", "u3", "u4"), recommended.take(4).map { it.userId })
+        assertEquals(recommended.size, recommended.map { it.userId }.toSet().size)
+    }
+
+    @Test
+    fun `recommended is empty while searching or filtering`() {
+        val me = currentUser()
+        val students = listOf(student("u1", "Abel"), student("u2", "Hanna"))
+
+        assertTrue(buildDiscoverSections(students, me, searchQuery = "Abel").recommended.isEmpty())
+        assertTrue(
+            buildDiscoverSections(students, me, quickFilter = DiscoverQuickFilter.STUDY_BUDDIES)
+                .recommended.isEmpty()
+        )
+    }
+
+    @Test
+    fun `recommendedStudents respects the limit`() {
+        val ranked = (1..5).map { student("u$it", "Student $it") }
+
+        assertEquals(listOf("u1", "u2"), recommendedStudents(ranked, limit = 2).map { it.userId })
+        assertTrue(recommendedStudents(ranked, limit = 0).isEmpty())
+    }
+
+    @Test
     fun `buildDiscoverSections preserves hybrid cards and grid for small cohorts`() {
         val me = currentUser()
         val twoStudents = listOf(
