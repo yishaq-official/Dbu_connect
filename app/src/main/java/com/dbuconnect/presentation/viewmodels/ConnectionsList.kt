@@ -5,9 +5,10 @@ import com.dbuconnect.data.models.Match
 import com.dbuconnect.data.models.ProfileCard
 
 /**
- * One friend in the Connections list.
+ * One person in the Connections list.
  *
- * [department] is empty when the friend's student card isn't cached, and [card] is null then too.
+ * [department] is empty and [year] is 0 when the person's student card isn't cached, and [card]
+ * is null then too. [connectedAt] is when the connection was made (the match's creation time).
  */
 internal data class ConnectionEntry(
     val chatId: String,
@@ -15,16 +16,18 @@ internal data class ConnectionEntry(
     val name: String,
     val photoUrl: String,
     val department: String,
+    val year: Int = 0,
     val isOnline: Boolean,
+    val connectedAt: Long = 0L,
     val card: ProfileCard?
 )
 
 /**
- * Builds the friend list from the user's matches and the cached student cards.
+ * Builds the connections list from the user's matches and the cached student cards.
  *
- * The friend in each match is the user who isn't [currentUserId]. When the current id is unknown,
- * the side that has a cached card is used. Each friend appears once, sorted by name, and [query]
- * matches the name or the department.
+ * The person in each match is the user who isn't [currentUserId]. When the current id is unknown,
+ * the side that has a cached card is used. Each person appears once, newest connection first
+ * (ties sorted by name), and [query] matches the name or the department.
  */
 internal fun buildConnections(
     matches: List<Match>,
@@ -35,6 +38,7 @@ internal fun buildConnections(
     val cardsByUserId = cards.associateBy { it.userId }
     val trimmed = query.trim()
     return matches
+        .sortedByDescending { it.createdAt }
         .map { match ->
             val friendId = friendUserId(match, currentUserId, cardsByUserId)
             val card = cardsByUserId[friendId]
@@ -44,23 +48,58 @@ internal fun buildConnections(
                 name = match.userName.ifBlank { card?.name.orEmpty() },
                 photoUrl = match.userPhotoUrl.ifBlank { card?.photoUrl.orEmpty() },
                 department = card?.department?.trim().orEmpty(),
+                year = card?.year ?: 0,
                 isOnline = match.isOnline,
+                connectedAt = match.createdAt,
                 card = card
             )
         }
+        // The newest match is kept when the same person appears more than once.
         .distinctBy { it.userId }
         .filter { entry ->
             trimmed.isEmpty() ||
                 entry.name.contains(trimmed, ignoreCase = true) ||
                 entry.department.contains(trimmed, ignoreCase = true)
         }
-        .sortedBy { it.name.lowercase() }
+        .sortedWith(
+            compareByDescending<ConnectionEntry> { it.connectedAt }
+                .thenBy { it.name.lowercase() }
+        )
+}
+
+/** How the Connections tab lays people out: a horizontal [row] on top, then a 2-column [grid]. */
+internal data class ConnectionsLayout(
+    val row: List<ConnectionEntry> = emptyList(),
+    val grid: List<ConnectionEntry> = emptyList()
+)
+
+/** With this many people or fewer, everyone goes in the grid. */
+internal const val CONNECTIONS_GRID_ONLY_MAX = 3
+
+/**
+ * Splits [connections] (already newest first) into the row and the grid. The first half goes in
+ * the row (the extra person, when the count is odd) and the rest in the grid, so each person
+ * appears once. With [CONNECTIONS_GRID_ONLY_MAX] people or fewer, or while [isSearching],
+ * everyone goes in the grid.
+ */
+internal fun splitConnections(
+    connections: List<ConnectionEntry>,
+    isSearching: Boolean
+): ConnectionsLayout {
+    if (isSearching || connections.size <= CONNECTIONS_GRID_ONLY_MAX) {
+        return ConnectionsLayout(grid = connections)
+    }
+    val rowCount = (connections.size + 1) / 2
+    return ConnectionsLayout(
+        row = connections.take(rowCount),
+        grid = connections.drop(rowCount)
+    )
 }
 
 /**
- * The student card to show in the profile sheet for a friend. It uses the cached card when there is
- * one, or a minimal card built from the match otherwise. Either way the status is CONNECTED, so the
- * sheet offers Message.
+ * The student card to show for a connection, in the cards and the profile sheet. It uses the
+ * cached card when there is one, or a minimal card built from the match otherwise. Either way
+ * the status is CONNECTED, so the card and the sheet offer Message.
  */
 internal fun ConnectionEntry.toProfileCard(): ProfileCard {
     val cached = card
@@ -79,7 +118,7 @@ internal fun ConnectionEntry.toProfileCard(): ProfileCard {
             name = name,
             age = 0,
             department = department,
-            year = 0,
+            year = year,
             interests = emptyList(),
             connectionStatus = ConnectionStatus.CONNECTED
         )

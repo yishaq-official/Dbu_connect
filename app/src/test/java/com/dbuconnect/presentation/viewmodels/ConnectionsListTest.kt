@@ -16,16 +16,29 @@ class ConnectionsListTest {
         userB: String,
         name: String,
         photo: String = "https://img/$id",
-        online: Boolean = false
+        online: Boolean = false,
+        createdAt: Long = 0L
     ) = Match(
         id = id,
         userAId = userA,
         userBId = userB,
         userName = name,
         userPhotoUrl = photo,
-        createdAt = 0L,
+        createdAt = createdAt,
         isOnline = online
     )
+
+    private fun entries(count: Int): List<ConnectionEntry> = (1..count).map {
+        ConnectionEntry(
+            chatId = "m$it",
+            userId = "u$it",
+            name = "Person $it",
+            photoUrl = "",
+            department = "",
+            isOnline = false,
+            card = null
+        )
+    }
 
     private fun card(userId: String, name: String, department: String, photo: String = "https://card/$userId") =
         ProfileCard(
@@ -95,7 +108,67 @@ class ConnectionsListTest {
     }
 
     @Test
-    fun `each friend appears once and the list is sorted by name`() {
+    fun `newest connection comes first and the year comes from the cached card`() {
+        val result = buildConnections(
+            matches = listOf(
+                match("m1", userA = "me", userB = "u1", name = "Old", createdAt = 100L),
+                match("m2", userA = "me", userB = "u2", name = "Newest", createdAt = 300L),
+                match("m3", userA = "me", userB = "u3", name = "Middle", createdAt = 200L)
+            ),
+            cards = listOf(card("u2", "Newest", "Law")),
+            currentUserId = "me"
+        )
+
+        assertEquals(listOf("Newest", "Middle", "Old"), result.map { it.name })
+        assertEquals(3, result.first().year)
+        assertEquals(300L, result.first().connectedAt)
+        assertEquals(0, result.last().year)
+    }
+
+    @Test
+    fun `a person matched twice appears once, with the newest match`() {
+        val result = buildConnections(
+            matches = listOf(
+                match("old", userA = "me", userB = "u1", name = "Abel", createdAt = 100L),
+                match("new", userA = "u1", userB = "me", name = "Abel", createdAt = 500L)
+            ),
+            cards = emptyList(),
+            currentUserId = "me"
+        )
+
+        assertEquals(listOf("new"), result.map { it.chatId })
+    }
+
+    @Test
+    fun `first half goes in the row and the rest in the grid, each person once`() {
+        val six = splitConnections(entries(6), isSearching = false)
+        assertEquals(listOf("u1", "u2", "u3"), six.row.map { it.userId })
+        assertEquals(listOf("u4", "u5", "u6"), six.grid.map { it.userId })
+
+        val five = splitConnections(entries(5), isSearching = false)
+        assertEquals(listOf("u1", "u2", "u3"), five.row.map { it.userId })
+        assertEquals(listOf("u4", "u5"), five.grid.map { it.userId })
+        assertEquals(5, (five.row + five.grid).map { it.userId }.toSet().size)
+    }
+
+    @Test
+    fun `three people or fewer, or searching, show only the grid`() {
+        assertEquals(3, CONNECTIONS_GRID_ONLY_MAX)
+        listOf(0, 1, 3).forEach { count ->
+            val layout = splitConnections(entries(count), isSearching = false)
+            assertTrue(layout.row.isEmpty())
+            assertEquals(count, layout.grid.size)
+        }
+
+        val searching = splitConnections(entries(8), isSearching = true)
+        assertTrue(searching.row.isEmpty())
+        assertEquals(8, searching.grid.size)
+
+        assertEquals(2, splitConnections(entries(4), isSearching = false).row.size)
+    }
+
+    @Test
+    fun `each friend appears once and ties are sorted by name`() {
         val result = buildConnections(
             matches = listOf(
                 match("m1", userA = "me", userB = "u2", name = "zelalem"),

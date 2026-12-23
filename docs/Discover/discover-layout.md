@@ -88,9 +88,13 @@ there are no chats yet, the empty state links to Connections.
 
 The Connections tab (route `friends`) has two segments:
 
-- **Connections:** a banner for pending requests with **Review**, a **Recently Connected** row,
-  then **All Connections (n)** with a **Message** button on each row. **Search connections...**
-  filters the list. The empty states are "No connections yet" and "No matching connections".
+- **Connections:** a banner for pending requests with **Review**, then **All Connections (n)**.
+  People use the Recommended Profiles card style (round photo or initial, name, department and
+  year) with a **Message** button. Newest connections come first and each person appears once:
+  the first half is in a horizontal row, the rest below in a 2-column grid. With 3 people or
+  fewer, only the grid is shown. **Search connections...** shows all matches in the grid.
+  Tapping a card opens the profile sheet. Pull down to refresh. The empty states are
+  "No connections yet" and "No matching connections".
 - **Requests:** Incoming Requests (accept or decline) and Sent Requests (cancel).
 
 ## Tests
@@ -101,3 +105,5 @@ The Connections tab (route `friends`) has two segments:
   events, at most 5).
 - `EventShareTextTest`: the share text.
 - `DiscoverEventHelpersTest`: the time label, the organizer label and the RSVP toggles.
+- `ConnectionsListTest`: newest first, each person once, the year from the cached card, and the
+  row/grid split (grid only for 3 people or fewer, or while searching).

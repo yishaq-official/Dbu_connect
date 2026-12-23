@@ -58,8 +58,10 @@ import com.dbuconnect.presentation.theme.isAppInDarkTheme
 internal val DiscoverStudentCardWidth: Dp = 156.dp
 
 /**
- * A student card for the horizontal Discover rows: round photo, name, department and year,
- * and the connect button (Connect, Requested, Accept or Message, from the connection status).
+ * A student card: round photo (or initial), name, department and year, and the connect button
+ * (Connect, Requested, Accept or Message, from the connection status). It is
+ * [DiscoverStudentCardWidth] wide by default, for the horizontal rows; pass another width or a
+ * weight to size it, for example in a grid.
  */
 @Composable
 internal fun RecommendedProfileCard(
@@ -70,13 +72,13 @@ internal fun RecommendedProfileCard(
     onCancelRequest: () -> Unit,
     onAccept: () -> Unit,
     onMessage: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier.width(DiscoverStudentCardWidth)
 ) {
     val accent = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
 
     DbuCard(
         onClick = onClick,
-        modifier = modifier.width(DiscoverStudentCardWidth),
+        modifier = modifier,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
     ) {
         Column(
