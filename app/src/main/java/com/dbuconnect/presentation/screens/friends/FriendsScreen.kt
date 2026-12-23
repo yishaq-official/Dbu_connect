@@ -8,9 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,12 +103,10 @@ import com.dbuconnect.presentation.theme.TextPrimary
 import com.dbuconnect.presentation.theme.TextSecondary
 import com.dbuconnect.presentation.theme.TextTertiary
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
-import com.dbuconnect.presentation.screens.discover.DiscoverStudentCardWidth
-import com.dbuconnect.presentation.screens.discover.RecommendedProfileCard
+import com.dbuconnect.presentation.screens.discover.DiscoverGridCard
 import com.dbuconnect.presentation.screens.discover.StudentProfileSheet
 import com.dbuconnect.presentation.viewmodels.ConnectionEntry
 import com.dbuconnect.presentation.viewmodels.FriendsViewModel
-import com.dbuconnect.presentation.viewmodels.splitConnections
 import com.dbuconnect.presentation.viewmodels.toProfileCard
 import com.dbuconnect.presentation.viewmodels.NotificationsViewModel
 import java.text.SimpleDateFormat
@@ -393,10 +392,7 @@ private fun FriendsConnectionsBody(
             }
 
             else -> {
-                // Newest first: the first half in a horizontal row, the rest in a 2-column grid.
-                // Each person appears once. Small lists and search results use only the grid.
-                val layout = splitConnections(connections, isSearching = searchQuery.isNotBlank())
-
+                // Everyone in one 2-column grid, newest first. Cards in a row share one height.
                 item(key = "connections_header") {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -408,33 +404,14 @@ private fun FriendsConnectionsBody(
                     )
                 }
 
-                if (layout.row.isNotEmpty()) {
-                    item(key = "connections_row") {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(layout.row, key = { "connection_row_${it.userId}" }) { connection ->
-                                ConnectionCard(
-                                    connection = connection,
-                                    onClick = { profileConnection = connection },
-                                    onMessage = { onChatClick(connection.chatId) }
-                                )
-                            }
-                        }
-                    }
-                    item(key = "connections_row_gap") {
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
-                }
-
                 items(
-                    items = layout.grid.chunked(2),
+                    items = connections.chunked(2),
                     key = { pair -> "connection_grid_${pair.first().userId}" }
                 ) { pair ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
                             .padding(horizontal = 16.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -443,7 +420,9 @@ private fun FriendsConnectionsBody(
                                 connection = connection,
                                 onClick = { profileConnection = connection },
                                 onMessage = { onChatClick(connection.chatId) },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                         if (pair.size == 1) {
@@ -526,15 +505,15 @@ private fun FriendRequestsBody(
     }
 }
 
-/** A connection shown with the Recommended Profiles card style; connected people get a Message button. */
+/** A connection on the Discover photo grid card. Everyone here is connected, so it always shows Message. */
 @Composable
 private fun ConnectionCard(
     connection: ConnectionEntry,
     onClick: () -> Unit,
     onMessage: () -> Unit,
-    modifier: Modifier = Modifier.width(DiscoverStudentCardWidth)
+    modifier: Modifier = Modifier
 ) {
-    RecommendedProfileCard(
+    DiscoverGridCard(
         student = connection.toProfileCard(),
         isPending = false,
         onClick = onClick,

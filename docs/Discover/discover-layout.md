@@ -88,13 +88,14 @@ there are no chats yet, the empty state links to Connections.
 
 The Connections tab (route `friends`) has two segments:
 
-- **Connections:** a banner for pending requests with **Review**, then **All Connections (n)**.
-  People use the Recommended Profiles card style (round photo or initial, name, department and
-  year) with a **Message** button. Newest connections come first and each person appears once:
-  the first half is in a horizontal row, the rest below in a 2-column grid. With 3 people or
-  fewer, only the grid is shown. **Search connections...** shows all matches in the grid.
-  Tapping a card opens the profile sheet. Pull down to refresh. The empty states are
-  "No connections yet" and "No matching connections".
+- **Connections:** a banner for pending requests with **Review**, then **All Connections (n)**
+  and everyone in one 2-column grid, newest first, each person once. Each card is the photo
+  grid card (`DiscoverGridCard`): photo on top with the "looking for" badge, then name and age,
+  department and year, and a **Message** button. A missing photo shows the person's initial;
+  a missing age, or a missing department and year, is left out. Long text is cut with "...",
+  and cards in a row have the same height, so the buttons line up. **Search connections...**
+  filters the grid. Tapping a card opens the profile sheet. Pull down to refresh. The empty
+  states are "No connections yet" and "No matching connections".
 - **Requests:** Incoming Requests (accept or decline) and Sent Requests (cancel).
 
 ## Tests
@@ -105,5 +106,5 @@ The Connections tab (route `friends`) has two segments:
   events, at most 5).
 - `EventShareTextTest`: the share text.
 - `DiscoverEventHelpersTest`: the time label, the organizer label and the RSVP toggles.
-- `ConnectionsListTest`: newest first, each person once, the year from the cached card, and the
-  row/grid split (grid only for 3 people or fewer, or while searching).
+- `ConnectionsListTest`: newest first, each person once, the year from the cached card, the
+  profile card for each connection and the search match.

@@ -67,35 +67,6 @@ internal fun buildConnections(
         )
 }
 
-/** How the Connections tab lays people out: a horizontal [row] on top, then a 2-column [grid]. */
-internal data class ConnectionsLayout(
-    val row: List<ConnectionEntry> = emptyList(),
-    val grid: List<ConnectionEntry> = emptyList()
-)
-
-/** With this many people or fewer, everyone goes in the grid. */
-internal const val CONNECTIONS_GRID_ONLY_MAX = 3
-
-/**
- * Splits [connections] (already newest first) into the row and the grid. The first half goes in
- * the row (the extra person, when the count is odd) and the rest in the grid, so each person
- * appears once. With [CONNECTIONS_GRID_ONLY_MAX] people or fewer, or while [isSearching],
- * everyone goes in the grid.
- */
-internal fun splitConnections(
-    connections: List<ConnectionEntry>,
-    isSearching: Boolean
-): ConnectionsLayout {
-    if (isSearching || connections.size <= CONNECTIONS_GRID_ONLY_MAX) {
-        return ConnectionsLayout(grid = connections)
-    }
-    val rowCount = (connections.size + 1) / 2
-    return ConnectionsLayout(
-        row = connections.take(rowCount),
-        grid = connections.drop(rowCount)
-    )
-}
-
 /**
  * The student card to show for a connection, in the cards and the profile sheet. It uses the
  * cached card when there is one, or a minimal card built from the match otherwise. Either way

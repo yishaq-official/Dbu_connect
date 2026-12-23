@@ -28,18 +28,6 @@ class ConnectionsListTest {
         isOnline = online
     )
 
-    private fun entries(count: Int): List<ConnectionEntry> = (1..count).map {
-        ConnectionEntry(
-            chatId = "m$it",
-            userId = "u$it",
-            name = "Person $it",
-            photoUrl = "",
-            department = "",
-            isOnline = false,
-            card = null
-        )
-    }
-
     private fun card(userId: String, name: String, department: String, photo: String = "https://card/$userId") =
         ProfileCard(
             id = "card_$userId",
@@ -140,34 +128,6 @@ class ConnectionsListTest {
     }
 
     @Test
-    fun `first half goes in the row and the rest in the grid, each person once`() {
-        val six = splitConnections(entries(6), isSearching = false)
-        assertEquals(listOf("u1", "u2", "u3"), six.row.map { it.userId })
-        assertEquals(listOf("u4", "u5", "u6"), six.grid.map { it.userId })
-
-        val five = splitConnections(entries(5), isSearching = false)
-        assertEquals(listOf("u1", "u2", "u3"), five.row.map { it.userId })
-        assertEquals(listOf("u4", "u5"), five.grid.map { it.userId })
-        assertEquals(5, (five.row + five.grid).map { it.userId }.toSet().size)
-    }
-
-    @Test
-    fun `three people or fewer, or searching, show only the grid`() {
-        assertEquals(3, CONNECTIONS_GRID_ONLY_MAX)
-        listOf(0, 1, 3).forEach { count ->
-            val layout = splitConnections(entries(count), isSearching = false)
-            assertTrue(layout.row.isEmpty())
-            assertEquals(count, layout.grid.size)
-        }
-
-        val searching = splitConnections(entries(8), isSearching = true)
-        assertTrue(searching.row.isEmpty())
-        assertEquals(8, searching.grid.size)
-
-        assertEquals(2, splitConnections(entries(4), isSearching = false).row.size)
-    }
-
-    @Test
     fun `each friend appears once and ties are sorted by name`() {
         val result = buildConnections(
             matches = listOf(
@@ -184,9 +144,14 @@ class ConnectionsListTest {
     }
 
     @Test
-    fun `profile card for a friend with a cached card keeps its details and is connected`() {
+    fun `profile card for a friend with a cached card keeps its details, badge and age and is connected`() {
         val cached = card("u2", "Abel Tekle", "Software Engineering")
-            .copy(connectionStatus = ConnectionStatus.REQUEST_SENT, pendingRequestId = "req_1", bio = "Hi")
+            .copy(
+                connectionStatus = ConnectionStatus.REQUEST_SENT,
+                pendingRequestId = "req_1",
+                bio = "Hi",
+                intent = "Study Buddy"
+            )
         val entry = buildConnections(
             matches = listOf(match("m1", userA = "me", userB = "u2", name = "Abel Tekle")),
             cards = listOf(cached),
@@ -197,6 +162,9 @@ class ConnectionsListTest {
 
         assertEquals("card_u2", profile.id)
         assertEquals("Hi", profile.bio)
+        assertEquals("Study Buddy", profile.intent)
+        assertEquals(21, profile.age)
+        assertEquals(3, profile.year)
         assertEquals(ConnectionStatus.CONNECTED, profile.connectionStatus)
         assertNull(profile.pendingRequestId)
     }
