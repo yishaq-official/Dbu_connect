@@ -71,6 +71,44 @@ internal fun buildDiscoverEventSections(
 }
 
 /**
+ * The single "Upcoming Events" row on Discover. [trendingId] marks the event that shows the
+ * Trending badge; it is always the first event when set.
+ */
+data class DiscoverEventRow(
+    val events: List<Event> = emptyList(),
+    val trendingId: String? = null
+) {
+    val isEmpty: Boolean get() = events.isEmpty()
+}
+
+/**
+ * Builds the Upcoming Events row: the trending event first (the most attendees, ties going to
+ * the sooner one; none when nobody has joined any event), then the rest soonest first.
+ * Past events are left out, ongoing ones stay, and the row holds at most [limit] events.
+ */
+internal fun buildDiscoverEventRow(
+    events: List<Event>,
+    nowMillis: Long = System.currentTimeMillis(),
+    limit: Int = DISCOVER_ROW_LIMIT
+): DiscoverEventRow {
+    val max = limit.coerceAtLeast(0)
+    val active = partitionAndSortEvents(events, nowMillis).upcoming.distinctBy { it.id }
+    if (active.isEmpty() || max == 0) return DiscoverEventRow()
+
+    val trending = active
+        .filter { it.attendeeCount > 0 }
+        .sortedWith(
+            compareByDescending<Event> { it.attendeeCount }
+                .thenBy { it.dateTime }
+                .thenBy { it.title }
+        )
+        .firstOrNull()
+
+    val ordered = listOfNotNull(trending) + active.filterNot { it.id == trending?.id }
+    return DiscoverEventRow(events = ordered.take(max), trendingId = trending?.id)
+}
+
+/**
  * Short, human date label for Discover event cards, for example
  * "Today, 4:00 PM", "Tomorrow, 2:00 PM - 6:00 PM", "Friday, 6:00 PM" or "Fri, Oct 24, 6:00 PM".
  * Ongoing events read "Happening now, until 6:00 PM". The end time is shown only when the
