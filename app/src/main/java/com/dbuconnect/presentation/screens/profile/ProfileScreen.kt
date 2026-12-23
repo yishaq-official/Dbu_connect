@@ -395,7 +395,7 @@ private fun ProfileHeaderCard(
 ) {
     val accentGreen = if (isDarkMode) PrimaryGreenLight else PrimaryGreen
     val displayName = user?.name?.takeIf { it.isNotBlank() } ?: "DBU Student"
-    val nameWithAge = if (user != null && user.age > 0) "$displayName, ${user.age}" else displayName
+    val nameWithAge = displayName
     val academicLine = buildAcademicLine(user?.department.orEmpty(), user?.year ?: 0)
 
     DbuCard(
@@ -785,7 +785,7 @@ private fun PublicProfilePreviewSheet(
     val pagerState = rememberPagerState(pageCount = { gallery.size })
     val isDark = isAppInDarkTheme
     val displayName = user.name.ifBlank { "DBU Student" }
-    val titleLine = if (user.age > 0) "$displayName, ${user.age}" else displayName
+    val titleLine = displayName
 
     val visibleDepartment = if (privacy.showDepartment) user.department else ""
     val visibleYear = if (privacy.showYear) user.year else 0
