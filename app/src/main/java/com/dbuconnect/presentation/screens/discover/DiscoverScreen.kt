@@ -575,27 +575,6 @@ internal fun DiscoverFeedBody(
                             }
                         }
 
-                        if (!hasActiveFilters && sections.exploreStudents.isNotEmpty()) {
-                            item(key = "explore_header") {
-                                DiscoverSectionHeader(
-                                    title = "Explore Campus",
-                                    onSeeAll = onOpenAllStudents
-                                )
-                            }
-                            item(key = "explore_row") {
-                                DiscoverStudentRow(
-                                    students = sections.exploreStudents,
-                                    keyPrefix = "explore",
-                                    pendingUserIds = pendingUserIds,
-                                    onStudentClick = onStudentClick,
-                                    onConnect = onConnect,
-                                    onCancelRequest = onCancelRequest,
-                                    onAcceptRequest = onAcceptRequest,
-                                    onMessage = onMessage
-                                )
-                            }
-                        }
-
                         if (sections.matchingStudents.isNotEmpty()) {
                             item(key = "matching_header") {
                                 DiscoverSectionHeader(

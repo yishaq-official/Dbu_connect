@@ -26,15 +26,17 @@ From top to bottom:
    sooner one) comes first with its **Trending** badge. The rest follow, soonest first. Past
    events never appear. **See All** opens the Events tab.
 4. **From Your Department.** Other students in your department, as a horizontal row.
-5. **Explore Campus.** Students from the other departments, as a horizontal row.
+
+There is no Explore Campus section. Students from other departments who aren't in
+Recommended Profiles are reached through **See All**, which opens All Students with every
+student.
 
 Rules for the rows:
 
-- **One row per student.** A student shown in Recommended Profiles is left out of the rows
-  below it, and From Your Department and Explore Campus never share a student.
+- **One row per student.** A student shown in Recommended Profiles is left out of From Your
+  Department.
 - **At most 10 cards per row** (`DISCOVER_ROW_LIMIT`). **See All** shows everyone.
-- If your department isn't set, From Your Department is hidden and those students go to
-  Explore Campus.
+- If your department isn't set, From Your Department is hidden.
 - Rows with nobody in them are hidden.
 
 The rows are built by `buildDiscoverSections` (`presentation/viewmodels/DiscoverViewModel.kt`)

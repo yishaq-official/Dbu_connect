@@ -44,7 +44,6 @@ internal const val DISCOVER_ROW_LIMIT = 10
 data class DiscoverSections(
     val recommended: List<ProfileCard> = emptyList(),
     val departmentStudents: List<ProfileCard> = emptyList(),
-    val exploreStudents: List<ProfileCard> = emptyList(),
     val matchingStudents: List<ProfileCard> = emptyList(),
     val allMatchingStudents: List<ProfileCard> = emptyList()
 )
@@ -191,16 +190,16 @@ internal fun buildDiscoverSections(
     val rest = ranked.filterNot { it.userId in recommendedIds }
 
     val userDept = currentUser?.department?.trim().orEmpty()
-    val (sameDepartment, otherDepartments) = if (userDept.isNotBlank()) {
-        rest.partition { it.department.trim().equals(userDept, ignoreCase = true) }
+    val sameDepartment = if (userDept.isNotBlank()) {
+        rest.filter { it.department.trim().equals(userDept, ignoreCase = true) }
     } else {
-        emptyList<ProfileCard>() to rest
+        emptyList()
     }
 
+    // Students from other departments have no row of their own; See All lists everyone.
     return DiscoverSections(
         recommended = recommended,
         departmentStudents = sameDepartment.take(DISCOVER_ROW_LIMIT),
-        exploreStudents = otherDepartments.take(DISCOVER_ROW_LIMIT),
         allMatchingStudents = ranked
     )
 }
