@@ -16,14 +16,15 @@ class ConnectionsListTest {
         userB: String,
         name: String,
         photo: String = "https://img/$id",
-        online: Boolean = false
+        online: Boolean = false,
+        createdAt: Long = 0L
     ) = Match(
         id = id,
         userAId = userA,
         userBId = userB,
         userName = name,
         userPhotoUrl = photo,
-        createdAt = 0L,
+        createdAt = createdAt,
         isOnline = online
     )
 
@@ -95,7 +96,39 @@ class ConnectionsListTest {
     }
 
     @Test
-    fun `each friend appears once and the list is sorted by name`() {
+    fun `newest connection comes first and the year comes from the cached card`() {
+        val result = buildConnections(
+            matches = listOf(
+                match("m1", userA = "me", userB = "u1", name = "Old", createdAt = 100L),
+                match("m2", userA = "me", userB = "u2", name = "Newest", createdAt = 300L),
+                match("m3", userA = "me", userB = "u3", name = "Middle", createdAt = 200L)
+            ),
+            cards = listOf(card("u2", "Newest", "Law")),
+            currentUserId = "me"
+        )
+
+        assertEquals(listOf("Newest", "Middle", "Old"), result.map { it.name })
+        assertEquals(3, result.first().year)
+        assertEquals(300L, result.first().connectedAt)
+        assertEquals(0, result.last().year)
+    }
+
+    @Test
+    fun `a person matched twice appears once, with the newest match`() {
+        val result = buildConnections(
+            matches = listOf(
+                match("old", userA = "me", userB = "u1", name = "Abel", createdAt = 100L),
+                match("new", userA = "u1", userB = "me", name = "Abel", createdAt = 500L)
+            ),
+            cards = emptyList(),
+            currentUserId = "me"
+        )
+
+        assertEquals(listOf("new"), result.map { it.chatId })
+    }
+
+    @Test
+    fun `each friend appears once and ties are sorted by name`() {
         val result = buildConnections(
             matches = listOf(
                 match("m1", userA = "me", userB = "u2", name = "zelalem"),
@@ -111,9 +144,14 @@ class ConnectionsListTest {
     }
 
     @Test
-    fun `profile card for a friend with a cached card keeps its details and is connected`() {
+    fun `profile card for a friend with a cached card keeps its details, badge and age and is connected`() {
         val cached = card("u2", "Abel Tekle", "Software Engineering")
-            .copy(connectionStatus = ConnectionStatus.REQUEST_SENT, pendingRequestId = "req_1", bio = "Hi")
+            .copy(
+                connectionStatus = ConnectionStatus.REQUEST_SENT,
+                pendingRequestId = "req_1",
+                bio = "Hi",
+                intent = "Study Buddy"
+            )
         val entry = buildConnections(
             matches = listOf(match("m1", userA = "me", userB = "u2", name = "Abel Tekle")),
             cards = listOf(cached),
@@ -124,6 +162,9 @@ class ConnectionsListTest {
 
         assertEquals("card_u2", profile.id)
         assertEquals("Hi", profile.bio)
+        assertEquals("Study Buddy", profile.intent)
+        assertEquals(21, profile.age)
+        assertEquals(3, profile.year)
         assertEquals(ConnectionStatus.CONNECTED, profile.connectionStatus)
         assertNull(profile.pendingRequestId)
     }

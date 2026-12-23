@@ -30,12 +30,15 @@ import javax.inject.Inject
 /** Longest wait for Room to deliver freshly loaded events before the skeleton is dropped. */
 private const val EVENTS_CACHE_WAIT_MS = 3_000L
 
+/** How long a refresh waits for newly fetched students to reach the sections before giving up. */
+private const val SECTIONS_CATCH_UP_TIMEOUT_MS = 3_000L
+
 enum class DiscoverQuickFilter(val label: String) {
     ALL("All"),
     MY_DEPARTMENT("My Department"),
     SAME_YEAR("Same Year"),
     STUDY_BUDDIES("Study Buddies"),
-    FRIENDS("Friends")
+    FRIENDS("Connections")
 }
 
 /** Most cards in one horizontal Discover row; See All shows the rest. */
@@ -44,7 +47,6 @@ internal const val DISCOVER_ROW_LIMIT = 10
 data class DiscoverSections(
     val recommended: List<ProfileCard> = emptyList(),
     val departmentStudents: List<ProfileCard> = emptyList(),
-    val exploreStudents: List<ProfileCard> = emptyList(),
     val matchingStudents: List<ProfileCard> = emptyList(),
     val allMatchingStudents: List<ProfileCard> = emptyList()
 )
@@ -191,16 +193,16 @@ internal fun buildDiscoverSections(
     val rest = ranked.filterNot { it.userId in recommendedIds }
 
     val userDept = currentUser?.department?.trim().orEmpty()
-    val (sameDepartment, otherDepartments) = if (userDept.isNotBlank()) {
-        rest.partition { it.department.trim().equals(userDept, ignoreCase = true) }
+    val sameDepartment = if (userDept.isNotBlank()) {
+        rest.filter { it.department.trim().equals(userDept, ignoreCase = true) }
     } else {
-        emptyList<ProfileCard>() to rest
+        emptyList()
     }
 
+    // Students from other departments have no row of their own; See All lists everyone.
     return DiscoverSections(
         recommended = recommended,
         departmentStudents = sameDepartment.take(DISCOVER_ROW_LIMIT),
-        exploreStudents = otherDepartments.take(DISCOVER_ROW_LIMIT),
         allMatchingStudents = ranked
     )
 }
@@ -350,7 +352,14 @@ class DiscoverViewModel @Inject constructor(
             repository.refreshFriendRequests()
             repository.refreshMatches()
             result.onSuccess { cards ->
-                val activeList = sections.value.allMatchingStudents.ifEmpty { cards }
+                // The new cards reach the screen through the local cache. Stay in Loading until
+                // the sections have them, so the skeleton isn't replaced by an empty row first.
+                if (cards.isNotEmpty() && sections.value.allMatchingStudents.isEmpty()) {
+                    withTimeoutOrNull(SECTIONS_CATCH_UP_TIMEOUT_MS) {
+                        sections.first { it.allMatchingStudents.isNotEmpty() }
+                    }
+                }
+                val activeList = sections.value.allMatchingStudents
                 _uiState.value = if (activeList.isEmpty()) UiState.Empty else UiState.Success(activeList)
             }.onFailure { error ->
                 if (cachedStudents.value.isEmpty()) {
@@ -543,7 +552,7 @@ class DiscoverViewModel @Inject constructor(
                 result.onSuccess {
                     _connectionFeedback.value = ConnectionFeedback(
                         message = if (accept) {
-                            "Connected with ${student.name}! Say hi in Friends."
+                            "Connected with ${student.name}! Say hi in Connections."
                         } else {
                             "Request declined"
                         }

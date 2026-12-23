@@ -8,9 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,7 +88,6 @@ import com.dbuconnect.presentation.components.DbuMainHeader
 import com.dbuconnect.presentation.components.EmptyStateView
 import com.dbuconnect.presentation.components.MatchRowSkeleton
 import com.dbuconnect.presentation.components.rememberShimmerBrush
-import com.dbuconnect.presentation.theme.AccentPink
 import com.dbuconnect.presentation.theme.BackgroundPrimary
 import com.dbuconnect.presentation.theme.BackgroundWhite
 import com.dbuconnect.presentation.theme.BorderDefault
@@ -103,6 +103,7 @@ import com.dbuconnect.presentation.theme.TextPrimary
 import com.dbuconnect.presentation.theme.TextSecondary
 import com.dbuconnect.presentation.theme.TextTertiary
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
+import com.dbuconnect.presentation.screens.discover.DiscoverGridCard
 import com.dbuconnect.presentation.screens.discover.StudentProfileSheet
 import com.dbuconnect.presentation.viewmodels.ConnectionEntry
 import com.dbuconnect.presentation.viewmodels.FriendsViewModel
@@ -130,7 +131,6 @@ fun FriendsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
-    val newFriends by viewModel.newFriends.collectAsState()
     val connections by viewModel.connections.collectAsState()
     val incomingRequests by viewModel.incomingRequests.collectAsState()
     val sentRequests by viewModel.sentRequests.collectAsState()
@@ -156,7 +156,7 @@ fun FriendsScreen(
     Scaffold(
         topBar = {
             DbuMainHeader(
-                title = "Friends",
+                title = "Connections",
                 unreadNotificationsCount = unreadNotificationsCount,
                 onNavigateToNotifications = onNavigateToNotifications,
                 onNavigateToSettings = onNavigateToSettings,
@@ -172,7 +172,7 @@ fun FriendsScreen(
                                 FriendsTab.entries.forEachIndexed { index, tab ->
                                     val isSelected = selectedTab == tab
                                     val label = when (tab) {
-                                        FriendsTab.FRIENDS -> "Friends"
+                                        FriendsTab.FRIENDS -> "Connections"
                                         FriendsTab.REQUESTS -> if (pendingIncomingCount > 0) {
                                             "Requests ($pendingIncomingCount)"
                                         } else {
@@ -224,7 +224,6 @@ fun FriendsScreen(
                 ) {
                     FriendsConnectionsBody(
                         uiState = uiState,
-                        newFriends = newFriends,
                         connections = connections,
                         searchQuery = searchQuery,
                         pendingIncomingCount = pendingIncomingCount,
@@ -263,7 +262,6 @@ fun FriendsScreen(
 @Composable
 private fun FriendsConnectionsBody(
     uiState: UiState<Unit>,
-    newFriends: List<Match>,
     connections: List<ConnectionEntry>,
     searchQuery: String,
     pendingIncomingCount: Int,
@@ -305,7 +303,7 @@ private fun FriendsConnectionsBody(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                placeholder = { Text("Search friends...", color = TextTertiary) },
+                placeholder = { Text("Search connections...", color = TextTertiary) },
                 leadingIcon = {
                     Icon(Icons.Outlined.Search, contentDescription = null, tint = TextSecondary)
                 },
@@ -369,17 +367,17 @@ private fun FriendsConnectionsBody(
         }
 
         when {
-            uiState is UiState.Loading && newFriends.isEmpty() && connections.isEmpty() -> {
+            uiState is UiState.Loading && connections.isEmpty() -> {
                 items(count = 4, key = { "friend_skeleton_$it" }) {
                     MatchRowSkeleton(brush = shimmerBrush ?: rememberShimmerBrush())
                 }
             }
 
-            newFriends.isEmpty() && connections.isEmpty() -> {
+            connections.isEmpty() -> {
                 item(key = "friends_empty") {
                     EmptyStateView(
                         icon = Icons.Outlined.PeopleOutline,
-                        title = if (searchQuery.isNotBlank()) "No matching friends" else "No friends yet",
+                        title = if (searchQuery.isNotBlank()) "No matching connections" else "No connections yet",
                         description = if (searchQuery.isNotBlank()) {
                             "Try another name or clear your search filter."
                         } else {
@@ -394,48 +392,42 @@ private fun FriendsConnectionsBody(
             }
 
             else -> {
-                if (newFriends.isNotEmpty()) {
-                    item(key = "new_friends_header") {
-                        Text(
-                            text = "Recently Connected",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                        )
-                    }
-                    item(key = "new_friends_row") {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            items(newFriends, key = { "new_${it.id}" }) { friend ->
-                                NewFriendAvatarItem(
-                                    friend = friend,
-                                    onClick = { onChatClick(friend.id) }
-                                )
-                            }
-                        }
-                    }
+                // Everyone in one 2-column grid, newest first. Cards in a row share one height.
+                item(key = "connections_header") {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "All Connections (${connections.size})",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    )
                 }
 
-                if (connections.isNotEmpty()) {
-                    item(key = "connections_header") {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "All Friends (${connections.size})",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                        )
-                    }
-                    items(connections, key = { "connection_${it.userId}" }) { connection ->
-                        ConnectionRow(
-                            connection = connection,
-                            onClick = { profileConnection = connection },
-                            onMessage = { onChatClick(connection.chatId) }
-                        )
+                items(
+                    items = connections.chunked(2),
+                    key = { pair -> "connection_grid_${pair.first().userId}" }
+                ) { pair ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        pair.forEach { connection ->
+                            ConnectionCard(
+                                connection = connection,
+                                onClick = { profileConnection = connection },
+                                onMessage = { onChatClick(connection.chatId) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -513,65 +505,24 @@ private fun FriendRequestsBody(
     }
 }
 
+/** A connection on the Discover photo grid card. Everyone here is connected, so it always shows Message. */
 @Composable
-private fun NewFriendAvatarItem(
-    friend: Match,
-    onClick: () -> Unit
+private fun ConnectionCard(
+    connection: ConnectionEntry,
+    onClick: () -> Unit,
+    onMessage: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .width(76.dp)
-    ) {
-        Box {
-            AsyncImage(
-                model = friend.userPhotoUrl,
-                contentDescription = friend.userName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(68.dp)
-                    .clip(CircleShape)
-                    .border(2.dp, PrimaryGreen, CircleShape)
-            )
-            if (friend.isOnline) {
-                Box(
-                    modifier = Modifier
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(StatusOnline)
-                        .border(2.dp, BackgroundWhite, CircleShape)
-                        .align(Alignment.BottomEnd)
-                )
-            }
-            if (friend.unreadCount > 0) {
-                Surface(
-                    shape = CircleShape,
-                    color = AccentPink,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .border(2.dp, BackgroundWhite, CircleShape)
-                ) {
-                    Text(
-                        text = if (friend.unreadCount > 99) "99+" else "${friend.unreadCount}",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = friend.userName.split(" ").first(),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    DiscoverGridCard(
+        student = connection.toProfileCard(),
+        isPending = false,
+        onClick = onClick,
+        onConnect = {},
+        onCancelRequest = {},
+        onAccept = {},
+        onMessage = onMessage,
+        modifier = modifier
+    )
 }
 
 @Composable

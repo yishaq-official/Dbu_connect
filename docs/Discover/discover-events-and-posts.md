@@ -1,24 +1,24 @@
 # Discover: Campus Events & Posts
 
-Discover shows campus events in one **Upcoming Events** row. This page explains where the
+Discover shows campus events in an **Upcoming Events** list. This page explains where the
 event data comes from, how the buttons and event posting work, and the Supabase setup it
 needs. The full Discover layout (the student rows, the event post card, All Students) is
 described in [discover-layout.md](discover-layout.md).
 
 ## Upcoming Events
 
-- One horizontal row of event post cards, after Recommended Profiles. The trending event
+- A vertical list of full-width event post cards, after Recommended Profiles. The trending event
   (the most GOING attendees, ties go to the sooner one) comes first with its badge, then
-  the rest soonest first. At most 10 cards. **See All** opens the Events tab.
-- Past events never appear. The row is hidden when there are no events.
+  the rest soonest first. At most 5 cards. **See All** opens the Events tab.
+- Past events never appear. The list is hidden when there are no events.
 - While a search is typed or any student filter other than All is active (a quick filter
-  or the Filters screen), the row is hidden. It comes back when the search is cleared and
+  or the Filters screen), the list is hidden. It comes back when the search is cleared and
   the filter is All.
-- A skeleton holds the row's space until the first event load finishes, so the list
+- A skeleton holds the list's space until the first event load finishes, so the list
   doesn't jump on a cold start.
 - Tapping a card opens Event Details. Back returns to Discover.
 
-The row is built by `buildDiscoverEventRow` in `presentation/viewmodels/DiscoverEvents.kt`
+The list is built by `buildDiscoverEventRow` in `presentation/viewmodels/DiscoverEvents.kt`
 and loaded by `DiscoverViewModel`. The card is `EventPostCard` in
 `presentation/screens/discover/DiscoverEventPostCard.kt`.
 

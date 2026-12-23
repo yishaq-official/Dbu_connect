@@ -472,26 +472,19 @@ internal fun DiscoverFeedBody(
                         onSeeAll = onOpenEventsHub
                     )
                 }
-                item(key = "discover_events_row") {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(end = 8.dp)
-                    ) {
-                        items(eventRow.events, key = { "discover_event_${it.id}" }) { event ->
-                            EventPostCard(
-                                event = event,
-                                isTrending = event.id == eventRow.trendingId,
-                                isPending = event.id in pendingEventIds,
-                                onClick = { onEventClick(event) },
-                                onToggleInterested = { onToggleInterested(event) },
-                                onToggleGoing = { onToggleGoing(event) },
-                                onShare = { onShareEvent(event) },
-                                onAddToCalendar = { onAddToCalendar(event) },
-                                modifier = Modifier.fillParentMaxWidth(EventPostCardWidthFraction)
-                            )
-                        }
-                    }
+                // A vertical list of full-width cards, at most DISCOVER_EVENT_LIST_LIMIT.
+                items(eventRow.events, key = { "discover_event_${it.id}" }) { event ->
+                    EventPostCard(
+                        event = event,
+                        isTrending = event.id == eventRow.trendingId,
+                        isPending = event.id in pendingEventIds,
+                        onClick = { onEventClick(event) },
+                        onToggleInterested = { onToggleInterested(event) },
+                        onToggleGoing = { onToggleGoing(event) },
+                        onShare = { onShareEvent(event) },
+                        onAddToCalendar = { onAddToCalendar(event) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
@@ -572,27 +565,6 @@ internal fun DiscoverFeedBody(
                                 DiscoverStudentRow(
                                     students = sections.departmentStudents,
                                     keyPrefix = "department",
-                                    pendingUserIds = pendingUserIds,
-                                    onStudentClick = onStudentClick,
-                                    onConnect = onConnect,
-                                    onCancelRequest = onCancelRequest,
-                                    onAcceptRequest = onAcceptRequest,
-                                    onMessage = onMessage
-                                )
-                            }
-                        }
-
-                        if (!hasActiveFilters && sections.exploreStudents.isNotEmpty()) {
-                            item(key = "explore_header") {
-                                DiscoverSectionHeader(
-                                    title = "Explore Campus",
-                                    onSeeAll = onOpenAllStudents
-                                )
-                            }
-                            item(key = "explore_row") {
-                                DiscoverStudentRow(
-                                    students = sections.exploreStudents,
-                                    keyPrefix = "explore",
                                     pendingUserIds = pendingUserIds,
                                     onStudentClick = onStudentClick,
                                     onConnect = onConnect,
@@ -755,6 +727,107 @@ private fun DiscoverSectionHeader(
                     color = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
                 )
             }
+        }
+    }
+}
+
+/**
+ * The photo grid card: photo on top with the "looking for" badge, then name and age,
+ * department and year, and the connection button. The student's initial sits under the photo,
+ * so it shows when the photo is missing or fails to load. A missing department and year line
+ * is left out. Give it a bounded height (for example `fillMaxHeight()` in a row sized with
+ * `IntrinsicSize.Min`): a spacer then keeps the button at the bottom so buttons line up.
+ */
+@Composable
+internal fun DiscoverGridCard(
+    student: ProfileCard,
+    isPending: Boolean,
+    onClick: () -> Unit,
+    onConnect: () -> Unit,
+    onCancelRequest: () -> Unit,
+    onAccept: () -> Unit,
+    onMessage: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accent = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
+
+    DbuCard(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = PaddingValues(0.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(132.dp)
+                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                .background(SurfaceMuted),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = studentInitial(student.name),
+                fontSize = 44.sp,
+                fontWeight = FontWeight.Bold,
+                color = accent
+            )
+            AsyncImage(
+                model = student.photoUrl.ifBlank { null },
+                contentDescription = "${student.name}'s photo",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+            if (student.intent.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = PrimaryGreen.copy(alpha = 0.88f),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp)
+                ) {
+                    Text(
+                        text = student.intent,
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(12.dp)
+        ) {
+            Text(
+                text = formatStudentTitle(student.name, student.age),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (student.department.isNotBlank() || student.year > 0) {
+                Text(
+                    text = formatDiscoverAcademicInfo(student.department, student.year, shortYear = true),
+                    fontSize = 12.sp,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.weight(1f))
+            CompactConnectionButton(
+                status = student.connectionStatus,
+                isPending = isPending,
+                onConnect = onConnect,
+                onCancelRequest = onCancelRequest,
+                onAccept = onAccept,
+                onMessage = onMessage,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

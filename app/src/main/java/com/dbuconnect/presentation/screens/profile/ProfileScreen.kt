@@ -637,7 +637,7 @@ private fun CampusActivityBar(
         ) {
             CampusStatItem(
                 count = friendsCount,
-                label = "Friends",
+                label = "Connections",
                 accentColor = accentGreen,
                 onClick = onFriendsClick,
                 modifier = Modifier.weight(1f)
@@ -1222,7 +1222,7 @@ internal fun NotificationPreferencesDialog(
                     onCheckedChange = { directMessages = it }
                 )
                 NotificationToggleRow(
-                    title = "Friend Requests",
+                    title = "Connection Requests",
                     description = "Get notified when someone sends you a connection request",
                     checked = friendRequests,
                     onCheckedChange = { friendRequests = it }

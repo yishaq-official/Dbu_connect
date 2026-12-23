@@ -150,8 +150,8 @@ internal fun MessagesContent(
                     EmptyStateView(
                         icon = Icons.Outlined.ChatBubbleOutline,
                         title = "No messages yet",
-                        description = "Say hi to one of your friends to start a chat.",
-                        primaryActionText = "Open Friends",
+                        description = "Say hi to one of your connections to start a chat.",
+                        primaryActionText = "Open Connections",
                         onPrimaryAction = onOpenConnections
                     )
                 }

@@ -45,7 +45,7 @@ enum class BottomNavItem(
     val unselectedIcon: ImageVector
 ) {
     DISCOVER("discover", "Discover", Icons.Filled.Explore, Icons.Outlined.Explore),
-    FRIENDS("friends", "Friends", Icons.Filled.People, Icons.Outlined.People),
+    FRIENDS("friends", "Connections", Icons.Filled.People, Icons.Outlined.People),
     MESSAGES("messages", "Messages", Icons.Filled.ChatBubble, Icons.Outlined.ChatBubbleOutline),
     EVENTS("events", "Events", Icons.Filled.Event, Icons.Outlined.Event),
     PROFILE("profile", "Profile", Icons.Filled.Person, Icons.Outlined.Person)

@@ -119,7 +119,7 @@ class DiscoverRankingTest {
     }
 
     @Test
-    fun `buildDiscoverSections splits the rest into department and explore rows and collapses when filtered`() {
+    fun `buildDiscoverSections keeps a department row, lists everyone for See All and collapses when filtered`() {
         val me = currentUser()
         val students = (1..9).map { index ->
             student(
@@ -135,12 +135,9 @@ class DiscoverRankingTest {
         val rows = buildDiscoverSections(students, me)
         assertTrue(rows.recommended.isEmpty())
         assertEquals(listOf("u1", "u2", "u3").sorted(), rows.departmentStudents.map { it.userId }.sorted())
-        assertEquals(6, rows.exploreStudents.size)
-        assertTrue(rows.exploreStudents.none { it.department == "Computer Science" })
         assertTrue(rows.matchingStudents.isEmpty())
-
-        val allIds = (rows.departmentStudents + rows.exploreStudents).map { it.userId }
-        assertEquals(9, allIds.toSet().size)
+        // Other departments have no row of their own, but See All (All Students) shows everyone.
+        assertEquals(9, rows.allMatchingStudents.map { it.userId }.toSet().size)
 
         val searched = buildDiscoverSections(
             students = students,
@@ -149,7 +146,6 @@ class DiscoverRankingTest {
             filterSettings = FilterSettings()
         )
         assertTrue(searched.departmentStudents.isEmpty())
-        assertTrue(searched.exploreStudents.isEmpty())
         assertEquals(9, searched.matchingStudents.size)
     }
 
@@ -211,12 +207,12 @@ class DiscoverRankingTest {
         }
 
         val sections = buildDiscoverSections(students, me)
-        val shown = sections.recommended + sections.departmentStudents + sections.exploreStudents
+        val shown = sections.recommended + sections.departmentStudents
 
-        assertEquals(20, shown.size)
-        assertEquals(20, shown.map { it.userId }.toSet().size)
+        assertEquals(shown.size, shown.map { it.userId }.toSet().size)
+        assertTrue(sections.departmentStudents.isNotEmpty())
         assertTrue(sections.departmentStudents.all { it.department == "Computer Science" })
-        assertTrue(sections.exploreStudents.none { it.department == "Computer Science" })
+        assertEquals(20, sections.allMatchingStudents.size)
     }
 
     @Test
@@ -228,7 +224,7 @@ class DiscoverRankingTest {
     }
 
     @Test
-    fun `department and explore rows show at most 10 students each`() {
+    fun `department row shows at most 10 students and See All keeps everyone`() {
         val me = currentUser()
         val students = (1..30).map { index ->
             student(
@@ -242,7 +238,6 @@ class DiscoverRankingTest {
         val sections = buildDiscoverSections(students, me)
 
         assertEquals(DISCOVER_ROW_LIMIT, sections.departmentStudents.size)
-        assertEquals(DISCOVER_ROW_LIMIT, sections.exploreStudents.size)
         assertEquals(30, sections.allMatchingStudents.size)
     }
 
@@ -260,7 +255,6 @@ class DiscoverRankingTest {
         assertEquals(listOf("u2"), searched.matchingStudents.map { it.userId })
         assertTrue(searched.recommended.isEmpty())
         assertTrue(searched.departmentStudents.isEmpty())
-        assertTrue(searched.exploreStudents.isEmpty())
 
         val filtered = buildDiscoverSections(students, me, quickFilter = DiscoverQuickFilter.FRIENDS)
         assertEquals(listOf("u3", "u4"), filtered.matchingStudents.map { it.userId })
@@ -270,11 +264,16 @@ class DiscoverRankingTest {
         assertTrue(cleared.matchingStudents.isEmpty())
         assertEquals(listOf("u1", "u2"), cleared.recommended.map { it.userId })
         assertEquals(listOf("u3"), cleared.departmentStudents.map { it.userId })
-        assertEquals(listOf("u4"), cleared.exploreStudents.map { it.userId })
+        assertEquals(4, cleared.allMatchingStudents.size)
     }
 
     @Test
-    fun `without a department everyone goes to Explore Campus`() {
+    fun `the connected students quick filter is labelled Connections`() {
+        assertEquals("Connections", DiscoverQuickFilter.FRIENDS.label)
+    }
+
+    @Test
+    fun `without a department there is no department row but See All keeps everyone`() {
         val me = currentUser(department = "")
         val students = listOf(
             student("u1", "Abel", department = "Computer Science", status = ConnectionStatus.CONNECTED),
@@ -284,6 +283,6 @@ class DiscoverRankingTest {
         val sections = buildDiscoverSections(students, me)
 
         assertTrue(sections.departmentStudents.isEmpty())
-        assertEquals(listOf("u1", "u2"), sections.exploreStudents.map { it.userId })
+        assertEquals(listOf("u1", "u2"), sections.allMatchingStudents.map { it.userId })
     }
 }

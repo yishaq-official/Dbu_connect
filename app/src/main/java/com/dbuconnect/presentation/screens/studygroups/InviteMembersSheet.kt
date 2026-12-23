@@ -226,7 +226,7 @@ fun InviteMembersSheet(
                     if (friends.isNotEmpty()) {
                         item(key = "section_friends") {
                             Text(
-                                text = "Your Friends",
+                                text = "Your Connections",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = accentGreen,
@@ -314,7 +314,7 @@ private fun InviteCandidateRow(
                         color = PrimaryGreenContainer
                     ) {
                         Text(
-                            text = "Friend",
+                            text = "Connection",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = PrimaryGreenDark,

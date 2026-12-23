@@ -63,11 +63,8 @@ import com.dbuconnect.presentation.theme.TextSecondary
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
 import com.dbuconnect.presentation.viewmodels.formatDiscoverEventTime
 
-/** Share of the row width an event post card takes, so the next card peeks in. */
-internal const val EventPostCardWidthFraction = 0.86f
-
 /**
- * An event post in the Upcoming Events row: the organizer, the poster, the title, date and
+ * A full-width event post in the Upcoming Events list: the organizer, the poster, the title, date and
  * place, a short description, then a heart with the real Interested count, Share and Going.
  * Add to Calendar is in the three-dot menu. The trending event shows its badge on the poster.
  */
