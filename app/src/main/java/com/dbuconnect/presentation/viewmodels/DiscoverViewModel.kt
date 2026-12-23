@@ -186,37 +186,47 @@ internal fun buildDiscoverSections(
     }
 
     val recommended = recommendedStudents(ranked)
+    val recommendedIds = recommended.map { it.userId }.toSet()
+    // Each student is shown in one place only: the rest of the sections skip Recommended.
+    val rest = ranked.filterNot { it.userId in recommendedIds }
 
-    if (ranked.size == 1) {
+    if (rest.isEmpty()) {
         return DiscoverSections(
             recommended = recommended,
-            departmentHighlights = ranked,
             allMatchingStudents = ranked
         )
     }
 
-    if (ranked.size == 2) {
+    if (rest.size == 1) {
         return DiscoverSections(
             recommended = recommended,
-            gridHighlights = ranked,
+            departmentHighlights = rest,
+            allMatchingStudents = ranked
+        )
+    }
+
+    if (rest.size == 2) {
+        return DiscoverSections(
+            recommended = recommended,
+            gridHighlights = rest,
             allMatchingStudents = ranked
         )
     }
 
     val userDept = currentUser?.department?.trim().orEmpty()
     val deptMatches = if (userDept.isNotBlank()) {
-        ranked.filter { it.department.equals(userDept, ignoreCase = true) }
+        rest.filter { it.department.equals(userDept, ignoreCase = true) }
     } else {
         emptyList()
     }
 
-    val spotlightPool = (deptMatches + ranked.filter { countSharedInterests(it, currentUser) > 0 } + ranked)
+    val spotlightPool = (deptMatches + rest.filter { countSharedInterests(it, currentUser) > 0 } + rest)
         .distinctBy { it.userId }
-    val spotlightCount = if (ranked.size >= 8) 3 else 2
+    val spotlightCount = if (rest.size >= 8) 3 else 2
     val spotlight = spotlightPool.take(spotlightCount)
     val spotlightIds = spotlight.map { it.userId }.toSet()
 
-    val afterSpotlight = ranked.filterNot { it.userId in spotlightIds }
+    val afterSpotlight = rest.filterNot { it.userId in spotlightIds }
     val gridCount = when {
         afterSpotlight.size >= 6 -> 4
         afterSpotlight.size >= 2 -> 2

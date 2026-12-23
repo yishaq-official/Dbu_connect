@@ -159,6 +159,7 @@ fun DiscoverScreen(
     onOpenEvent: (String) -> Unit = {},
     onOpenStudyGroups: () -> Unit = {},
     onOpenEventsHub: () -> Unit = {},
+    onOpenAllStudents: () -> Unit = {},
     viewModel: DiscoverViewModel = hiltViewModel(),
     notificationsViewModel: NotificationsViewModel = hiltViewModel()
 ) {
@@ -270,6 +271,7 @@ fun DiscoverScreen(
             },
             onOpenStudyGroups = onOpenStudyGroups,
             onOpenEventsHub = onOpenEventsHub,
+            onOpenAllStudents = onOpenAllStudents,
             modifier = Modifier.padding(paddingValues)
         )
     }
@@ -343,7 +345,8 @@ internal fun DiscoverFeedBody(
     onToggleGoing: (Event) -> Unit = {},
     onAddToCalendar: (Event) -> Unit = {},
     onOpenStudyGroups: () -> Unit = {},
-    onOpenEventsHub: () -> Unit = {}
+    onOpenEventsHub: () -> Unit = {},
+    onOpenAllStudents: () -> Unit = {}
 ) {
     val loadingShimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
     // Search and student filters only apply to students, so events step aside while they are active.
@@ -410,6 +413,27 @@ internal fun DiscoverFeedBody(
                             onClick = onOpenEventsHub
                         )
                     }
+                }
+            }
+
+            if (sections.recommended.isNotEmpty()) {
+                item(key = "recommended_header") {
+                    DiscoverSectionHeader(
+                        title = "Recommended Profiles",
+                        onSeeAll = onOpenAllStudents
+                    )
+                }
+                item(key = "recommended_row") {
+                    DiscoverStudentRow(
+                        students = sections.recommended,
+                        keyPrefix = "recommended",
+                        pendingUserIds = pendingUserIds,
+                        onStudentClick = onStudentClick,
+                        onConnect = onConnect,
+                        onCancelRequest = onCancelRequest,
+                        onAcceptRequest = onAcceptRequest,
+                        onMessage = onMessage
+                    )
                 }
             }
 
@@ -763,21 +787,39 @@ private fun DiscoverNavChip(
 @Composable
 private fun DiscoverSectionHeader(
     title: String,
-    subtitle: String? = null
+    subtitle: String? = null,
+    onSeeAll: (() -> Unit)? = null
 ) {
-    Column(modifier = Modifier.padding(top = 4.dp)) {
-        Text(
-            text = title,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary
-        )
-        if (!subtitle.isNullOrBlank()) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                color = TextSecondary
+                text = title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
             )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    color = TextSecondary
+                )
+            }
+        }
+        if (onSeeAll != null) {
+            TextButton(onClick = onSeeAll) {
+                Text(
+                    text = "See All",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
+                )
+            }
         }
     }
 }

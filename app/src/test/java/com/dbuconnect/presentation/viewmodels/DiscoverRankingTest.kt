@@ -127,7 +127,8 @@ class DiscoverRankingTest {
                 name = "Student $index",
                 department = if (index <= 3) "Computer Science" else "Engineering",
                 year = if (index % 2 == 0) 3 else 2,
-                interests = if (index <= 4) listOf("Technology") else listOf("Sports")
+                interests = if (index <= 4) listOf("Technology") else listOf("Sports"),
+                status = ConnectionStatus.CONNECTED
             )
         }
 
@@ -197,6 +198,26 @@ class DiscoverRankingTest {
     }
 
     @Test
+    fun `no student appears in more than one section`() {
+        val me = currentUser()
+        val students = (1..20).map { index ->
+            student(
+                userId = "u$index",
+                name = "Student %02d".format(index),
+                department = if (index % 3 == 0) "Computer Science" else "Economics",
+                status = if (index % 4 == 0) ConnectionStatus.CONNECTED else ConnectionStatus.NONE
+            )
+        }
+
+        val sections = buildDiscoverSections(students, me)
+        val shown = sections.recommended + sections.departmentHighlights +
+            sections.gridHighlights + sections.directoryStudents
+
+        assertEquals(20, shown.size)
+        assertEquals(20, shown.map { it.userId }.toSet().size)
+    }
+
+    @Test
     fun `recommendedStudents respects the limit`() {
         val ranked = (1..5).map { student("u$it", "Student $it") }
 
@@ -208,14 +229,14 @@ class DiscoverRankingTest {
     fun `buildDiscoverSections preserves hybrid cards and grid for small cohorts`() {
         val me = currentUser()
         val twoStudents = listOf(
-            student("u1", "Abel", department = "Computer Science"),
-            student("u2", "Hanna", department = "Law (LLB)")
+            student("u1", "Abel", department = "Computer Science", status = ConnectionStatus.CONNECTED),
+            student("u2", "Hanna", department = "Law (LLB)", status = ConnectionStatus.CONNECTED)
         )
         val twoSections = buildDiscoverSections(twoStudents, me)
         assertEquals(2, twoSections.gridHighlights.size)
         assertTrue(twoSections.directoryStudents.isEmpty())
 
-        val fiveStudents = (1..5).map { idx -> student("u$idx", "Student $idx") }
+        val fiveStudents = (1..5).map { idx -> student("u$idx", "Student $idx", status = ConnectionStatus.CONNECTED) }
         val fiveSections = buildDiscoverSections(fiveStudents, me)
         assertEquals(2, fiveSections.departmentHighlights.size)
         assertEquals(2, fiveSections.gridHighlights.size)

@@ -234,7 +234,8 @@ fun DBUConnectNavHost(
                         navController.navigate(Screen.EventDetail.createRoute(eventId))
                     },
                     onOpenStudyGroups = { navController.navigate(Screen.StudyGroups.route) },
-                    onOpenEventsHub = { navigateToMainTab(navController, Screen.Events.route) }
+                    onOpenEventsHub = { navigateToMainTab(navController, Screen.Events.route) },
+                    onOpenAllStudents = { navController.navigate(Screen.AllStudents.route) }
                 )
             }
 

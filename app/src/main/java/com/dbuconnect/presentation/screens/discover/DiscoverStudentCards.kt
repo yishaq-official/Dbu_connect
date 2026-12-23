@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -112,6 +114,38 @@ internal fun RecommendedProfileCard(
                 onAccept = onAccept,
                 onMessage = onMessage,
                 modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/** One horizontal row of [RecommendedProfileCard]s; the caller keeps it to at most 10 students. */
+@Composable
+internal fun DiscoverStudentRow(
+    students: List<ProfileCard>,
+    keyPrefix: String,
+    pendingUserIds: Set<String>,
+    onStudentClick: (ProfileCard) -> Unit,
+    onConnect: (ProfileCard) -> Unit,
+    onCancelRequest: (ProfileCard) -> Unit,
+    onAcceptRequest: (ProfileCard) -> Unit,
+    onMessage: (ProfileCard) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(end = 8.dp)
+    ) {
+        items(students, key = { "${keyPrefix}_${it.userId}" }) { student ->
+            RecommendedProfileCard(
+                student = student,
+                isPending = student.userId in pendingUserIds,
+                onClick = { onStudentClick(student) },
+                onConnect = { onConnect(student) },
+                onCancelRequest = { onCancelRequest(student) },
+                onAccept = { onAcceptRequest(student) },
+                onMessage = { onMessage(student) }
             )
         }
     }
