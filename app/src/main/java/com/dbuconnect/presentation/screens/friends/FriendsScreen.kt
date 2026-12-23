@@ -156,7 +156,7 @@ fun FriendsScreen(
     Scaffold(
         topBar = {
             DbuMainHeader(
-                title = "Friends",
+                title = "Connections",
                 unreadNotificationsCount = unreadNotificationsCount,
                 onNavigateToNotifications = onNavigateToNotifications,
                 onNavigateToSettings = onNavigateToSettings,
@@ -172,7 +172,7 @@ fun FriendsScreen(
                                 FriendsTab.entries.forEachIndexed { index, tab ->
                                     val isSelected = selectedTab == tab
                                     val label = when (tab) {
-                                        FriendsTab.FRIENDS -> "Friends"
+                                        FriendsTab.FRIENDS -> "Connections"
                                         FriendsTab.REQUESTS -> if (pendingIncomingCount > 0) {
                                             "Requests ($pendingIncomingCount)"
                                         } else {
@@ -305,7 +305,7 @@ private fun FriendsConnectionsBody(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                placeholder = { Text("Search friends...", color = TextTertiary) },
+                placeholder = { Text("Search connections...", color = TextTertiary) },
                 leadingIcon = {
                     Icon(Icons.Outlined.Search, contentDescription = null, tint = TextSecondary)
                 },
@@ -379,7 +379,7 @@ private fun FriendsConnectionsBody(
                 item(key = "friends_empty") {
                     EmptyStateView(
                         icon = Icons.Outlined.PeopleOutline,
-                        title = if (searchQuery.isNotBlank()) "No matching friends" else "No friends yet",
+                        title = if (searchQuery.isNotBlank()) "No matching connections" else "No connections yet",
                         description = if (searchQuery.isNotBlank()) {
                             "Try another name or clear your search filter."
                         } else {
@@ -423,7 +423,7 @@ private fun FriendsConnectionsBody(
                     item(key = "connections_header") {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "All Friends (${connections.size})",
+                            text = "All Connections (${connections.size})",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,

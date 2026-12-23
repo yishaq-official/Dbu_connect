@@ -136,7 +136,7 @@ class FriendsViewModel @Inject constructor(
                     _uiState.value = UiState.Success(Unit)
                 }.onFailure { error ->
                     if (isFirstLoad) {
-                        _uiState.value = UiState.Error(error.message ?: "Failed to load friends")
+                        _uiState.value = UiState.Error(error.message ?: "Failed to load connections")
                     }
                 }
                 isFirstLoad = false

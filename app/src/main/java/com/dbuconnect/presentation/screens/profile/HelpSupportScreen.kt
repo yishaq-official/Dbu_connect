@@ -103,7 +103,7 @@ private val supportFaqs = listOf(
     SupportFaqItem(
         topic = "Connections",
         question = "How do friend requests and connections work?",
-        answer = "In Discover, send a connection request with an optional intro note. When your classmate accepts from Notifications or Friends -> Requests, you become connected and can message right away."
+        answer = "In Discover, send a connection request with an optional intro note. When your classmate accepts from Notifications or Connections -> Requests, you become connected and can message right away."
     ),
     SupportFaqItem(
         topic = "Study Groups",

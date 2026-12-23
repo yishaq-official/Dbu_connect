@@ -169,7 +169,7 @@ private fun FloatingBarTab(
 
 private val previewItems = listOf(
     FloatingBarItem("discover", "Discover", Icons.Filled.Explore, Icons.Filled.Explore),
-    FloatingBarItem("friends", "Friends", Icons.Outlined.People, Icons.Outlined.People),
+    FloatingBarItem("friends", "Connections", Icons.Outlined.People, Icons.Outlined.People),
     FloatingBarItem("events", "Events", Icons.Outlined.Event, Icons.Outlined.Event, badgeCount = 3),
     FloatingBarItem("profile", "Profile", Icons.Outlined.Person, Icons.Outlined.Person)
 )

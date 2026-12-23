@@ -1,12 +1,12 @@
-# Discover layout, Messages and Friends
+# Discover layout, Messages and Connections
 
 This page describes the main tabs after the redesign: the Discover rows, the event post card,
-All Students, the Messages tab and the Friends tab. For the event data, posting and the
+All Students, the Messages tab and the Connections tab. For the event data, posting and the
 Supabase setup, see [discover-events-and-posts.md](discover-events-and-posts.md).
 
 ## Bottom bar
 
-A floating pill bar with five tabs: **Discover**, **Friends**, **Messages**, **Events** and
+A floating pill bar with five tabs: **Discover**, **Connections**, **Messages**, **Events** and
 **Profile**. The selected tab uses white text on green. The bar shows only on these five
 tabs, so it is hidden on pages such as Chat, Filters and All Students.
 
@@ -15,7 +15,7 @@ tabs, so it is hidden on pages such as Chat, Filters and All Students.
 From top to bottom, with each part in one horizontal scrolling row:
 
 1. **Search bar and chips.** The quick filters (All, My Department, Same Year, Study Buddies,
-   Friends), then the **Study Groups** and **Events Hub** shortcut chips.
+   Connections), then the **Study Groups** and **Events Hub** shortcut chips.
 2. **Recommended Profiles.** The best-ranked students you aren't connected with yet: pending
    requests to you first, then the same department, the same year and shared interests.
    Each card has a round photo, name, department and year, and a **Connect** button (or
@@ -77,17 +77,17 @@ on both.
 
 ## Messages
 
-The Messages tab lists your chats with each friend's photo, the last message and an unread
+The Messages tab lists your chats with each connection's photo, the last message and an unread
 badge. The tab icon shows the total unread count. **Search chats or messages...** filters by name or message text. When
-there are no chats yet, the empty state links to Friends.
+there are no chats yet, the empty state links to Connections.
 
-## Friends
+## Connections
 
-The Friends tab (route `friends`) has two segments:
+The Connections tab (route `friends`) has two segments:
 
-- **Friends:** a banner for pending requests with **Review**, a **Recently Connected** row,
-  then **All Friends (n)** with a **Message** button on each row. **Search friends...**
-  filters the list. The empty states are "No friends yet" and "No matching friends".
+- **Connections:** a banner for pending requests with **Review**, a **Recently Connected** row,
+  then **All Connections (n)** with a **Message** button on each row. **Search connections...**
+  filters the list. The empty states are "No connections yet" and "No matching connections".
 - **Requests:** Incoming Requests (accept or decline) and Sent Requests (cancel).
 
 ## Tests

@@ -35,7 +35,7 @@ enum class DiscoverQuickFilter(val label: String) {
     MY_DEPARTMENT("My Department"),
     SAME_YEAR("Same Year"),
     STUDY_BUDDIES("Study Buddies"),
-    FRIENDS("Friends")
+    FRIENDS("Connections")
 }
 
 /** Most cards in one horizontal Discover row; See All shows the rest. */
@@ -543,7 +543,7 @@ class DiscoverViewModel @Inject constructor(
                 result.onSuccess {
                     _connectionFeedback.value = ConnectionFeedback(
                         message = if (accept) {
-                            "Connected with ${student.name}! Say hi in Friends."
+                            "Connected with ${student.name}! Say hi in Connections."
                         } else {
                             "Request declined"
                         }

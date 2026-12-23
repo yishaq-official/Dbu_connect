@@ -274,6 +274,11 @@ class DiscoverRankingTest {
     }
 
     @Test
+    fun `the connected students quick filter is labelled Connections`() {
+        assertEquals("Connections", DiscoverQuickFilter.FRIENDS.label)
+    }
+
+    @Test
     fun `without a department everyone goes to Explore Campus`() {
         val me = currentUser(department = "")
         val students = listOf(
