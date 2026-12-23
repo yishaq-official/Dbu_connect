@@ -128,7 +128,6 @@ fun FriendsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val newFriends by viewModel.newFriends.collectAsState()
-    val chats by viewModel.chats.collectAsState()
     val connections by viewModel.connections.collectAsState()
     val incomingRequests by viewModel.incomingRequests.collectAsState()
     val sentRequests by viewModel.sentRequests.collectAsState()
@@ -216,7 +215,6 @@ fun FriendsScreen(
                 FriendsConnectionsBody(
                     uiState = uiState,
                     newFriends = newFriends,
-                    chats = chats,
                     connections = connections,
                     searchQuery = searchQuery,
                     pendingIncomingCount = pendingIncomingCount,
@@ -248,7 +246,6 @@ fun FriendsScreen(
 private fun FriendsConnectionsBody(
     uiState: UiState<Unit>,
     newFriends: List<Match>,
-    chats: List<Match>,
     connections: List<ConnectionEntry>,
     searchQuery: String,
     pendingIncomingCount: Int,
@@ -290,7 +287,7 @@ private fun FriendsConnectionsBody(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                placeholder = { Text("Search friends or messages...", color = TextTertiary) },
+                placeholder = { Text("Search connections...", color = TextTertiary) },
                 leadingIcon = {
                     Icon(Icons.Outlined.Search, contentDescription = null, tint = TextSecondary)
                 },
@@ -354,17 +351,17 @@ private fun FriendsConnectionsBody(
         }
 
         when {
-            uiState is UiState.Loading && newFriends.isEmpty() && chats.isEmpty() && connections.isEmpty() -> {
+            uiState is UiState.Loading && newFriends.isEmpty() && connections.isEmpty() -> {
                 items(count = 4, key = { "friend_skeleton_$it" }) {
                     MatchRowSkeleton(brush = shimmerBrush ?: rememberShimmerBrush())
                 }
             }
 
-            newFriends.isEmpty() && chats.isEmpty() && connections.isEmpty() -> {
+            newFriends.isEmpty() && connections.isEmpty() -> {
                 item(key = "friends_empty") {
                     EmptyStateView(
                         icon = Icons.Outlined.PeopleOutline,
-                        title = if (searchQuery.isNotBlank()) "No matching friends" else "No friends yet",
+                        title = if (searchQuery.isNotBlank()) "No matching connections" else "No connections yet",
                         description = if (searchQuery.isNotBlank()) {
                             "Try another name or clear your search filter."
                         } else {
@@ -420,25 +417,6 @@ private fun FriendsConnectionsBody(
                             connection = connection,
                             onClick = { profileConnection = connection },
                             onMessage = { onChatClick(connection.chatId) }
-                        )
-                    }
-                }
-
-                if (chats.isNotEmpty()) {
-                    item(key = "messages_header") {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Messages",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                        )
-                    }
-                    items(chats, key = { "chat_${it.id}" }) { chat ->
-                        FriendChatRow(
-                            friend = chat,
-                            onClick = { onChatClick(chat.id) }
                         )
                     }
                 }
