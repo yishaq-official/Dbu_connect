@@ -189,7 +189,7 @@ internal fun TrendingEventCard(
 }
 
 @Composable
-private fun TrendingBadge(modifier: Modifier = Modifier) {
+internal fun TrendingBadge(modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = PrimaryGreen.copy(alpha = 0.92f),
