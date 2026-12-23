@@ -780,14 +780,10 @@ internal fun DiscoverDirectoryCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            AsyncImage(
-                model = student.photoUrl,
-                contentDescription = "${student.name}'s photo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(SurfaceMuted)
+            StudentPhoto(
+                name = student.name,
+                photoUrl = student.photoUrl,
+                size = 56.dp
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {

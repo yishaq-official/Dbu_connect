@@ -83,28 +83,12 @@ internal fun RecommendedProfileCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
-                modifier = Modifier
-                    .size(76.dp)
-                    .clip(CircleShape)
-                    .background(SurfaceMuted)
-                    .border(2.dp, accent.copy(alpha = 0.6f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                // The initial shows through when there is no photo or it fails to load.
-                Text(
-                    text = student.name.trim().take(1).uppercase(),
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = accent
-                )
-                AsyncImage(
-                    model = student.photoUrl.ifBlank { null },
-                    contentDescription = "${student.name}'s photo",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize()
-                )
-            }
+            StudentPhoto(
+                name = student.name,
+                photoUrl = student.photoUrl,
+                size = 76.dp,
+                modifier = Modifier.border(2.dp, accent.copy(alpha = 0.6f), CircleShape)
+            )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = student.name,
@@ -138,6 +122,45 @@ internal fun RecommendedProfileCard(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+}
+
+/** First letter of the student's name, for the photo placeholder; "?" when the name is blank. */
+internal fun studentInitial(name: String): String =
+    name.trim().firstOrNull()?.uppercase() ?: "?"
+
+/**
+ * A round student photo. The student's initial is drawn underneath, so it shows when there
+ * is no photo, while it loads, and when it fails to load. The circle is never empty.
+ */
+@Composable
+internal fun StudentPhoto(
+    name: String,
+    photoUrl: String,
+    size: Dp,
+    modifier: Modifier = Modifier
+) {
+    val accent = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(SurfaceMuted)
+            .then(modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = studentInitial(name),
+            fontSize = (size.value * 0.37f).sp,
+            fontWeight = FontWeight.Bold,
+            color = accent
+        )
+        AsyncImage(
+            model = photoUrl.ifBlank { null },
+            contentDescription = "$name's photo",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize()
+        )
     }
 }
 
