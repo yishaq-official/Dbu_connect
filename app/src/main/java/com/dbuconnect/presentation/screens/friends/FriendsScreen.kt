@@ -101,6 +101,7 @@ import com.dbuconnect.presentation.theme.TextPrimary
 import com.dbuconnect.presentation.theme.TextSecondary
 import com.dbuconnect.presentation.theme.TextTertiary
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
+import com.dbuconnect.presentation.viewmodels.ConnectionEntry
 import com.dbuconnect.presentation.viewmodels.FriendsViewModel
 import com.dbuconnect.presentation.viewmodels.NotificationsViewModel
 import java.text.SimpleDateFormat
@@ -126,6 +127,7 @@ fun FriendsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val newFriends by viewModel.newFriends.collectAsState()
     val chats by viewModel.chats.collectAsState()
+    val connections by viewModel.connections.collectAsState()
     val incomingRequests by viewModel.incomingRequests.collectAsState()
     val sentRequests by viewModel.sentRequests.collectAsState()
     val pendingIncomingCount by viewModel.pendingIncomingCount.collectAsState()
@@ -213,6 +215,7 @@ fun FriendsScreen(
                     uiState = uiState,
                     newFriends = newFriends,
                     chats = chats,
+                    connections = connections,
                     searchQuery = searchQuery,
                     pendingIncomingCount = pendingIncomingCount,
                     onSearchQueryChange = viewModel::updateSearchQuery,
@@ -244,6 +247,7 @@ private fun FriendsConnectionsBody(
     uiState: UiState<Unit>,
     newFriends: List<Match>,
     chats: List<Match>,
+    connections: List<ConnectionEntry>,
     searchQuery: String,
     pendingIncomingCount: Int,
     onSearchQueryChange: (String) -> Unit,
@@ -329,13 +333,13 @@ private fun FriendsConnectionsBody(
         }
 
         when {
-            uiState is UiState.Loading && newFriends.isEmpty() && chats.isEmpty() -> {
+            uiState is UiState.Loading && newFriends.isEmpty() && chats.isEmpty() && connections.isEmpty() -> {
                 items(count = 4, key = { "friend_skeleton_$it" }) {
                     MatchRowSkeleton(brush = shimmerBrush ?: rememberShimmerBrush())
                 }
             }
 
-            newFriends.isEmpty() && chats.isEmpty() -> {
+            newFriends.isEmpty() && chats.isEmpty() && connections.isEmpty() -> {
                 item(key = "friends_empty") {
                     EmptyStateView(
                         icon = Icons.Outlined.PeopleOutline,
@@ -376,6 +380,26 @@ private fun FriendsConnectionsBody(
                                 )
                             }
                         }
+                    }
+                }
+
+                if (connections.isNotEmpty()) {
+                    item(key = "connections_header") {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "All Connections (${connections.size})",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        )
+                    }
+                    items(connections, key = { "connection_${it.userId}" }) { connection ->
+                        ConnectionRow(
+                            connection = connection,
+                            onClick = { onChatClick(connection.chatId) },
+                            onMessage = { onChatClick(connection.chatId) }
+                        )
                     }
                 }
 
