@@ -46,6 +46,7 @@ import com.dbuconnect.data.models.Message
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.ChatViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -64,12 +65,14 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val coroutineScope = rememberCoroutineScope()
     
     var showMenu by remember { mutableStateOf(false) }
     var selectedMessage by remember { mutableStateOf<Message?>(null) }
     var replyingToMessage by remember { mutableStateOf<Message?>(null) }
     var messageToDelete by remember { mutableStateOf<Message?>(null) }
     var fullScreenImageUrl by remember { mutableStateOf<String?>(null) }
+    var highlightedMessageId by remember { mutableStateOf<String?>(null) }
     val sheetState = rememberModalBottomSheetState()
 
     fullScreenImageUrl?.let { imageUrl ->
@@ -395,7 +398,8 @@ fun ChatScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 8.dp)
-                        .navigationBarsPadding(),
+                        .navigationBarsPadding()
+                        .imePadding(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { fileLauncher.launch("*/*") }) {
@@ -470,13 +474,31 @@ fun ChatScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(vertical = 8.dp)
             ) {
-                items(messages, key = { it.id }) { message ->
+                items(messages.size, key = { messages[it].id }) { index ->
+                    val message = messages[index]
                     MessageBubble(
                         message = message,
                         currentUserId = state.currentUserId,
+                        isHighlighted = message.id == highlightedMessageId,
                         onLongClick = { selectedMessage = message },
                         onImageClick = { url -> fullScreenImageUrl = url },
-                        onRetry = { viewModel.retryMessage(message) }
+                        onRetry = { viewModel.retryMessage(message) },
+                        onReplyQuoteClick = { quotedText ->
+                            val targetIndex = findRepliedMessageIndex(messages, index, quotedText)
+                            if (targetIndex >= 0) {
+                                val targetId = messages[targetIndex].id
+                                coroutineScope.launch {
+                                    listState.animateScrollToItem(targetIndex)
+                                    highlightedMessageId = targetId
+                                    delay(1500)
+                                    if (highlightedMessageId == targetId) {
+                                        highlightedMessageId = null
+                                    }
+                                }
+                            } else {
+                                Toast.makeText(context, "Original message not found", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     )
                 }
             }
@@ -489,9 +511,11 @@ fun ChatScreen(
 private fun MessageBubble(
     message: Message,
     currentUserId: String,
+    isHighlighted: Boolean = false,
     onLongClick: () -> Unit = {},
     onImageClick: (String) -> Unit = {},
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    onReplyQuoteClick: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val isMe = message.senderId == currentUserId || message.senderId == "current_user"
@@ -499,8 +523,17 @@ private fun MessageBubble(
     val timeString = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
         .format(java.util.Date(message.timestamp))
 
+    val highlightColor = if (isHighlighted) {
+        if (isAppInDarkTheme) AccentGoldLight.copy(alpha = 0.22f) else PrimaryGreen.copy(alpha = 0.16f)
+    } else {
+        Color.Transparent
+    }
+
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(highlightColor, RoundedCornerShape(12.dp))
+            .padding(vertical = if (isHighlighted) 2.dp else 0.dp),
         horizontalArrangement = if (isMe) Arrangement.End else Arrangement.Start
     ) {
         Surface(
@@ -800,12 +833,17 @@ private fun MessageBubble(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 6.dp)
+                                .clickable { onReplyQuoteClick(quotedText) }
                         ) {
-                            Row(modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 8.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .height(IntrinsicSize.Min)
+                                    .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 8.dp)
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .width(3.dp)
-                                        .height(IntrinsicSize.Min)
+                                        .fillMaxHeight()
                                         .background(if (isMe) Color.White else PrimaryGreen)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -970,6 +1008,46 @@ private val DOCUMENT_EXTENSIONS = setOf(
     "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
     "txt", "csv", "rtf", "zip", "rar", "7z", "apk", "json", "xml"
 )
+
+private fun findRepliedMessageIndex(
+    messages: List<Message>,
+    replyIndex: Int,
+    quotedText: String
+): Int {
+    val needle = quotedText.trim()
+    if (needle.isEmpty()) return -1
+
+    for (i in (replyIndex - 1) downTo 0) {
+        val candidateText = messages[i].text.trim()
+        val hasImagePrefix = candidateText.startsWith("📷 Image: ")
+        val hasVideoPrefix = candidateText.startsWith("🎥 Video: ")
+        val hasFilePrefix = candidateText.startsWith("📁 File: ")
+        val rawUrl = when {
+            hasImagePrefix -> candidateText.removePrefix("📷 Image: ").split("\n\n", limit = 2)[0].trim()
+            hasVideoPrefix -> candidateText.removePrefix("🎥 Video: ").split("\n\n", limit = 2)[0].trim()
+            hasFilePrefix -> candidateText.removePrefix("📁 File: ").split("\n\n", limit = 2)[0].trim()
+            else -> ""
+        }
+        val isDocUrl = hasImagePrefix && isDocumentUrl(stripUrlFragment(rawUrl))
+
+        val matches = when (needle) {
+            "Image" -> hasImagePrefix && !isDocUrl
+            "Video" -> hasVideoPrefix
+            "Document" -> hasFilePrefix || isDocUrl
+            else -> {
+                val plain = if (candidateText.startsWith("Replying to:\n\"")) {
+                    candidateText.substringAfter("\"\n\n", candidateText).trim()
+                } else {
+                    candidateText
+                }
+                plain.startsWith(needle, ignoreCase = true) ||
+                    plain.contains(needle, ignoreCase = true)
+            }
+        }
+        if (matches) return i
+    }
+    return -1
+}
 
 private fun extractRawAttachmentUrl(text: String): String {
     return when {
