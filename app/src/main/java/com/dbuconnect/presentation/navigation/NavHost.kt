@@ -28,6 +28,7 @@ import com.dbuconnect.presentation.screens.auth.SignUpScreen
 import com.dbuconnect.presentation.screens.chat.ChatScreen
 import com.dbuconnect.presentation.screens.chat.VideoCallScreen
 import com.dbuconnect.presentation.screens.discover.DiscoverScreen
+import com.dbuconnect.presentation.screens.discover.AllStudentsScreen
 import com.dbuconnect.presentation.screens.discover.FiltersScreen
 import com.dbuconnect.presentation.screens.campus.CampusHubScreen
 import com.dbuconnect.presentation.screens.events.EventDetailScreen
@@ -247,6 +248,23 @@ fun DBUConnectNavHost(
                 FiltersScreen(
                     viewModel = discoverViewModel,
                     onBack = { navController.popBackStack() }
+                )
+            }
+
+            // All Students ("See All" on the Discover rows): shares DiscoverViewModel with Discover
+            composable(Screen.AllStudents.route) {
+                val parentEntry = remember(it) {
+                    navController.getBackStackEntry(Screen.Discover.route)
+                }
+                val discoverViewModel: DiscoverViewModel = hiltViewModel(parentEntry)
+
+                AllStudentsScreen(
+                    viewModel = discoverViewModel,
+                    onBack = { navController.popBackStack() },
+                    onMessageStudent = { matchId ->
+                        navController.navigate(Screen.Chat.createRoute(matchId))
+                    },
+                    onOpenMessages = { navigateToMainTab(navController, Screen.Messages.route) }
                 )
             }
 

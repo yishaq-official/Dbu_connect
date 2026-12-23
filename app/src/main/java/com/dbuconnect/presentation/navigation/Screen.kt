@@ -14,6 +14,7 @@ sealed class Screen(val route: String) {
     data object Home : Screen("home")
     data object Discover : Screen("discover")
     data object Filters : Screen("filters")
+    data object AllStudents : Screen("discover/students")
     data object Friends : Screen("friends")
     data object Messages : Screen("messages")
     data object Chat : Screen("chat/{matchId}") {

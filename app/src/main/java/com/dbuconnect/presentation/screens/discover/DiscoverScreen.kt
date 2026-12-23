@@ -964,7 +964,7 @@ private fun DiscoverGridCard(
 }
 
 @Composable
-private fun DiscoverDirectoryCard(
+internal fun DiscoverDirectoryCard(
     student: ProfileCard,
     sharedInterestsCount: Int,
     isPending: Boolean,
@@ -1539,7 +1539,7 @@ internal fun StudentProfileSheet(
 }
 
 @Composable
-private fun ConnectionFeedbackSnackbarEffect(
+internal fun ConnectionFeedbackSnackbarEffect(
     feedback: ConnectionFeedback?,
     snackbarHostState: SnackbarHostState,
     onClear: () -> Unit,
