@@ -30,6 +30,9 @@ import javax.inject.Inject
 /** Longest wait for Room to deliver freshly loaded events before the skeleton is dropped. */
 private const val EVENTS_CACHE_WAIT_MS = 3_000L
 
+/** How long a refresh waits for newly fetched students to reach the sections before giving up. */
+private const val SECTIONS_CATCH_UP_TIMEOUT_MS = 3_000L
+
 enum class DiscoverQuickFilter(val label: String) {
     ALL("All"),
     MY_DEPARTMENT("My Department"),
@@ -349,7 +352,14 @@ class DiscoverViewModel @Inject constructor(
             repository.refreshFriendRequests()
             repository.refreshMatches()
             result.onSuccess { cards ->
-                val activeList = sections.value.allMatchingStudents.ifEmpty { cards }
+                // The new cards reach the screen through the local cache. Stay in Loading until
+                // the sections have them, so the skeleton isn't replaced by an empty row first.
+                if (cards.isNotEmpty() && sections.value.allMatchingStudents.isEmpty()) {
+                    withTimeoutOrNull(SECTIONS_CATCH_UP_TIMEOUT_MS) {
+                        sections.first { it.allMatchingStudents.isNotEmpty() }
+                    }
+                }
+                val activeList = sections.value.allMatchingStudents
                 _uiState.value = if (activeList.isEmpty()) UiState.Empty else UiState.Success(activeList)
             }.onFailure { error ->
                 if (cachedStudents.value.isEmpty()) {
