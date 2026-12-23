@@ -18,13 +18,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +43,8 @@ import coil.compose.AsyncImage
 import com.dbuconnect.data.models.ConnectionStatus
 import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.presentation.components.DbuCard
+import com.dbuconnect.presentation.components.SkeletonBox
+import com.dbuconnect.presentation.components.rememberShimmerBrush
 import com.dbuconnect.presentation.theme.BackgroundPrimary
 import com.dbuconnect.presentation.theme.DBUConnectTheme
 import com.dbuconnect.presentation.theme.PrimaryGreen
@@ -160,6 +169,93 @@ internal fun DiscoverStudentRow(
                 onAccept = { onAcceptRequest(student) },
                 onMessage = { onMessage(student) }
             )
+        }
+    }
+}
+
+/**
+ * Placeholder for a student row while the students load. It uses the real card's layout and
+ * text sizes, so the row keeps its height and nothing below it moves when the cards arrive.
+ */
+@Composable
+internal fun DiscoverStudentRowSkeleton(
+    modifier: Modifier = Modifier,
+    cardCount: Int = 3
+) {
+    val brush = rememberShimmerBrush()
+    LazyRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "Loading students" },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(end = 8.dp),
+        userScrollEnabled = false
+    ) {
+        items(cardCount) {
+            StudentCardSkeleton(brush = brush)
+        }
+    }
+}
+
+@Composable
+private fun StudentCardSkeleton(brush: Brush) {
+    DbuCard(
+        modifier = Modifier.width(DiscoverStudentCardWidth),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clearAndSetSemantics { },
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            SkeletonBox(modifier = Modifier.size(76.dp), shape = CircleShape, brush = brush)
+            Spacer(modifier = Modifier.height(10.dp))
+            // Same text styles as RecommendedProfileCard, drawn transparent, so the heights match.
+            Text(
+                text = " ",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                color = Color.Transparent,
+                modifier = Modifier
+                    .fillMaxWidth(0.8f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(brush)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = " ",
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                minLines = 2,
+                maxLines = 2,
+                color = Color.Transparent,
+                modifier = Modifier
+                    .fillMaxWidth(0.65f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(brush)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Box(modifier = Modifier.fillMaxWidth()) {
+                // An invisible button reserves the real button's height.
+                CompactConnectionButton(
+                    status = ConnectionStatus.NONE,
+                    isPending = false,
+                    onConnect = {},
+                    onCancelRequest = {},
+                    onAccept = {},
+                    onMessage = {},
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .alpha(0f)
+                )
+                SkeletonBox(
+                    modifier = Modifier.matchParentSize(),
+                    shape = RoundedCornerShape(12.dp),
+                    brush = brush
+                )
+            }
         }
     }
 }

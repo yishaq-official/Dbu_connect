@@ -448,6 +448,17 @@ internal fun DiscoverFeedBody(
                         onMessage = onMessage
                     )
                 }
+            } else if (!hasActiveFilters && uiState is UiState.Loading) {
+                // Same keys and header as the real row, so the events below don't move when it loads.
+                item(key = "recommended_header") {
+                    DiscoverSectionHeader(
+                        title = "Recommended Profiles",
+                        onSeeAll = onOpenAllStudents
+                    )
+                }
+                item(key = "recommended_row") {
+                    DiscoverStudentRowSkeleton()
+                }
             }
 
             if (showEventsSkeleton) {
