@@ -136,13 +136,14 @@ import com.dbuconnect.presentation.theme.TextSecondary
 import com.dbuconnect.presentation.theme.TextTertiary
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
 import com.dbuconnect.presentation.viewmodels.ConnectionFeedback
-import com.dbuconnect.presentation.viewmodels.DiscoverEventSections
+import com.dbuconnect.presentation.viewmodels.DiscoverEventRow
 import com.dbuconnect.presentation.viewmodels.DiscoverQuickFilter
 import com.dbuconnect.presentation.viewmodels.DiscoverSections
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
 import com.dbuconnect.presentation.viewmodels.NotificationsViewModel
 import com.dbuconnect.presentation.viewmodels.RsvpFeedback
 import com.dbuconnect.presentation.util.buildAddToCalendarIntent
+import com.dbuconnect.presentation.util.buildEventShareIntent
 import kotlinx.coroutines.launch
 import com.dbuconnect.presentation.viewmodels.buildDiscoverSections
 import com.dbuconnect.presentation.viewmodels.countSharedInterests
@@ -174,7 +175,7 @@ fun DiscoverScreen(
     val connectionFeedback by viewModel.connectionFeedback.collectAsState()
     val hasActiveFilters by viewModel.hasActiveFilters.collectAsState()
     val friendsByUserId by viewModel.friendsByUserId.collectAsState()
-    val eventSections by viewModel.eventSections.collectAsState()
+    val eventRow by viewModel.eventRow.collectAsState()
     val isLoadingEvents by viewModel.isLoadingEvents.collectAsState()
     val pendingEventIds by viewModel.pendingEventIds.collectAsState()
     val eventFeedback by viewModel.eventFeedback.collectAsState()
@@ -247,7 +248,7 @@ fun DiscoverScreen(
                 }
             },
             onHideStudent = { student -> viewModel.hideStudent(student.userId) },
-            eventSections = eventSections,
+            eventRow = eventRow,
             isLoadingEvents = isLoadingEvents,
             onEventClick = { event -> onOpenEvent(event.id) },
             pendingEventIds = pendingEventIds,
@@ -264,6 +265,22 @@ fun DiscoverScreen(
                     coroutineScope.launch {
                         snackbarHostState.showSnackbar(
                             message = "No calendar app found to add this event.",
+                            duration = SnackbarDuration.Short
+                        )
+                    }
+                }
+            },
+            onShareEvent = { event ->
+                val opened = try {
+                    context.startActivity(buildEventShareIntent(event))
+                    true
+                } catch (_: ActivityNotFoundException) {
+                    false
+                }
+                if (!opened) {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = "No app found to share this event.",
                             duration = SnackbarDuration.Short
                         )
                     }
@@ -337,13 +354,14 @@ internal fun DiscoverFeedBody(
     onMessage: (ProfileCard) -> Unit,
     onHideStudent: (ProfileCard) -> Unit,
     modifier: Modifier = Modifier,
-    eventSections: DiscoverEventSections = DiscoverEventSections(),
+    eventRow: DiscoverEventRow = DiscoverEventRow(),
     isLoadingEvents: Boolean = false,
     onEventClick: (Event) -> Unit = {},
     pendingEventIds: Set<String> = emptySet(),
     onToggleInterested: (Event) -> Unit = {},
     onToggleGoing: (Event) -> Unit = {},
     onAddToCalendar: (Event) -> Unit = {},
+    onShareEvent: (Event) -> Unit = {},
     onOpenStudyGroups: () -> Unit = {},
     onOpenEventsHub: () -> Unit = {},
     onOpenAllStudents: () -> Unit = {}
@@ -351,12 +369,7 @@ internal fun DiscoverFeedBody(
     val loadingShimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
     // Search and student filters only apply to students, so events step aside while they are active.
     val showEvents = !hasActiveFilters
-    val showEventsSkeleton = showEvents && isLoadingEvents && eventSections.isEmpty
-    val headlineEvents = if (showEvents) {
-        listOfNotNull(eventSections.trending) + eventSections.featured
-    } else {
-        emptyList()
-    }
+    val showEventsSkeleton = showEvents && isLoadingEvents && eventRow.isEmpty
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -441,77 +454,32 @@ internal fun DiscoverFeedBody(
                 item(key = "discover_events_skeleton") {
                     DiscoverEventsSkeleton()
                 }
-            } else if (headlineEvents.isNotEmpty()) {
+            } else if (showEvents && !eventRow.isEmpty) {
                 item(key = "discover_events_header") {
-                    DiscoverSectionHeader(title = "Discover Campus Events & Posts")
+                    DiscoverSectionHeader(
+                        title = "Upcoming Events",
+                        onSeeAll = onOpenEventsHub
+                    )
                 }
-
-                eventSections.trending?.let { trending ->
-                    item(key = "discover_event_trending_${trending.id}") {
-                        val isPending = trending.id in pendingEventIds
-                        val isGoing = trending.rsvpStatus == RsvpStatus.GOING
-                        TrendingEventCard(
-                            event = trending,
-                            onClick = { onEventClick(trending) }
-                        ) {
-                            // Hidden once registered, so tapping it can't cancel a registration.
-                            if (!isGoing) {
-                                EventInterestedButton(
-                                    isInterested = trending.rsvpStatus == RsvpStatus.INTERESTED,
-                                    isPending = isPending,
-                                    onClick = { onToggleInterested(trending) },
-                                    onDarkBackground = true
-                                )
-                            }
-                            EventGoingButton(
-                                isGoing = isGoing,
-                                isPending = isPending,
-                                idleLabel = "Register",
-                                onClick = { onToggleGoing(trending) },
-                                onDarkBackground = true
+                item(key = "discover_events_row") {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(end = 8.dp)
+                    ) {
+                        items(eventRow.events, key = { "discover_event_${it.id}" }) { event ->
+                            EventPostCard(
+                                event = event,
+                                isTrending = event.id == eventRow.trendingId,
+                                isPending = event.id in pendingEventIds,
+                                onClick = { onEventClick(event) },
+                                onToggleInterested = { onToggleInterested(event) },
+                                onToggleGoing = { onToggleGoing(event) },
+                                onShare = { onShareEvent(event) },
+                                onAddToCalendar = { onAddToCalendar(event) },
+                                modifier = Modifier.fillParentMaxWidth(EventPostCardWidthFraction)
                             )
                         }
-                    }
-                }
-
-                items(
-                    items = eventSections.featured,
-                    key = { "discover_event_featured_${it.id}" }
-                ) { event ->
-                    DiscoverEventCard(
-                        event = event,
-                        onClick = { onEventClick(event) }
-                    ) {
-                        EventAddToCalendarButton(onClick = { onAddToCalendar(event) })
-                    }
-                }
-            }
-
-            if (showEvents && !showEventsSkeleton && eventSections.upcoming.isNotEmpty()) {
-                item(key = "discover_upcoming_header") {
-                    DiscoverSectionHeader(title = "Upcoming Event Posts")
-                }
-
-                items(
-                    items = eventSections.upcoming,
-                    key = { "discover_event_upcoming_${it.id}" }
-                ) { event ->
-                    val isPending = event.id in pendingEventIds
-                    UpcomingEventRow(
-                        event = event,
-                        onClick = { onEventClick(event) }
-                    ) {
-                        EventInterestedIconButton(
-                            isInterested = event.rsvpStatus == RsvpStatus.INTERESTED,
-                            isPending = isPending,
-                            onClick = { onToggleInterested(event) }
-                        )
-                        EventGoingButton(
-                            isGoing = event.rsvpStatus == RsvpStatus.GOING,
-                            isPending = isPending,
-                            idleLabel = "Join Event",
-                            onClick = { onToggleGoing(event) }
-                        )
                     }
                 }
             }

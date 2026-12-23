@@ -346,12 +346,13 @@ class DiscoverViewModel @Inject constructor(
     /** Snackbar message for the last Interested / Register / Join action. */
     val eventFeedback: StateFlow<RsvpFeedback?> = _eventFeedback.asStateFlow()
 
-    val eventSections: StateFlow<DiscoverEventSections> = combine(
+    /** The single Upcoming Events row: the trending event first, then the rest soonest first. */
+    val eventRow: StateFlow<DiscoverEventRow> = combine(
         cachedEvents,
         eventsRefreshTick
     ) { events, _ ->
-        buildDiscoverEventSections(events)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DiscoverEventSections())
+        buildDiscoverEventRow(events)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DiscoverEventRow())
 
     val friendsByUserId: StateFlow<Map<String, Match>> = repository.observeAllMatches()
         .map { matches ->
