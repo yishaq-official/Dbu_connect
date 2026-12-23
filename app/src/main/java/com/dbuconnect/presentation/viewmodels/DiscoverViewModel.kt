@@ -45,7 +45,7 @@ data class DiscoverSections(
     val recommended: List<ProfileCard> = emptyList(),
     val departmentStudents: List<ProfileCard> = emptyList(),
     val exploreStudents: List<ProfileCard> = emptyList(),
-    val directoryStudents: List<ProfileCard> = emptyList(),
+    val matchingStudents: List<ProfileCard> = emptyList(),
     val allMatchingStudents: List<ProfileCard> = emptyList()
 )
 
@@ -180,7 +180,7 @@ internal fun buildDiscoverSections(
 
     if (isFilteredMode) {
         return DiscoverSections(
-            directoryStudents = ranked,
+            matchingStudents = ranked,
             allMatchingStudents = ranked
         )
     }

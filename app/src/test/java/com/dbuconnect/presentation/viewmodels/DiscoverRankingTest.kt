@@ -137,7 +137,7 @@ class DiscoverRankingTest {
         assertEquals(listOf("u1", "u2", "u3").sorted(), rows.departmentStudents.map { it.userId }.sorted())
         assertEquals(6, rows.exploreStudents.size)
         assertTrue(rows.exploreStudents.none { it.department == "Computer Science" })
-        assertTrue(rows.directoryStudents.isEmpty())
+        assertTrue(rows.matchingStudents.isEmpty())
 
         val allIds = (rows.departmentStudents + rows.exploreStudents).map { it.userId }
         assertEquals(9, allIds.toSet().size)
@@ -150,7 +150,7 @@ class DiscoverRankingTest {
         )
         assertTrue(searched.departmentStudents.isEmpty())
         assertTrue(searched.exploreStudents.isEmpty())
-        assertEquals(9, searched.directoryStudents.size)
+        assertEquals(9, searched.matchingStudents.size)
     }
 
     @Test
@@ -244,6 +244,33 @@ class DiscoverRankingTest {
         assertEquals(DISCOVER_ROW_LIMIT, sections.departmentStudents.size)
         assertEquals(DISCOVER_ROW_LIMIT, sections.exploreStudents.size)
         assertEquals(30, sections.allMatchingStudents.size)
+    }
+
+    @Test
+    fun `searching or filtering shows only the matching list and clearing brings the rows back`() {
+        val me = currentUser()
+        val students = listOf(
+            student("u1", "Abel", department = "Computer Science"),
+            student("u2", "Hanna", department = "Economics", intent = "Study Buddies"),
+            student("u3", "Liya", department = "Computer Science", status = ConnectionStatus.CONNECTED),
+            student("u4", "Mekdes", department = "Law", status = ConnectionStatus.CONNECTED)
+        )
+
+        val searched = buildDiscoverSections(students, me, searchQuery = "Hanna")
+        assertEquals(listOf("u2"), searched.matchingStudents.map { it.userId })
+        assertTrue(searched.recommended.isEmpty())
+        assertTrue(searched.departmentStudents.isEmpty())
+        assertTrue(searched.exploreStudents.isEmpty())
+
+        val filtered = buildDiscoverSections(students, me, quickFilter = DiscoverQuickFilter.FRIENDS)
+        assertEquals(listOf("u3", "u4"), filtered.matchingStudents.map { it.userId })
+        assertTrue(filtered.recommended.isEmpty())
+
+        val cleared = buildDiscoverSections(students, me, searchQuery = "  ", quickFilter = DiscoverQuickFilter.ALL)
+        assertTrue(cleared.matchingStudents.isEmpty())
+        assertEquals(listOf("u1", "u2"), cleared.recommended.map { it.userId })
+        assertEquals(listOf("u3"), cleared.departmentStudents.map { it.userId })
+        assertEquals(listOf("u4"), cleared.exploreStudents.map { it.userId })
     }
 
     @Test

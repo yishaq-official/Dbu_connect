@@ -428,7 +428,8 @@ internal fun DiscoverFeedBody(
                 }
             }
 
-            if (sections.recommended.isNotEmpty()) {
+            // While searching or filtering, the rows are hidden and only the matching list shows.
+            if (!hasActiveFilters && sections.recommended.isNotEmpty()) {
                 item(key = "recommended_header") {
                     DiscoverSectionHeader(
                         title = "Recommended Profiles",
@@ -549,7 +550,7 @@ internal fun DiscoverFeedBody(
                             }
                         }
                     } else {
-                        if (sections.departmentStudents.isNotEmpty()) {
+                        if (!hasActiveFilters && sections.departmentStudents.isNotEmpty()) {
                             item(key = "department_header") {
                                 DiscoverSectionHeader(
                                     title = "From Your Department",
@@ -570,7 +571,7 @@ internal fun DiscoverFeedBody(
                             }
                         }
 
-                        if (sections.exploreStudents.isNotEmpty()) {
+                        if (!hasActiveFilters && sections.exploreStudents.isNotEmpty()) {
                             item(key = "explore_header") {
                                 DiscoverSectionHeader(
                                     title = "Explore Campus",
@@ -591,17 +592,17 @@ internal fun DiscoverFeedBody(
                             }
                         }
 
-                        if (sections.directoryStudents.isNotEmpty()) {
-                            item(key = "directory_header") {
+                        if (sections.matchingStudents.isNotEmpty()) {
+                            item(key = "matching_header") {
                                 DiscoverSectionHeader(
-                                    title = "DBU Students (${sections.directoryStudents.size})",
-                                    subtitle = "Tap any card for full profile"
+                                    title = "Matching Students (${sections.matchingStudents.size})",
+                                    subtitle = "Tap a student to see their profile"
                                 )
                             }
 
                             items(
-                                items = sections.directoryStudents,
-                                key = { "directory_${it.userId}" }
+                                items = sections.matchingStudents,
+                                key = { "matching_${it.userId}" }
                             ) { student ->
                                 DiscoverDirectoryCard(
                                     student = student,
