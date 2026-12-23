@@ -1,0 +1,124 @@
+package com.dbuconnect.presentation.viewmodels
+
+import com.dbuconnect.data.models.Match
+import com.dbuconnect.data.models.ProfileCard
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ConnectionsListTest {
+
+    private fun match(
+        id: String,
+        userA: String,
+        userB: String,
+        name: String,
+        photo: String = "https://img/$id",
+        online: Boolean = false
+    ) = Match(
+        id = id,
+        userAId = userA,
+        userBId = userB,
+        userName = name,
+        userPhotoUrl = photo,
+        createdAt = 0L,
+        isOnline = online
+    )
+
+    private fun card(userId: String, name: String, department: String, photo: String = "https://card/$userId") =
+        ProfileCard(
+            id = "card_$userId",
+            userId = userId,
+            photoUrl = photo,
+            name = name,
+            age = 21,
+            department = department,
+            year = 3,
+            interests = emptyList()
+        )
+
+    @Test
+    fun `friend is the other side of the match and takes the department from the cached card`() {
+        val result = buildConnections(
+            matches = listOf(match("m1", userA = "u2", userB = "me", name = "Abel Tekle", online = true)),
+            cards = listOf(card("u2", "Abel Tekle", "Software Engineering")),
+            currentUserId = "me"
+        )
+
+        val entry = result.single()
+        assertEquals("m1", entry.chatId)
+        assertEquals("u2", entry.userId)
+        assertEquals("Abel Tekle", entry.name)
+        assertEquals("https://img/m1", entry.photoUrl)
+        assertEquals("Software Engineering", entry.department)
+        assertTrue(entry.isOnline)
+        assertEquals("card_u2", entry.card?.id)
+    }
+
+    @Test
+    fun `department is empty and card is null when the student card is not cached`() {
+        val entry = buildConnections(
+            matches = listOf(match("m1", userA = "me", userB = "u3", name = "Gelila Birhanu")),
+            cards = emptyList(),
+            currentUserId = "me"
+        ).single()
+
+        assertEquals("u3", entry.userId)
+        assertEquals("", entry.department)
+        assertNull(entry.card)
+    }
+
+    @Test
+    fun `blank match photo and name fall back to the card`() {
+        val entry = buildConnections(
+            matches = listOf(match("m1", userA = "me", userB = "u4", name = "", photo = "")),
+            cards = listOf(card("u4", "Naod Kassahun", "Law", photo = "https://card/naod")),
+            currentUserId = "me"
+        ).single()
+
+        assertEquals("Naod Kassahun", entry.name)
+        assertEquals("https://card/naod", entry.photoUrl)
+    }
+
+    @Test
+    fun `unknown current user picks the side that has a cached card`() {
+        val entry = buildConnections(
+            matches = listOf(match("m1", userA = "u5", userB = "admin_user", name = "Bethlehem Kassahun")),
+            cards = listOf(card("u5", "Bethlehem Kassahun", "Medicine")),
+            currentUserId = null
+        ).single()
+
+        assertEquals("u5", entry.userId)
+        assertEquals("Medicine", entry.department)
+    }
+
+    @Test
+    fun `each friend appears once and the list is sorted by name`() {
+        val result = buildConnections(
+            matches = listOf(
+                match("m1", userA = "me", userB = "u2", name = "zelalem"),
+                match("m2", userA = "me", userB = "u3", name = "Abel"),
+                match("m3", userA = "u2", userB = "me", name = "zelalem")
+            ),
+            cards = emptyList(),
+            currentUserId = "me"
+        )
+
+        assertEquals(listOf("Abel", "zelalem"), result.map { it.name })
+        assertEquals("m1", result.last().chatId)
+    }
+
+    @Test
+    fun `query matches name or department and ignores case and spaces`() {
+        val matches = listOf(
+            match("m1", userA = "me", userB = "u2", name = "Abel Tekle"),
+            match("m2", userA = "me", userB = "u3", name = "Gelila Birhanu")
+        )
+        val cards = listOf(card("u2", "Abel Tekle", "Software Engineering"), card("u3", "Gelila Birhanu", "Law"))
+
+        assertEquals(listOf("Abel Tekle"), buildConnections(matches, cards, "me", "  abel ").map { it.name })
+        assertEquals(listOf("Gelila Birhanu"), buildConnections(matches, cards, "me", "LAW").map { it.name })
+        assertTrue(buildConnections(matches, cards, "me", "physics").isEmpty())
+    }
+}
