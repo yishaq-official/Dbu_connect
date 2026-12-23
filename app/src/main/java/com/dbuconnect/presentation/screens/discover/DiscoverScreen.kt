@@ -472,26 +472,19 @@ internal fun DiscoverFeedBody(
                         onSeeAll = onOpenEventsHub
                     )
                 }
-                item(key = "discover_events_row") {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(end = 8.dp)
-                    ) {
-                        items(eventRow.events, key = { "discover_event_${it.id}" }) { event ->
-                            EventPostCard(
-                                event = event,
-                                isTrending = event.id == eventRow.trendingId,
-                                isPending = event.id in pendingEventIds,
-                                onClick = { onEventClick(event) },
-                                onToggleInterested = { onToggleInterested(event) },
-                                onToggleGoing = { onToggleGoing(event) },
-                                onShare = { onShareEvent(event) },
-                                onAddToCalendar = { onAddToCalendar(event) },
-                                modifier = Modifier.fillParentMaxWidth(EventPostCardWidthFraction)
-                            )
-                        }
-                    }
+                // A vertical list of full-width cards, at most DISCOVER_EVENT_LIST_LIMIT.
+                items(eventRow.events, key = { "discover_event_${it.id}" }) { event ->
+                    EventPostCard(
+                        event = event,
+                        isTrending = event.id == eventRow.trendingId,
+                        isPending = event.id in pendingEventIds,
+                        onClick = { onEventClick(event) },
+                        onToggleInterested = { onToggleInterested(event) },
+                        onToggleGoing = { onToggleGoing(event) },
+                        onShare = { onShareEvent(event) },
+                        onAddToCalendar = { onAddToCalendar(event) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 

@@ -11,9 +11,12 @@ import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 
+/** Most events in the Discover Upcoming Events list; See All opens the Events tab. */
+internal const val DISCOVER_EVENT_LIST_LIMIT = 5
+
 /**
- * The single "Upcoming Events" row on Discover. [trendingId] marks the event that shows the
- * Trending badge; it is always the first event when set.
+ * The events for the Discover "Upcoming Events" list. [trendingId] marks the event that shows
+ * the Trending badge; it is always the first event when set.
  */
 data class DiscoverEventRow(
     val events: List<Event> = emptyList(),
@@ -23,14 +26,14 @@ data class DiscoverEventRow(
 }
 
 /**
- * Builds the Upcoming Events row: the trending event first (the most attendees, ties going to
+ * Builds the Upcoming Events list: the trending event first (the most attendees, ties going to
  * the sooner one; none when nobody has joined any event), then the rest soonest first.
- * Past events are left out, ongoing ones stay, and the row holds at most [limit] events.
+ * Past events are left out, ongoing ones stay, and the list holds at most [limit] events.
  */
 internal fun buildDiscoverEventRow(
     events: List<Event>,
     nowMillis: Long = System.currentTimeMillis(),
-    limit: Int = DISCOVER_ROW_LIMIT
+    limit: Int = DISCOVER_EVENT_LIST_LIMIT
 ): DiscoverEventRow {
     val max = limit.coerceAtLeast(0)
     val active = partitionAndSortEvents(events, nowMillis).upcoming.distinctBy { it.id }

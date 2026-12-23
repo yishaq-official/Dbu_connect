@@ -12,20 +12,21 @@ tabs, so it is hidden on pages such as Chat, Filters and All Students.
 
 ## Discover
 
-From top to bottom, with each part in one horizontal scrolling row:
+From top to bottom:
 
 1. **Search bar and chips.** The quick filters (All, My Department, Same Year, Study Buddies,
    Connections), then the **Study Groups** and **Events Hub** shortcut chips.
 2. **Recommended Profiles.** The best-ranked students you aren't connected with yet: pending
    requests to you first, then the same department, the same year and shared interests.
    Each card has a round photo, name, department and year, and a **Connect** button (or
-   Requested / Accept / Message, depending on the connection). **See All** opens All Students.
-3. **Upcoming Events.** One row that replaces the old trending, featured and upcoming
-   sections. The trending event (the most GOING attendees, ties go to the sooner one) comes
-   first with its **Trending** badge. The rest follow, soonest first. Past events never
-   appear. **See All** opens the Events tab.
-4. **From Your Department.** Other students in your department.
-5. **Explore Campus.** Students from the other departments.
+   Requested / Accept / Message, depending on the connection). This is a horizontal
+   scrolling row. **See All** opens All Students.
+3. **Upcoming Events.** A vertical list of full-width event cards, at most 5
+   (`DISCOVER_EVENT_LIST_LIMIT`). The trending event (the most GOING attendees, ties go to the
+   sooner one) comes first with its **Trending** badge. The rest follow, soonest first. Past
+   events never appear. **See All** opens the Events tab.
+4. **From Your Department.** Other students in your department, as a horizontal row.
+5. **Explore Campus.** Students from the other departments, as a horizontal row.
 
 Rules for the rows:
 
@@ -48,8 +49,8 @@ cleared and the filter is All again.
 
 ### Event post card
 
-`EventPostCard` (`presentation/screens/discover/DiscoverEventPostCard.kt`). It is wide
-(86% of the row), so the next card peeks in. From top to bottom:
+`EventPostCard` (`presentation/screens/discover/DiscoverEventPostCard.kt`). It takes the
+full width of the screen. From top to bottom:
 
 - The organizer's name ("DBU Campus" when there is none) and a three-dot menu with
   **Add to Calendar**. This opens the device calendar with the details filled in.
@@ -94,7 +95,7 @@ The Connections tab (route `friends`) has two segments:
 
 - `DiscoverRankingTest`: ranking, Recommended Profiles, one row per student, 10 per row,
   the matching list while searching or filtering, and the rows coming back when cleared.
-- `DiscoverEventRowTest`: the Upcoming Events row (trending first, soonest first, no past
-  events, at most 10).
+- `DiscoverEventRowTest`: the Upcoming Events list (trending first, soonest first, no past
+  events, at most 5).
 - `EventShareTextTest`: the share text.
 - `DiscoverEventHelpersTest`: the time label, the organizer label and the RSVP toggles.

@@ -81,14 +81,15 @@ class DiscoverEventRowTest {
     }
 
     @Test
-    fun `row holds at most 10 events and keeps the trending one`() {
+    fun `list holds at most 5 events and keeps the trending one`() {
         val events = (1..15).map { event("e$it", it.toLong()) } + event("hot", 100, attendees = 50)
 
         val row = buildDiscoverEventRow(events, nowMillis = now)
 
-        assertEquals(DISCOVER_ROW_LIMIT, row.events.size)
+        assertEquals(5, DISCOVER_EVENT_LIST_LIMIT)
+        assertEquals(DISCOVER_EVENT_LIST_LIMIT, row.events.size)
         assertEquals("hot", row.events.first().id)
-        assertEquals((1..9).map { "e$it" }, row.events.drop(1).map { it.id })
+        assertEquals((1..4).map { "e$it" }, row.events.drop(1).map { it.id })
     }
 
     @Test
