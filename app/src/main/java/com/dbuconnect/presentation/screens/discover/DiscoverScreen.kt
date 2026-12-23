@@ -57,6 +57,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -88,7 +89,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -135,13 +135,14 @@ import com.dbuconnect.presentation.theme.TextSecondary
 import com.dbuconnect.presentation.theme.TextTertiary
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
 import com.dbuconnect.presentation.viewmodels.ConnectionFeedback
-import com.dbuconnect.presentation.viewmodels.DiscoverEventSections
+import com.dbuconnect.presentation.viewmodels.DiscoverEventRow
 import com.dbuconnect.presentation.viewmodels.DiscoverQuickFilter
 import com.dbuconnect.presentation.viewmodels.DiscoverSections
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
 import com.dbuconnect.presentation.viewmodels.NotificationsViewModel
 import com.dbuconnect.presentation.viewmodels.RsvpFeedback
 import com.dbuconnect.presentation.util.buildAddToCalendarIntent
+import com.dbuconnect.presentation.util.buildEventShareIntent
 import kotlinx.coroutines.launch
 import com.dbuconnect.presentation.viewmodels.buildDiscoverSections
 import com.dbuconnect.presentation.viewmodels.countSharedInterests
@@ -153,11 +154,12 @@ fun DiscoverScreen(
     onNavigateToNotifications: () -> Unit,
     onNavigateToSettings: () -> Unit = {},
     onMessageStudent: (String) -> Unit = {},
-    onOpenFriends: () -> Unit = {},
+    onOpenMessages: () -> Unit = {},
     onNavigateToEditProfile: () -> Unit = {},
     onOpenEvent: (String) -> Unit = {},
     onOpenStudyGroups: () -> Unit = {},
     onOpenEventsHub: () -> Unit = {},
+    onOpenAllStudents: () -> Unit = {},
     viewModel: DiscoverViewModel = hiltViewModel(),
     notificationsViewModel: NotificationsViewModel = hiltViewModel()
 ) {
@@ -172,7 +174,7 @@ fun DiscoverScreen(
     val connectionFeedback by viewModel.connectionFeedback.collectAsState()
     val hasActiveFilters by viewModel.hasActiveFilters.collectAsState()
     val friendsByUserId by viewModel.friendsByUserId.collectAsState()
-    val eventSections by viewModel.eventSections.collectAsState()
+    val eventRow by viewModel.eventRow.collectAsState()
     val isLoadingEvents by viewModel.isLoadingEvents.collectAsState()
     val pendingEventIds by viewModel.pendingEventIds.collectAsState()
     val eventFeedback by viewModel.eventFeedback.collectAsState()
@@ -241,11 +243,11 @@ fun DiscoverScreen(
                 if (match != null) {
                     onMessageStudent(match.id)
                 } else {
-                    onOpenFriends()
+                    onOpenMessages()
                 }
             },
             onHideStudent = { student -> viewModel.hideStudent(student.userId) },
-            eventSections = eventSections,
+            eventRow = eventRow,
             isLoadingEvents = isLoadingEvents,
             onEventClick = { event -> onOpenEvent(event.id) },
             pendingEventIds = pendingEventIds,
@@ -267,8 +269,25 @@ fun DiscoverScreen(
                     }
                 }
             },
+            onShareEvent = { event ->
+                val opened = try {
+                    context.startActivity(buildEventShareIntent(event))
+                    true
+                } catch (_: ActivityNotFoundException) {
+                    false
+                }
+                if (!opened) {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = "No app found to share this event.",
+                            duration = SnackbarDuration.Short
+                        )
+                    }
+                }
+            },
             onOpenStudyGroups = onOpenStudyGroups,
             onOpenEventsHub = onOpenEventsHub,
+            onOpenAllStudents = onOpenAllStudents,
             modifier = Modifier.padding(paddingValues)
         )
     }
@@ -298,7 +317,7 @@ fun DiscoverScreen(
                 if (match != null) {
                     onMessageStudent(match.id)
                 } else {
-                    onOpenFriends()
+                    onOpenMessages()
                 }
             },
             onHideStudent = {
@@ -334,25 +353,22 @@ internal fun DiscoverFeedBody(
     onMessage: (ProfileCard) -> Unit,
     onHideStudent: (ProfileCard) -> Unit,
     modifier: Modifier = Modifier,
-    eventSections: DiscoverEventSections = DiscoverEventSections(),
+    eventRow: DiscoverEventRow = DiscoverEventRow(),
     isLoadingEvents: Boolean = false,
     onEventClick: (Event) -> Unit = {},
     pendingEventIds: Set<String> = emptySet(),
     onToggleInterested: (Event) -> Unit = {},
     onToggleGoing: (Event) -> Unit = {},
     onAddToCalendar: (Event) -> Unit = {},
+    onShareEvent: (Event) -> Unit = {},
     onOpenStudyGroups: () -> Unit = {},
-    onOpenEventsHub: () -> Unit = {}
+    onOpenEventsHub: () -> Unit = {},
+    onOpenAllStudents: () -> Unit = {}
 ) {
     val loadingShimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
     // Search and student filters only apply to students, so events step aside while they are active.
     val showEvents = !hasActiveFilters
-    val showEventsSkeleton = showEvents && isLoadingEvents && eventSections.isEmpty
-    val headlineEvents = if (showEvents) {
-        listOfNotNull(eventSections.trending) + eventSections.featured
-    } else {
-        emptyList()
-    }
+    val showEventsSkeleton = showEvents && isLoadingEvents && eventRow.isEmpty
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -412,90 +428,71 @@ internal fun DiscoverFeedBody(
                 }
             }
 
+            // While searching or filtering, the rows are hidden and only the matching list shows.
+            if (!hasActiveFilters && sections.recommended.isNotEmpty()) {
+                item(key = "recommended_header") {
+                    DiscoverSectionHeader(
+                        title = "Recommended Profiles",
+                        onSeeAll = onOpenAllStudents
+                    )
+                }
+                item(key = "recommended_row") {
+                    DiscoverStudentRow(
+                        students = sections.recommended,
+                        keyPrefix = "recommended",
+                        pendingUserIds = pendingUserIds,
+                        onStudentClick = onStudentClick,
+                        onConnect = onConnect,
+                        onCancelRequest = onCancelRequest,
+                        onAcceptRequest = onAcceptRequest,
+                        onMessage = onMessage
+                    )
+                }
+            } else if (!hasActiveFilters && uiState is UiState.Loading) {
+                // Same keys and header as the real row, so the events below don't move when it loads.
+                item(key = "recommended_header") {
+                    DiscoverSectionHeader(
+                        title = "Recommended Profiles",
+                        onSeeAll = onOpenAllStudents
+                    )
+                }
+                item(key = "recommended_row") {
+                    DiscoverStudentRowSkeleton()
+                }
+            }
+
             if (showEventsSkeleton) {
                 item(key = "discover_events_skeleton") {
                     DiscoverEventsSkeleton()
                 }
-            } else if (headlineEvents.isNotEmpty()) {
+            } else if (showEvents && !eventRow.isEmpty) {
                 item(key = "discover_events_header") {
-                    DiscoverSectionHeader(title = "Discover Campus Events & Posts")
+                    DiscoverSectionHeader(
+                        title = "Upcoming Events",
+                        onSeeAll = onOpenEventsHub
+                    )
                 }
-
-                eventSections.trending?.let { trending ->
-                    item(key = "discover_event_trending_${trending.id}") {
-                        val isPending = trending.id in pendingEventIds
-                        val isGoing = trending.rsvpStatus == RsvpStatus.GOING
-                        TrendingEventCard(
-                            event = trending,
-                            onClick = { onEventClick(trending) }
-                        ) {
-                            // Hidden once registered, so tapping it can't cancel a registration.
-                            if (!isGoing) {
-                                EventInterestedButton(
-                                    isInterested = trending.rsvpStatus == RsvpStatus.INTERESTED,
-                                    isPending = isPending,
-                                    onClick = { onToggleInterested(trending) },
-                                    onDarkBackground = true
-                                )
-                            }
-                            EventGoingButton(
-                                isGoing = isGoing,
-                                isPending = isPending,
-                                idleLabel = "Register",
-                                onClick = { onToggleGoing(trending) },
-                                onDarkBackground = true
+                item(key = "discover_events_row") {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(end = 8.dp)
+                    ) {
+                        items(eventRow.events, key = { "discover_event_${it.id}" }) { event ->
+                            EventPostCard(
+                                event = event,
+                                isTrending = event.id == eventRow.trendingId,
+                                isPending = event.id in pendingEventIds,
+                                onClick = { onEventClick(event) },
+                                onToggleInterested = { onToggleInterested(event) },
+                                onToggleGoing = { onToggleGoing(event) },
+                                onShare = { onShareEvent(event) },
+                                onAddToCalendar = { onAddToCalendar(event) },
+                                modifier = Modifier.fillParentMaxWidth(EventPostCardWidthFraction)
                             )
                         }
                     }
                 }
-
-                items(
-                    items = eventSections.featured,
-                    key = { "discover_event_featured_${it.id}" }
-                ) { event ->
-                    DiscoverEventCard(
-                        event = event,
-                        onClick = { onEventClick(event) }
-                    ) {
-                        EventAddToCalendarButton(onClick = { onAddToCalendar(event) })
-                    }
-                }
-            }
-
-            if (showEvents && !showEventsSkeleton && eventSections.upcoming.isNotEmpty()) {
-                item(key = "discover_upcoming_header") {
-                    DiscoverSectionHeader(title = "Upcoming Event Posts")
-                }
-
-                items(
-                    items = eventSections.upcoming,
-                    key = { "discover_event_upcoming_${it.id}" }
-                ) { event ->
-                    val isPending = event.id in pendingEventIds
-                    UpcomingEventRow(
-                        event = event,
-                        onClick = { onEventClick(event) }
-                    ) {
-                        EventInterestedIconButton(
-                            isInterested = event.rsvpStatus == RsvpStatus.INTERESTED,
-                            isPending = isPending,
-                            onClick = { onToggleInterested(event) }
-                        )
-                        EventGoingButton(
-                            isGoing = event.rsvpStatus == RsvpStatus.GOING,
-                            isPending = isPending,
-                            idleLabel = "Join Event",
-                            onClick = { onToggleGoing(event) }
-                        )
-                    }
-                }
-            }
-
-            item(key = "discover_students_header") {
-                DiscoverSectionHeader(
-                    title = "Students on Campus",
-                    subtitle = "Find classmates to study, collaborate, or chat with"
-                )
             }
 
             when (uiState) {
@@ -564,96 +561,59 @@ internal fun DiscoverFeedBody(
                             }
                         }
                     } else {
-                        if (sections.departmentHighlights.isNotEmpty()) {
-                            val hasUserDept = !currentUser?.department.isNullOrBlank() &&
-                                sections.departmentHighlights.any {
-                                    it.department.equals(currentUser?.department, ignoreCase = true)
-                                }
-                            item(key = "spotlight_header") {
+                        if (!hasActiveFilters && sections.departmentStudents.isNotEmpty()) {
+                            item(key = "department_header") {
                                 DiscoverSectionHeader(
-                                    title = if (hasUserDept) "From Your Department" else "Suggested Classmates",
-                                    subtitle = "People you may know on campus"
+                                    title = "From Your Department",
+                                    onSeeAll = onOpenAllStudents
                                 )
                             }
-
-                            item(key = "spotlight_carousel") {
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    contentPadding = PaddingValues(end = 8.dp)
-                                ) {
-                                    items(
-                                        sections.departmentHighlights,
-                                        key = { "spotlight_${it.userId}" }
-                                    ) { student ->
-                                        SpotlightStudentCard(
-                                            student = student,
-                                            sharedInterestsCount = countSharedInterests(student, currentUser),
-                                            isPending = student.userId in pendingUserIds,
-                                            onClick = { onStudentClick(student) },
-                                            onConnect = { onConnect(student) },
-                                            onCancelRequest = { onCancelRequest(student) },
-                                            onAccept = { onAcceptRequest(student) },
-                                            onMessage = { onMessage(student) },
-                                            modifier = if (sections.departmentHighlights.size == 1) {
-                                                Modifier.fillParentMaxWidth()
-                                            } else {
-                                                Modifier.width(178.dp)
-                                            }
-                                        )
-                                    }
-                                }
+                            item(key = "department_row") {
+                                DiscoverStudentRow(
+                                    students = sections.departmentStudents,
+                                    keyPrefix = "department",
+                                    pendingUserIds = pendingUserIds,
+                                    onStudentClick = onStudentClick,
+                                    onConnect = onConnect,
+                                    onCancelRequest = onCancelRequest,
+                                    onAcceptRequest = onAcceptRequest,
+                                    onMessage = onMessage
+                                )
                             }
                         }
 
-                        if (sections.gridHighlights.isNotEmpty()) {
-                            item(key = "grid_header") {
+                        if (!hasActiveFilters && sections.exploreStudents.isNotEmpty()) {
+                            item(key = "explore_header") {
                                 DiscoverSectionHeader(
                                     title = "Explore Campus",
-                                    subtitle = "Students across DBU majors"
+                                    onSeeAll = onOpenAllStudents
                                 )
                             }
-
-                            val rows = sections.gridHighlights.chunked(2)
-                            items(
-                                items = rows,
-                                key = { row -> "grid_row_${row.joinToString("_") { it.userId }}" }
-                            ) { rowStudents ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    rowStudents.forEach { student ->
-                                        DiscoverGridCard(
-                                            student = student,
-                                            isPending = student.userId in pendingUserIds,
-                                            onClick = { onStudentClick(student) },
-                                            onConnect = { onConnect(student) },
-                                            onCancelRequest = { onCancelRequest(student) },
-                                            onAccept = { onAcceptRequest(student) },
-                                            onMessage = { onMessage(student) },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    if (rowStudents.size == 1) {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-                                }
+                            item(key = "explore_row") {
+                                DiscoverStudentRow(
+                                    students = sections.exploreStudents,
+                                    keyPrefix = "explore",
+                                    pendingUserIds = pendingUserIds,
+                                    onStudentClick = onStudentClick,
+                                    onConnect = onConnect,
+                                    onCancelRequest = onCancelRequest,
+                                    onAcceptRequest = onAcceptRequest,
+                                    onMessage = onMessage
+                                )
                             }
                         }
 
-                        if (sections.directoryStudents.isNotEmpty()) {
-                            item(key = "directory_header") {
-                                val hasAbove = sections.departmentHighlights.isNotEmpty() ||
-                                    sections.gridHighlights.isNotEmpty()
+                        if (sections.matchingStudents.isNotEmpty()) {
+                            item(key = "matching_header") {
                                 DiscoverSectionHeader(
-                                    title = if (hasAbove) "More Students on Campus" else "DBU Students (${sections.directoryStudents.size})",
-                                    subtitle = if (hasAbove) "Connect to study, collaborate, or chat" else "Tap any card for full profile"
+                                    title = "Matching Students (${sections.matchingStudents.size})",
+                                    subtitle = "Tap a student to see their profile"
                                 )
                             }
 
                             items(
-                                items = sections.directoryStudents,
-                                key = { "directory_${it.userId}" }
+                                items = sections.matchingStudents,
+                                key = { "matching_${it.userId}" }
                             ) { student ->
                                 DiscoverDirectoryCard(
                                     student = student,
@@ -762,208 +722,45 @@ private fun DiscoverNavChip(
 @Composable
 private fun DiscoverSectionHeader(
     title: String,
-    subtitle: String? = null
+    subtitle: String? = null,
+    onSeeAll: (() -> Unit)? = null
 ) {
-    Column(modifier = Modifier.padding(top = 4.dp)) {
-        Text(
-            text = title,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary
-        )
-        if (!subtitle.isNullOrBlank()) {
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                color = TextSecondary
-            )
-        }
-    }
-}
-
-@Composable
-private fun SpotlightStudentCard(
-    student: ProfileCard,
-    sharedInterestsCount: Int,
-    isPending: Boolean,
-    onClick: () -> Unit,
-    onConnect: () -> Unit,
-    onCancelRequest: () -> Unit,
-    onAccept: () -> Unit,
-    onMessage: () -> Unit,
-    modifier: Modifier = Modifier.width(178.dp)
-) {
-    val accentGreen = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
-
-    DbuCard(
-        onClick = onClick,
-        modifier = modifier,
-        contentPadding = PaddingValues(0.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(114.dp)
-        ) {
-            AsyncImage(
-                model = student.photoUrl,
-                contentDescription = "${student.name}'s photo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f))
-                        )
-                    )
-            )
-            if (student.year > 0) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color.Black.copy(alpha = 0.6f),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = "Yr ${student.year}",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    color = TextSecondary
+                )
             }
         }
-
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = formatStudentTitle(student.name, student.age),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = student.department.ifBlank { "DBU Student" },
-                fontSize = 12.sp,
-                color = TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = when {
-                    sharedInterestsCount > 0 -> "$sharedInterestsCount shared interests"
-                    student.intent.isNotBlank() -> student.intent
-                    else -> "DBU Student"
-                },
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (sharedInterestsCount > 0) accentGreen else TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            CompactConnectionButton(
-                status = student.connectionStatus,
-                isPending = isPending,
-                onConnect = onConnect,
-                onCancelRequest = onCancelRequest,
-                onAccept = onAccept,
-                onMessage = onMessage,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-@Composable
-private fun DiscoverGridCard(
-    student: ProfileCard,
-    isPending: Boolean,
-    onClick: () -> Unit,
-    onConnect: () -> Unit,
-    onCancelRequest: () -> Unit,
-    onAccept: () -> Unit,
-    onMessage: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    DbuCard(
-        onClick = onClick,
-        modifier = modifier,
-        contentPadding = PaddingValues(0.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(132.dp)
-        ) {
-            AsyncImage(
-                model = student.photoUrl,
-                contentDescription = "${student.name}'s photo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            )
-            if (student.intent.isNotBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = PrimaryGreen.copy(alpha = 0.88f),
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = student.intent,
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
+        if (onSeeAll != null) {
+            TextButton(onClick = onSeeAll) {
+                Text(
+                    text = "See All",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
+                )
             }
         }
-
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = formatStudentTitle(student.name, student.age),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = formatDiscoverAcademicInfo(student.department, student.year, shortYear = true),
-                fontSize = 12.sp,
-                color = TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            CompactConnectionButton(
-                status = student.connectionStatus,
-                isPending = isPending,
-                onConnect = onConnect,
-                onCancelRequest = onCancelRequest,
-                onAccept = onAccept,
-                onMessage = onMessage,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
     }
 }
 
 @Composable
-private fun DiscoverDirectoryCard(
+internal fun DiscoverDirectoryCard(
     student: ProfileCard,
     sharedInterestsCount: Int,
     isPending: Boolean,
@@ -983,14 +780,10 @@ private fun DiscoverDirectoryCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            AsyncImage(
-                model = student.photoUrl,
-                contentDescription = "${student.name}'s photo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(SurfaceMuted)
+            StudentPhoto(
+                name = student.name,
+                photoUrl = student.photoUrl,
+                size = 56.dp
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -1150,7 +943,7 @@ private fun DiscoverDirectoryCard(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                             modifier = Modifier.height(36.dp)
                         ) {
-                            Text("Accept", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Accept", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LocalContentColor.current)
                             if (isPending) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 CircularProgressIndicator(
@@ -1179,7 +972,7 @@ private fun DiscoverDirectoryCard(
 }
 
 @Composable
-private fun CompactConnectionButton(
+internal fun CompactConnectionButton(
     status: ConnectionStatus,
     isPending: Boolean,
     onConnect: () -> Unit,
@@ -1220,7 +1013,7 @@ private fun CompactConnectionButton(
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Connect", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Connect", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LocalContentColor.current)
                 }
             }
         }
@@ -1273,7 +1066,7 @@ private fun CompactConnectionButton(
                         color = Color.White
                     )
                 } else {
-                    Text("Accept", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Accept", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LocalContentColor.current)
                 }
             }
         }
@@ -1304,7 +1097,7 @@ private fun CompactConnectionButton(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun StudentProfileSheet(
+internal fun StudentProfileSheet(
     student: ProfileCard,
     sharedInterestsCount: Int,
     isPending: Boolean,
@@ -1538,7 +1331,7 @@ private fun StudentProfileSheet(
 }
 
 @Composable
-private fun ConnectionFeedbackSnackbarEffect(
+internal fun ConnectionFeedbackSnackbarEffect(
     feedback: ConnectionFeedback?,
     snackbarHostState: SnackbarHostState,
     onClear: () -> Unit,
@@ -1697,7 +1490,7 @@ private val previewDiscoverStudents = listOf(
 private fun formatStudentTitle(name: String, age: Int): String =
     if (age > 0) "$name, $age" else name
 
-private fun formatDiscoverAcademicInfo(
+internal fun formatDiscoverAcademicInfo(
     department: String,
     year: Int,
     shortYear: Boolean

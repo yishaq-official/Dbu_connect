@@ -456,6 +456,7 @@ class SupabaseApiService @Inject constructor(
     }
 
     override suspend fun markMessagesAsRead(chatId: String, currentUserId: String): Result<Unit> = runCatching {
+        if (isDemoSession(dataStore.userId.first())) return@runCatching mockApiService.markMessagesAsRead(chatId, currentUserId).getOrThrow()
         if (!chatId.startsWith("match_")) {
             val rpcResult = runCatching {
                 api.markMessagesAsRead(MarkMessagesReadRequest(chatId, currentUserId))

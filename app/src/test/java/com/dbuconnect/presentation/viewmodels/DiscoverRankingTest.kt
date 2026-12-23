@@ -119,7 +119,7 @@ class DiscoverRankingTest {
     }
 
     @Test
-    fun `buildDiscoverSections splits into non-overlapping hybrid sections and collapses when filtered`() {
+    fun `buildDiscoverSections splits the rest into department and explore rows and collapses when filtered`() {
         val me = currentUser()
         val students = (1..9).map { index ->
             student(
@@ -127,17 +127,19 @@ class DiscoverRankingTest {
                 name = "Student $index",
                 department = if (index <= 3) "Computer Science" else "Engineering",
                 year = if (index % 2 == 0) 3 else 2,
-                interests = if (index <= 4) listOf("Technology") else listOf("Sports")
+                interests = if (index <= 4) listOf("Technology") else listOf("Sports"),
+                status = ConnectionStatus.CONNECTED
             )
         }
 
-        val hybrid = buildDiscoverSections(students, me)
-        assertEquals(3, hybrid.departmentHighlights.size)
-        assertEquals(4, hybrid.gridHighlights.size)
-        assertEquals(2, hybrid.directoryStudents.size)
+        val rows = buildDiscoverSections(students, me)
+        assertTrue(rows.recommended.isEmpty())
+        assertEquals(listOf("u1", "u2", "u3").sorted(), rows.departmentStudents.map { it.userId }.sorted())
+        assertEquals(6, rows.exploreStudents.size)
+        assertTrue(rows.exploreStudents.none { it.department == "Computer Science" })
+        assertTrue(rows.matchingStudents.isEmpty())
 
-        val allIds = (hybrid.departmentHighlights + hybrid.gridHighlights + hybrid.directoryStudents)
-            .map { it.userId }
+        val allIds = (rows.departmentStudents + rows.exploreStudents).map { it.userId }
         assertEquals(9, allIds.toSet().size)
 
         val searched = buildDiscoverSections(
@@ -146,26 +148,142 @@ class DiscoverRankingTest {
             searchQuery = "Student",
             filterSettings = FilterSettings()
         )
-        assertTrue(searched.departmentHighlights.isEmpty())
-        assertTrue(searched.gridHighlights.isEmpty())
-        assertEquals(9, searched.directoryStudents.size)
+        assertTrue(searched.departmentStudents.isEmpty())
+        assertTrue(searched.exploreStudents.isEmpty())
+        assertEquals(9, searched.matchingStudents.size)
     }
 
     @Test
-    fun `buildDiscoverSections preserves hybrid cards and grid for small cohorts`() {
+    fun `recommended puts same department first, then shared interests, and leaves out friends`() {
         val me = currentUser()
-        val twoStudents = listOf(
-            student("u1", "Abel", department = "Computer Science"),
-            student("u2", "Hanna", department = "Law (LLB)")
+        val students = listOf(
+            student("u1", "Other", department = "Economics", year = 2),
+            student("u2", "Interests", department = "Economics", year = 2, interests = listOf("Coffee")),
+            student("u3", "SameDept", department = "Computer Science", year = 2),
+            student("u4", "Friend", department = "Computer Science", year = 3, status = ConnectionStatus.CONNECTED)
         )
-        val twoSections = buildDiscoverSections(twoStudents, me)
-        assertEquals(2, twoSections.gridHighlights.size)
-        assertTrue(twoSections.directoryStudents.isEmpty())
 
-        val fiveStudents = (1..5).map { idx -> student("u$idx", "Student $idx") }
-        val fiveSections = buildDiscoverSections(fiveStudents, me)
-        assertEquals(2, fiveSections.departmentHighlights.size)
-        assertEquals(2, fiveSections.gridHighlights.size)
-        assertEquals(1, fiveSections.directoryStudents.size)
+        val sections = buildDiscoverSections(students, me)
+
+        assertEquals(listOf("u3", "u2", "u1"), sections.recommended.map { it.userId })
+    }
+
+    @Test
+    fun `recommended shows at most 10 students and keeps the best ranked`() {
+        val me = currentUser()
+        val students = (1..14).map { index ->
+            student(
+                userId = "u$index",
+                name = "Student %02d".format(index),
+                department = if (index <= 4) "Computer Science" else "Economics"
+            )
+        }
+
+        val recommended = buildDiscoverSections(students, me).recommended
+
+        assertEquals(DISCOVER_ROW_LIMIT, recommended.size)
+        assertEquals(listOf("u1", "u2", "u3", "u4"), recommended.take(4).map { it.userId })
+        assertEquals(recommended.size, recommended.map { it.userId }.toSet().size)
+    }
+
+    @Test
+    fun `recommended is empty while searching or filtering`() {
+        val me = currentUser()
+        val students = listOf(student("u1", "Abel"), student("u2", "Hanna"))
+
+        assertTrue(buildDiscoverSections(students, me, searchQuery = "Abel").recommended.isEmpty())
+        assertTrue(
+            buildDiscoverSections(students, me, quickFilter = DiscoverQuickFilter.STUDY_BUDDIES)
+                .recommended.isEmpty()
+        )
+    }
+
+    @Test
+    fun `no student appears in more than one section`() {
+        val me = currentUser()
+        val students = (1..20).map { index ->
+            student(
+                userId = "u$index",
+                name = "Student %02d".format(index),
+                department = if (index % 3 == 0) "Computer Science" else "Economics",
+                status = if (index % 4 == 0) ConnectionStatus.CONNECTED else ConnectionStatus.NONE
+            )
+        }
+
+        val sections = buildDiscoverSections(students, me)
+        val shown = sections.recommended + sections.departmentStudents + sections.exploreStudents
+
+        assertEquals(20, shown.size)
+        assertEquals(20, shown.map { it.userId }.toSet().size)
+        assertTrue(sections.departmentStudents.all { it.department == "Computer Science" })
+        assertTrue(sections.exploreStudents.none { it.department == "Computer Science" })
+    }
+
+    @Test
+    fun `recommendedStudents respects the limit`() {
+        val ranked = (1..5).map { student("u$it", "Student $it") }
+
+        assertEquals(listOf("u1", "u2"), recommendedStudents(ranked, limit = 2).map { it.userId })
+        assertTrue(recommendedStudents(ranked, limit = 0).isEmpty())
+    }
+
+    @Test
+    fun `department and explore rows show at most 10 students each`() {
+        val me = currentUser()
+        val students = (1..30).map { index ->
+            student(
+                userId = "u$index",
+                name = "Student %02d".format(index),
+                department = if (index <= 15) "Computer Science" else "Economics",
+                status = ConnectionStatus.CONNECTED
+            )
+        }
+
+        val sections = buildDiscoverSections(students, me)
+
+        assertEquals(DISCOVER_ROW_LIMIT, sections.departmentStudents.size)
+        assertEquals(DISCOVER_ROW_LIMIT, sections.exploreStudents.size)
+        assertEquals(30, sections.allMatchingStudents.size)
+    }
+
+    @Test
+    fun `searching or filtering shows only the matching list and clearing brings the rows back`() {
+        val me = currentUser()
+        val students = listOf(
+            student("u1", "Abel", department = "Computer Science"),
+            student("u2", "Hanna", department = "Economics", intent = "Study Buddies"),
+            student("u3", "Liya", department = "Computer Science", status = ConnectionStatus.CONNECTED),
+            student("u4", "Mekdes", department = "Law", status = ConnectionStatus.CONNECTED)
+        )
+
+        val searched = buildDiscoverSections(students, me, searchQuery = "Hanna")
+        assertEquals(listOf("u2"), searched.matchingStudents.map { it.userId })
+        assertTrue(searched.recommended.isEmpty())
+        assertTrue(searched.departmentStudents.isEmpty())
+        assertTrue(searched.exploreStudents.isEmpty())
+
+        val filtered = buildDiscoverSections(students, me, quickFilter = DiscoverQuickFilter.FRIENDS)
+        assertEquals(listOf("u3", "u4"), filtered.matchingStudents.map { it.userId })
+        assertTrue(filtered.recommended.isEmpty())
+
+        val cleared = buildDiscoverSections(students, me, searchQuery = "  ", quickFilter = DiscoverQuickFilter.ALL)
+        assertTrue(cleared.matchingStudents.isEmpty())
+        assertEquals(listOf("u1", "u2"), cleared.recommended.map { it.userId })
+        assertEquals(listOf("u3"), cleared.departmentStudents.map { it.userId })
+        assertEquals(listOf("u4"), cleared.exploreStudents.map { it.userId })
+    }
+
+    @Test
+    fun `without a department everyone goes to Explore Campus`() {
+        val me = currentUser(department = "")
+        val students = listOf(
+            student("u1", "Abel", department = "Computer Science", status = ConnectionStatus.CONNECTED),
+            student("u2", "Hanna", department = "Law (LLB)", status = ConnectionStatus.CONNECTED)
+        )
+
+        val sections = buildDiscoverSections(students, me)
+
+        assertTrue(sections.departmentStudents.isEmpty())
+        assertEquals(listOf("u1", "u2"), sections.exploreStudents.map { it.userId })
     }
 }

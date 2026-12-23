@@ -91,6 +91,15 @@ class FriendsViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    internal val connections: StateFlow<List<ConnectionEntry>> = combine(
+        repository.observeAllMatches(),
+        repository.observeDiscoverCards(),
+        repository.observeCurrentUser(),
+        _searchQuery
+    ) { matches, cards, currentUser, query ->
+        buildConnections(matches, cards, currentUser?.id, query)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val allPendingRequests: StateFlow<List<FriendRequest>> = repository.observeFriendRequests()
         .map { list -> list.filter { it.status == FriendRequestStatus.PENDING } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

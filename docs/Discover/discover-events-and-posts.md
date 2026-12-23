@@ -1,42 +1,26 @@
 # Discover: Campus Events & Posts
 
-Discover now opens with campus events above the student sections. This page explains what
-each section shows, where the data comes from, how event posting works, and the Supabase
-setup it needs.
+Discover shows campus events in one **Upcoming Events** row. This page explains where the
+event data comes from, how the buttons and event posting work, and the Supabase setup it
+needs. The full Discover layout (the student rows, the event post card, All Students) is
+described in [discover-layout.md](discover-layout.md).
 
-## What the screen shows
+## Upcoming Events
 
-From top to bottom:
-
-1. **Search bar and chips.** The student quick filters (All, My Department, Same Year,
-   Study Buddies, Friends) are followed by two shortcut chips. **Study Groups** opens the
-   Study Groups screen. **Events Hub** switches to the Events tab. The bottom navigation is
-   unchanged.
-2. **Discover Campus Events & Posts.**
-   - **Trending Event:** the upcoming or ongoing event with the most GOING attendees. Ties go to
-     the sooner event. It shows the poster, organizer, time, location, "Joined by N students"
-     with up to 3 attendee photos, and **Interested** / **Register** buttons. Interested is
-     hidden once the student is registered, so a tap can't cancel the registration by mistake.
-   - **Featured events:** the next 2 events after the trending one, as compact cards with an
-     **Add to Calendar** button.
-3. **Upcoming Event Posts:** up to 5 of the remaining events, soonest first, each with a
-   star (Interested) and **Join Event**.
-4. **Students on Campus:** the existing student sections (From Your Department, Explore
-   Campus, More Students on Campus), the profile sheet, and Connect. None of these changed.
-
-Rules worth knowing:
-
-- Past events never appear. Sections with no events are hidden.
+- One horizontal row of event post cards, after Recommended Profiles. The trending event
+  (the most GOING attendees, ties go to the sooner one) comes first with its badge, then
+  the rest soonest first. At most 10 cards. **See All** opens the Events tab.
+- Past events never appear. The row is hidden when there are no events.
 - While a search is typed or any student filter other than All is active (a quick filter
-  or the Filters screen), both events sections are hidden. Search and filters only apply to
-  students. They come back when the search is cleared and the filter is All.
-- A skeleton holds the events' space until the first event load finishes, so the list
+  or the Filters screen), the row is hidden. It comes back when the search is cleared and
+  the filter is All.
+- A skeleton holds the row's space until the first event load finishes, so the list
   doesn't jump on a cold start.
-- Tapping any event card or row opens Event Details. Back returns to Discover.
+- Tapping a card opens Event Details. Back returns to Discover.
 
-Sections are built by `buildDiscoverEventSections` in
-`presentation/viewmodels/DiscoverEvents.kt` and loaded by `DiscoverViewModel`.
-The cards live in `presentation/screens/discover/DiscoverEventCards.kt`.
+The row is built by `buildDiscoverEventRow` in `presentation/viewmodels/DiscoverEvents.kt`
+and loaded by `DiscoverViewModel`. The card is `EventPostCard` in
+`presentation/screens/discover/DiscoverEventPostCard.kt`.
 
 ## Buttons
 
@@ -45,9 +29,10 @@ status and counts therefore match on both screens.
 
 | Button | Change | Feedback |
 | :--- | :--- | :--- |
-| Interested / star | INTERESTED ↔ NONE | Snackbar; the interested count updates |
-| Register / Join Event | GOING ↔ NONE | Snackbar; "Joined by N" updates |
-| Add to Calendar | Opens the device calendar with the title, time, location and description filled in. No permission needed. | "No calendar app found…" if there isn't one |
+| Heart (Interested) | INTERESTED ↔ NONE | Snackbar; the interested count updates. Disabled while going. |
+| I'm Going | GOING ↔ NONE | Snackbar; the button shows you're going, and the attendee count on Events updates |
+| Share | Opens the Android share sheet with the title, date and time, and place | "No app found to share this event." if there isn't one |
+| Add to Calendar (three-dot menu) | Opens the device calendar with the title, time, location and description filled in. No permission needed. | "No calendar app found…" if there isn't one |
 
 Updates are optimistic. On failure the event goes back to its previous state and the
 snackbar offers **Retry**. A spinner shows while a change is in flight.
@@ -100,11 +85,12 @@ Run these in the Supabase SQL Editor, in order, after 001–010:
 
 ## Checking it
 
-- Unit tests: `DiscoverEventSectionsTest`, `EventSortingTest`, `EventDtoMappingTest`,
-  `EventCalendarDetailsTest`, `CreateEventViewModelTest`.
+- Unit tests: `DiscoverEventRowTest`, `DiscoverEventHelpersTest`, `EventShareTextTest`,
+  `EventSortingTest`, `EventDtoMappingTest`, `EventCalendarDetailsTest`,
+  `CreateEventViewModelTest`.
 - In the app with a demo admin (`admin@dbu.edu.et`):
-  - The trending card shows the event with the most attendees.
-  - Interested, Register and Join change the counts, and the Events tab shows the same status.
+  - The first card is the event with the most attendees, with the Trending badge.
+  - The heart and I'm Going change the counts, and the Events tab shows the same status.
   - Typing a search hides the events, and clearing it brings them back.
   - Post an event without a poster: the placeholder and "Organized by Campus Admin" show on
     Discover and Events.

@@ -38,10 +38,14 @@ enum class DiscoverQuickFilter(val label: String) {
     FRIENDS("Friends")
 }
 
+/** Most cards in one horizontal Discover row; See All shows the rest. */
+internal const val DISCOVER_ROW_LIMIT = 10
+
 data class DiscoverSections(
-    val departmentHighlights: List<ProfileCard> = emptyList(),
-    val gridHighlights: List<ProfileCard> = emptyList(),
-    val directoryStudents: List<ProfileCard> = emptyList(),
+    val recommended: List<ProfileCard> = emptyList(),
+    val departmentStudents: List<ProfileCard> = emptyList(),
+    val exploreStudents: List<ProfileCard> = emptyList(),
+    val matchingStudents: List<ProfileCard> = emptyList(),
     val allMatchingStudents: List<ProfileCard> = emptyList()
 )
 
@@ -136,6 +140,19 @@ internal fun filterAndRankStudents(
         )
 }
 
+/**
+ * Recommended Profiles: the best-ranked students the user isn't connected with yet, at most
+ * [limit]. [ranked] is already sorted by [filterAndRankStudents] (incoming requests, then same
+ * department, same year and shared interests).
+ */
+internal fun recommendedStudents(
+    ranked: List<ProfileCard>,
+    limit: Int = DISCOVER_ROW_LIMIT
+): List<ProfileCard> = ranked
+    .filter { it.connectionStatus != ConnectionStatus.CONNECTED }
+    .distinctBy { it.userId }
+    .take(limit.coerceAtLeast(0))
+
 internal fun buildDiscoverSections(
     students: List<ProfileCard>,
     currentUser: User?,
@@ -163,52 +180,27 @@ internal fun buildDiscoverSections(
 
     if (isFilteredMode) {
         return DiscoverSections(
-            directoryStudents = ranked,
+            matchingStudents = ranked,
             allMatchingStudents = ranked
         )
     }
 
-    if (ranked.size == 1) {
-        return DiscoverSections(
-            departmentHighlights = ranked,
-            allMatchingStudents = ranked
-        )
-    }
-
-    if (ranked.size == 2) {
-        return DiscoverSections(
-            gridHighlights = ranked,
-            allMatchingStudents = ranked
-        )
-    }
+    val recommended = recommendedStudents(ranked)
+    val recommendedIds = recommended.map { it.userId }.toSet()
+    // Each student is shown in one row only: the rows below skip Recommended.
+    val rest = ranked.filterNot { it.userId in recommendedIds }
 
     val userDept = currentUser?.department?.trim().orEmpty()
-    val deptMatches = if (userDept.isNotBlank()) {
-        ranked.filter { it.department.equals(userDept, ignoreCase = true) }
+    val (sameDepartment, otherDepartments) = if (userDept.isNotBlank()) {
+        rest.partition { it.department.trim().equals(userDept, ignoreCase = true) }
     } else {
-        emptyList()
+        emptyList<ProfileCard>() to rest
     }
 
-    val spotlightPool = (deptMatches + ranked.filter { countSharedInterests(it, currentUser) > 0 } + ranked)
-        .distinctBy { it.userId }
-    val spotlightCount = if (ranked.size >= 8) 3 else 2
-    val spotlight = spotlightPool.take(spotlightCount)
-    val spotlightIds = spotlight.map { it.userId }.toSet()
-
-    val afterSpotlight = ranked.filterNot { it.userId in spotlightIds }
-    val gridCount = when {
-        afterSpotlight.size >= 6 -> 4
-        afterSpotlight.size >= 2 -> 2
-        else -> 0
-    }
-    val grid = afterSpotlight.take(gridCount)
-    val gridIds = grid.map { it.userId }.toSet()
-
-    val directory = afterSpotlight.filterNot { it.userId in gridIds }
     return DiscoverSections(
-        departmentHighlights = spotlight,
-        gridHighlights = grid,
-        directoryStudents = directory,
+        recommended = recommended,
+        departmentStudents = sameDepartment.take(DISCOVER_ROW_LIMIT),
+        exploreStudents = otherDepartments.take(DISCOVER_ROW_LIMIT),
         allMatchingStudents = ranked
     )
 }
@@ -314,12 +306,13 @@ class DiscoverViewModel @Inject constructor(
     /** Snackbar message for the last Interested / Register / Join action. */
     val eventFeedback: StateFlow<RsvpFeedback?> = _eventFeedback.asStateFlow()
 
-    val eventSections: StateFlow<DiscoverEventSections> = combine(
+    /** The single Upcoming Events row: the trending event first, then the rest soonest first. */
+    val eventRow: StateFlow<DiscoverEventRow> = combine(
         cachedEvents,
         eventsRefreshTick
     ) { events, _ ->
-        buildDiscoverEventSections(events)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DiscoverEventSections())
+        buildDiscoverEventRow(events)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DiscoverEventRow())
 
     val friendsByUserId: StateFlow<Map<String, Match>> = repository.observeAllMatches()
         .map { matches ->

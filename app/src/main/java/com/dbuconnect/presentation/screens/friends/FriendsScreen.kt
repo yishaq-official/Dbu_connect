@@ -37,6 +37,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -102,7 +103,10 @@ import com.dbuconnect.presentation.theme.TextPrimary
 import com.dbuconnect.presentation.theme.TextSecondary
 import com.dbuconnect.presentation.theme.TextTertiary
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
+import com.dbuconnect.presentation.screens.discover.StudentProfileSheet
+import com.dbuconnect.presentation.viewmodels.ConnectionEntry
 import com.dbuconnect.presentation.viewmodels.FriendsViewModel
+import com.dbuconnect.presentation.viewmodels.toProfileCard
 import com.dbuconnect.presentation.viewmodels.NotificationsViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -127,7 +131,7 @@ fun FriendsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val newFriends by viewModel.newFriends.collectAsState()
-    val chats by viewModel.chats.collectAsState()
+    val connections by viewModel.connections.collectAsState()
     val incomingRequests by viewModel.incomingRequests.collectAsState()
     val sentRequests by viewModel.sentRequests.collectAsState()
     val pendingIncomingCount by viewModel.pendingIncomingCount.collectAsState()
@@ -195,7 +199,8 @@ fun FriendsScreen(
                                             text = label,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                             fontSize = 13.sp,
-                                            maxLines = 1
+                                            maxLines = 1,
+                                            color = LocalContentColor.current
                                         )
                                     }
                                 }
@@ -220,7 +225,7 @@ fun FriendsScreen(
                     FriendsConnectionsBody(
                         uiState = uiState,
                         newFriends = newFriends,
-                        chats = chats,
+                        connections = connections,
                         searchQuery = searchQuery,
                         pendingIncomingCount = pendingIncomingCount,
                         onSearchQueryChange = viewModel::updateSearchQuery,
@@ -259,7 +264,7 @@ fun FriendsScreen(
 private fun FriendsConnectionsBody(
     uiState: UiState<Unit>,
     newFriends: List<Match>,
-    chats: List<Match>,
+    connections: List<ConnectionEntry>,
     searchQuery: String,
     pendingIncomingCount: Int,
     onSearchQueryChange: (String) -> Unit,
@@ -269,6 +274,25 @@ private fun FriendsConnectionsBody(
     modifier: Modifier = Modifier
 ) {
     val shimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
+    var profileConnection by remember { mutableStateOf<ConnectionEntry?>(null) }
+
+    profileConnection?.let { connection ->
+        StudentProfileSheet(
+            student = connection.toProfileCard(),
+            sharedInterestsCount = 0,
+            isPending = false,
+            onDismiss = { profileConnection = null },
+            onSendRequest = {},
+            onCancelRequest = {},
+            onAcceptRequest = {},
+            onDeclineRequest = {},
+            onMessage = {
+                profileConnection = null
+                onChatClick(connection.chatId)
+            },
+            onHideStudent = {}
+        )
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -281,7 +305,7 @@ private fun FriendsConnectionsBody(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                placeholder = { Text("Search friends or messages...", color = TextTertiary) },
+                placeholder = { Text("Search friends...", color = TextTertiary) },
                 leadingIcon = {
                     Icon(Icons.Outlined.Search, contentDescription = null, tint = TextSecondary)
                 },
@@ -345,13 +369,13 @@ private fun FriendsConnectionsBody(
         }
 
         when {
-            uiState is UiState.Loading && newFriends.isEmpty() && chats.isEmpty() -> {
+            uiState is UiState.Loading && newFriends.isEmpty() && connections.isEmpty() -> {
                 items(count = 4, key = { "friend_skeleton_$it" }) {
                     MatchRowSkeleton(brush = shimmerBrush ?: rememberShimmerBrush())
                 }
             }
 
-            newFriends.isEmpty() && chats.isEmpty() -> {
+            newFriends.isEmpty() && connections.isEmpty() -> {
                 item(key = "friends_empty") {
                     EmptyStateView(
                         icon = Icons.Outlined.PeopleOutline,
@@ -395,21 +419,22 @@ private fun FriendsConnectionsBody(
                     }
                 }
 
-                if (chats.isNotEmpty()) {
-                    item(key = "messages_header") {
+                if (connections.isNotEmpty()) {
+                    item(key = "connections_header") {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Messages",
+                            text = "All Friends (${connections.size})",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                         )
                     }
-                    items(chats, key = { "chat_${it.id}" }) { chat ->
-                        FriendChatRow(
-                            friend = chat,
-                            onClick = { onChatClick(chat.id) }
+                    items(connections, key = { "connection_${it.userId}" }) { connection ->
+                        ConnectionRow(
+                            connection = connection,
+                            onClick = { profileConnection = connection },
+                            onMessage = { onChatClick(connection.chatId) }
                         )
                     }
                 }
@@ -550,7 +575,7 @@ private fun NewFriendAvatarItem(
 }
 
 @Composable
-private fun FriendChatRow(
+internal fun FriendChatRow(
     friend: Match,
     onClick: () -> Unit
 ) {
@@ -735,7 +760,7 @@ internal fun IncomingFriendRequestCard(
                         color = Color.White
                     )
                 } else {
-                    Text("Accept", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Accept", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LocalContentColor.current)
                 }
             }
         }

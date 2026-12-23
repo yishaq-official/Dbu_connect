@@ -11,44 +11,30 @@ import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 
-/** Number of smaller event cards shown under the Trending Event card. */
-internal const val DISCOVER_FEATURED_EVENT_COUNT = 2
-
-/** Most rows in the "Upcoming Event Posts" list; the full list lives on the Events tab. */
-internal const val DISCOVER_UPCOMING_EVENT_LIMIT = 5
-
 /**
- * Campus events for the Discover screen.
- *
- * [trending] is the large card, [featured] are the smaller cards under it,
- * and [upcoming] is the compact "Upcoming Event Posts" list. No event appears twice.
+ * The single "Upcoming Events" row on Discover. [trendingId] marks the event that shows the
+ * Trending badge; it is always the first event when set.
  */
-data class DiscoverEventSections(
-    val trending: Event? = null,
-    val featured: List<Event> = emptyList(),
-    val upcoming: List<Event> = emptyList()
+data class DiscoverEventRow(
+    val events: List<Event> = emptyList(),
+    val trendingId: String? = null
 ) {
-    val isEmpty: Boolean
-        get() = trending == null && featured.isEmpty() && upcoming.isEmpty()
+    val isEmpty: Boolean get() = events.isEmpty()
 }
 
 /**
- * Splits [events] into Discover sections. Past events are left out; ongoing ones stay.
- *
- * - Trending: the event with the most attendees. Ties go to the one that starts sooner.
- *   When no event has any attendees there is no trending event, so the badge is never
- *   shown for an event nobody has joined.
- * - Featured: the next [featuredCount] events, soonest first.
- * - Upcoming: the next [upcomingLimit] remaining events, soonest first.
+ * Builds the Upcoming Events row: the trending event first (the most attendees, ties going to
+ * the sooner one; none when nobody has joined any event), then the rest soonest first.
+ * Past events are left out, ongoing ones stay, and the row holds at most [limit] events.
  */
-internal fun buildDiscoverEventSections(
+internal fun buildDiscoverEventRow(
     events: List<Event>,
     nowMillis: Long = System.currentTimeMillis(),
-    featuredCount: Int = DISCOVER_FEATURED_EVENT_COUNT,
-    upcomingLimit: Int = DISCOVER_UPCOMING_EVENT_LIMIT
-): DiscoverEventSections {
-    val active = partitionAndSortEvents(events, nowMillis).upcoming
-    if (active.isEmpty()) return DiscoverEventSections()
+    limit: Int = DISCOVER_ROW_LIMIT
+): DiscoverEventRow {
+    val max = limit.coerceAtLeast(0)
+    val active = partitionAndSortEvents(events, nowMillis).upcoming.distinctBy { it.id }
+    if (active.isEmpty() || max == 0) return DiscoverEventRow()
 
     val trending = active
         .filter { it.attendeeCount > 0 }
@@ -59,15 +45,8 @@ internal fun buildDiscoverEventSections(
         )
         .firstOrNull()
 
-    val remaining = active.filterNot { it.id == trending?.id }
-    val featured = remaining.take(featuredCount.coerceAtLeast(0))
-    val upcoming = remaining.drop(featured.size).take(upcomingLimit.coerceAtLeast(0))
-
-    return DiscoverEventSections(
-        trending = trending,
-        featured = featured,
-        upcoming = upcoming
-    )
+    val ordered = listOfNotNull(trending) + active.filterNot { it.id == trending?.id }
+    return DiscoverEventRow(events = ordered.take(max), trendingId = trending?.id)
 }
 
 /**
@@ -126,44 +105,9 @@ internal fun formatDiscoverEventTime(
     return "$dayLabel, $timeRange"
 }
 
-/**
- * The info line under an event title: "Organized by X • <time> • <location>".
- * Blank parts are skipped, so events without an organizer never show an empty "Organized by".
- */
-internal fun discoverEventInfoLine(
-    organizerName: String,
-    timeLabel: String,
-    location: String
-): String = listOfNotNull(
-    discoverOrganizerLabel(organizerName).takeIf { it.isNotEmpty() },
-    timeLabel.trim().takeIf { it.isNotEmpty() },
-    location.trim().takeIf { it.isNotEmpty() }
-).joinToString(" • ")
-
-/**
- * The line under a title in the "Upcoming Event Posts" list: "<first tag> • <time> • <location>",
- * for example "Study • Today, 4:00 PM • Library Hall". Blank parts are skipped.
- */
-internal fun discoverUpcomingInfoLine(
-    tags: List<String>,
-    timeLabel: String,
-    location: String
-): String = listOfNotNull(
-    tags.firstOrNull { it.isNotBlank() }?.trim(),
-    timeLabel.trim().takeIf { it.isNotEmpty() },
-    location.trim().takeIf { it.isNotEmpty() }
-).joinToString(" • ")
-
 /** "Organized by X", or empty when the event has no organizer. */
 internal fun discoverOrganizerLabel(organizerName: String): String =
     organizerName.trim().takeIf { it.isNotEmpty() }?.let { "Organized by $it" }.orEmpty()
-
-/** "Joined by 1 student" / "Joined by 142 students"; empty when nobody has joined yet. */
-internal fun discoverJoinedLabel(attendeeCount: Int): String = when {
-    attendeeCount <= 0 -> ""
-    attendeeCount == 1 -> "Joined by 1 student"
-    else -> "Joined by $attendeeCount students"
-}
 
 /** The two RSVP buttons on Discover event cards. */
 enum class DiscoverEventAction { INTERESTED, GOING }

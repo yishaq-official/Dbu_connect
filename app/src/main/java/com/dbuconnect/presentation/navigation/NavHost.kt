@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -20,14 +21,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.dbuconnect.presentation.components.FloatingBarItem
+import com.dbuconnect.presentation.components.FloatingBottomBar
 import com.dbuconnect.presentation.screens.auth.LoginScreen
 import com.dbuconnect.presentation.screens.auth.SignUpScreen
 import com.dbuconnect.presentation.screens.chat.ChatScreen
 import com.dbuconnect.presentation.screens.discover.DiscoverScreen
+import com.dbuconnect.presentation.screens.discover.AllStudentsScreen
 import com.dbuconnect.presentation.screens.discover.FiltersScreen
 import com.dbuconnect.presentation.screens.campus.CampusHubScreen
 import com.dbuconnect.presentation.screens.events.EventDetailScreen
 import com.dbuconnect.presentation.screens.friends.FriendsScreen
+import com.dbuconnect.presentation.screens.messages.MessagesScreen
 import com.dbuconnect.presentation.screens.studygroups.CreateStudyGroupScreen
 import com.dbuconnect.presentation.screens.studygroups.StudyGroupsScreen
 import com.dbuconnect.presentation.viewmodels.EventsViewModel
@@ -42,6 +47,7 @@ import com.dbuconnect.presentation.screens.notifications.NotificationsScreen
 import com.dbuconnect.data.models.NotificationType
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
+import com.dbuconnect.presentation.viewmodels.MessagesViewModel
 import com.dbuconnect.presentation.viewmodels.StartupViewModel
 
 @Composable
@@ -87,61 +93,62 @@ fun DBUConnectNavHost(
     val showBottomBar = currentDestination?.route in listOf(
         Screen.Discover.route,
         Screen.Friends.route,
+        Screen.Messages.route,
         Screen.Events.route,
         Screen.Profile.route
     )
 
+    // Activity-scoped, so the Messages tab badge stays current on every main tab
+    val messagesBadgeViewModel: MessagesViewModel = hiltViewModel()
+    val unreadMessages by messagesBadgeViewModel.totalUnread.collectAsState()
+    // Refresh the badge only while a main tab is showing and the app is in the foreground
+    LifecycleStartEffect(showBottomBar) {
+        if (showBottomBar) {
+            messagesBadgeViewModel.startPolling(MessagesViewModel.BADGE_POLL_INTERVAL_MS)
+        }
+        onStopOrDispose { messagesBadgeViewModel.stopPolling() }
+    }
+
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar(
-                    containerColor = BackgroundWhite,
-                    contentColor = PrimaryGreen,
-                    tonalElevation = 0.dp
-                ) {
-                    BottomNavItem.entries.forEach { item ->
-                        val selected = currentDestination?.hierarchy?.any { it.route == item.route } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(item.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                    contentDescription = item.label
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = item.label,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = PrimaryGreen,
-                                selectedTextColor = PrimaryGreen,
-                                unselectedIconColor = TextTertiary,
-                                unselectedTextColor = TextTertiary,
-                                indicatorColor = PrimaryGreenContainer
-                            )
+                val selectedRoute = BottomNavItem.entries.firstOrNull { item ->
+                    currentDestination?.hierarchy?.any { it.route == item.route } == true
+                }?.route
+                FloatingBottomBar(
+                    items = BottomNavItem.entries.map { item ->
+                        FloatingBarItem(
+                            key = item.route,
+                            label = item.label,
+                            selectedIcon = item.selectedIcon,
+                            unselectedIcon = item.unselectedIcon,
+                            badgeCount = if (item == BottomNavItem.MESSAGES) unreadMessages else 0
                         )
+                    },
+                    selectedKey = selectedRoute,
+                    onItemClick = { item ->
+                        navController.navigate(item.key) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
-                }
+                )
             }
         }
     ) { innerPadding ->
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
+                .padding(innerPadding)
+                // The pill bar already sits above the system navigation bar, so the tab
+                // screens must not add that space again (it left an empty band above the bar)
+                .then(
+                    if (showBottomBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier
+                )
         ) {
             // Startup router
             composable(Screen.Splash.route) {
@@ -220,21 +227,14 @@ fun DBUConnectNavHost(
                     onMessageStudent = { matchId ->
                         navController.navigate(Screen.Chat.createRoute(matchId))
                     },
-                    onOpenFriends = {
-                        navController.navigate(Screen.Friends.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onOpenMessages = { navigateToMainTab(navController, Screen.Messages.route) },
                     onNavigateToEditProfile = { navController.navigate(Screen.EditProfile.route) },
                     onOpenEvent = { eventId ->
                         navController.navigate(Screen.EventDetail.createRoute(eventId))
                     },
                     onOpenStudyGroups = { navController.navigate(Screen.StudyGroups.route) },
-                    onOpenEventsHub = { navigateToMainTab(navController, Screen.Events.route) }
+                    onOpenEventsHub = { navigateToMainTab(navController, Screen.Events.route) },
+                    onOpenAllStudents = { navController.navigate(Screen.AllStudents.route) }
                 )
             }
 
@@ -248,6 +248,23 @@ fun DBUConnectNavHost(
                 FiltersScreen(
                     viewModel = discoverViewModel,
                     onBack = { navController.popBackStack() }
+                )
+            }
+
+            // All Students ("See All" on the Discover rows): shares DiscoverViewModel with Discover
+            composable(Screen.AllStudents.route) {
+                val parentEntry = remember(it) {
+                    navController.getBackStackEntry(Screen.Discover.route)
+                }
+                val discoverViewModel: DiscoverViewModel = hiltViewModel(parentEntry)
+
+                AllStudentsScreen(
+                    viewModel = discoverViewModel,
+                    onBack = { navController.popBackStack() },
+                    onMessageStudent = { matchId ->
+                        navController.navigate(Screen.Chat.createRoute(matchId))
+                    },
+                    onOpenMessages = { navigateToMainTab(navController, Screen.Messages.route) }
                 )
             }
 
@@ -271,6 +288,18 @@ fun DBUConnectNavHost(
                 )
             }
 
+            // Messages
+            composable(Screen.Messages.route) {
+                MessagesScreen(
+                    onChatClick = { matchId ->
+                        navController.navigate(Screen.Chat.createRoute(matchId))
+                    },
+                    onOpenConnections = { navigateToMainTab(navController, Screen.Friends.route) },
+                    onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) },
+                    onNavigateToSettings = { navController.navigate(Screen.Settings.route) }
+                )
+            }
+
             // Notifications
             composable(Screen.Notifications.route) {
                 NotificationsScreen(
@@ -282,6 +311,8 @@ fun DBUConnectNavHost(
                                 val chatId = notification.relatedId
                                 if (chatId.isNotBlank()) {
                                     navController.navigate(Screen.Chat.createRoute(chatId))
+                                } else {
+                                    navigateToMainTab(navController, Screen.Messages.route)
                                 }
                             }
                             NotificationType.STUDY_GROUP_MENTION -> {

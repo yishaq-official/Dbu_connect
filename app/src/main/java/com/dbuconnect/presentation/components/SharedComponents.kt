@@ -54,7 +54,8 @@ fun PrimaryButton(
                 text = text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                color = LocalContentColor.current
             )
         }
     }
@@ -139,7 +140,8 @@ fun DBUChip(
             Text(
                 text = label,
                 fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = LocalContentColor.current
             )
         },
         modifier = modifier,
