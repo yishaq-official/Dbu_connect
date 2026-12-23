@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -73,16 +74,28 @@ internal fun RecommendedProfileCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            AsyncImage(
-                model = student.photoUrl,
-                contentDescription = "${student.name}'s photo",
-                contentScale = ContentScale.Crop,
+            Box(
                 modifier = Modifier
                     .size(76.dp)
                     .clip(CircleShape)
                     .background(SurfaceMuted)
-                    .border(2.dp, accent.copy(alpha = 0.6f), CircleShape)
-            )
+                    .border(2.dp, accent.copy(alpha = 0.6f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                // The initial shows through when there is no photo or it fails to load.
+                Text(
+                    text = student.name.trim().take(1).uppercase(),
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accent
+                )
+                AsyncImage(
+                    model = student.photoUrl.ifBlank { null },
+                    contentDescription = "${student.name}'s photo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = student.name,
