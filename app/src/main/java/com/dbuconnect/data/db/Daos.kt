@@ -47,6 +47,13 @@ interface ProfileCardDao {
 
     @Query("DELETE FROM profile_cards")
     suspend fun deleteAll()
+
+    /** Swaps the cached list in one transaction, so observers never see it empty in between. */
+    @Transaction
+    suspend fun replaceAll(cards: List<ProfileCard>) {
+        deleteAll()
+        insertCards(cards)
+    }
 }
 
 @Dao
@@ -77,6 +84,13 @@ interface FriendRequestDao {
 
     @Query("DELETE FROM friend_requests")
     suspend fun deleteAll()
+
+    /** Swaps the cached list in one transaction, so observers never see it empty in between. */
+    @Transaction
+    suspend fun replaceAll(requests: List<FriendRequest>) {
+        deleteAll()
+        insertFriendRequests(requests)
+    }
 }
 
 @Dao
@@ -110,6 +124,13 @@ interface MatchDao {
 
     @Query("DELETE FROM matches")
     suspend fun deleteAll()
+
+    /** Swaps the cached list in one transaction, so observers never see it empty in between. */
+    @Transaction
+    suspend fun replaceAll(matches: List<Match>) {
+        deleteAll()
+        insertMatches(matches)
+    }
 }
 
 @Dao
@@ -163,6 +184,13 @@ interface EventDao {
 
     @Query("DELETE FROM events")
     suspend fun deleteAll()
+
+    /** Swaps the cached list in one transaction, so observers never see it empty in between. */
+    @Transaction
+    suspend fun replaceAll(events: List<Event>) {
+        deleteAll()
+        insertEvents(events)
+    }
 }
 
 @Dao
@@ -190,6 +218,13 @@ interface NotificationDao {
 
     @Query("DELETE FROM notifications")
     suspend fun deleteAll()
+
+    /** Swaps the cached list in one transaction, so observers never see it empty in between. */
+    @Transaction
+    suspend fun replaceAll(notifications: List<Notification>) {
+        deleteAll()
+        insertNotifications(notifications)
+    }
 }
 
 @Dao

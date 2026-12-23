@@ -132,8 +132,7 @@ class AppRepository @Inject constructor(
             val merged = cards.map { card ->
                 if (card.userId in hiddenIds) card.copy(isHidden = true) else card
             }
-            profileCardDao.deleteAll()
-            profileCardDao.insertCards(merged)
+            profileCardDao.replaceAll(merged)
         }
         return result
     }
@@ -176,8 +175,7 @@ class AppRepository @Inject constructor(
     suspend fun refreshFriendRequests(): Result<List<FriendRequest>> {
         val result = api.getFriendRequests()
         result.onSuccess { requests ->
-            friendRequestDao.deleteAll()
-            friendRequestDao.insertFriendRequests(requests)
+            friendRequestDao.replaceAll(requests)
         }
         return result
     }
@@ -214,8 +212,7 @@ class AppRepository @Inject constructor(
     suspend fun refreshMatches(): Result<List<Match>> {
         val result = api.getMatches()
         result.onSuccess { matches ->
-            matchDao.deleteAll()
-            matchDao.insertMatches(matches)
+            matchDao.replaceAll(matches)
         }
         return result
     }
@@ -608,8 +605,7 @@ class AppRepository @Inject constructor(
     suspend fun refreshEvents(): Result<List<Event>> {
         val result = api.getEvents()
         result.onSuccess { events ->
-            eventDao.deleteAll()
-            eventDao.insertEvents(events)
+            eventDao.replaceAll(events)
         }
         return result
     }
@@ -673,8 +669,7 @@ class AppRepository @Inject constructor(
     suspend fun refreshNotifications() {
         val result = api.getNotifications()
         result.onSuccess { notifications ->
-            notificationDao.deleteAll()
-            notificationDao.insertNotifications(notifications)
+            notificationDao.replaceAll(notifications)
         }
     }
 
@@ -806,8 +801,7 @@ internal suspend fun performSendFriendRequest(
                 )
             }
             api.getMatches().onSuccess { matches ->
-                matchDao.deleteAll()
-                matchDao.insertMatches(matches)
+                matchDao.replaceAll(matches)
             }
         } else {
             friendRequestDao.insertFriendRequest(created)
