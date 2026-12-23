@@ -89,7 +89,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -484,13 +483,6 @@ internal fun DiscoverFeedBody(
                 }
             }
 
-            item(key = "discover_students_header") {
-                DiscoverSectionHeader(
-                    title = "Students on Campus",
-                    subtitle = "Find classmates to study, collaborate, or chat with"
-                )
-            }
-
             when (uiState) {
                 is UiState.Loading -> {
                     item(key = "discover_skeleton") {
@@ -557,90 +549,53 @@ internal fun DiscoverFeedBody(
                             }
                         }
                     } else {
-                        if (sections.departmentHighlights.isNotEmpty()) {
-                            val hasUserDept = !currentUser?.department.isNullOrBlank() &&
-                                sections.departmentHighlights.any {
-                                    it.department.equals(currentUser?.department, ignoreCase = true)
-                                }
-                            item(key = "spotlight_header") {
+                        if (sections.departmentStudents.isNotEmpty()) {
+                            item(key = "department_header") {
                                 DiscoverSectionHeader(
-                                    title = if (hasUserDept) "From Your Department" else "Suggested Classmates",
-                                    subtitle = "People you may know on campus"
+                                    title = "From Your Department",
+                                    onSeeAll = onOpenAllStudents
                                 )
                             }
-
-                            item(key = "spotlight_carousel") {
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    contentPadding = PaddingValues(end = 8.dp)
-                                ) {
-                                    items(
-                                        sections.departmentHighlights,
-                                        key = { "spotlight_${it.userId}" }
-                                    ) { student ->
-                                        SpotlightStudentCard(
-                                            student = student,
-                                            sharedInterestsCount = countSharedInterests(student, currentUser),
-                                            isPending = student.userId in pendingUserIds,
-                                            onClick = { onStudentClick(student) },
-                                            onConnect = { onConnect(student) },
-                                            onCancelRequest = { onCancelRequest(student) },
-                                            onAccept = { onAcceptRequest(student) },
-                                            onMessage = { onMessage(student) },
-                                            modifier = if (sections.departmentHighlights.size == 1) {
-                                                Modifier.fillParentMaxWidth()
-                                            } else {
-                                                Modifier.width(178.dp)
-                                            }
-                                        )
-                                    }
-                                }
+                            item(key = "department_row") {
+                                DiscoverStudentRow(
+                                    students = sections.departmentStudents,
+                                    keyPrefix = "department",
+                                    pendingUserIds = pendingUserIds,
+                                    onStudentClick = onStudentClick,
+                                    onConnect = onConnect,
+                                    onCancelRequest = onCancelRequest,
+                                    onAcceptRequest = onAcceptRequest,
+                                    onMessage = onMessage
+                                )
                             }
                         }
 
-                        if (sections.gridHighlights.isNotEmpty()) {
-                            item(key = "grid_header") {
+                        if (sections.exploreStudents.isNotEmpty()) {
+                            item(key = "explore_header") {
                                 DiscoverSectionHeader(
                                     title = "Explore Campus",
-                                    subtitle = "Students across DBU majors"
+                                    onSeeAll = onOpenAllStudents
                                 )
                             }
-
-                            val rows = sections.gridHighlights.chunked(2)
-                            items(
-                                items = rows,
-                                key = { row -> "grid_row_${row.joinToString("_") { it.userId }}" }
-                            ) { rowStudents ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    rowStudents.forEach { student ->
-                                        DiscoverGridCard(
-                                            student = student,
-                                            isPending = student.userId in pendingUserIds,
-                                            onClick = { onStudentClick(student) },
-                                            onConnect = { onConnect(student) },
-                                            onCancelRequest = { onCancelRequest(student) },
-                                            onAccept = { onAcceptRequest(student) },
-                                            onMessage = { onMessage(student) },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    if (rowStudents.size == 1) {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-                                }
+                            item(key = "explore_row") {
+                                DiscoverStudentRow(
+                                    students = sections.exploreStudents,
+                                    keyPrefix = "explore",
+                                    pendingUserIds = pendingUserIds,
+                                    onStudentClick = onStudentClick,
+                                    onConnect = onConnect,
+                                    onCancelRequest = onCancelRequest,
+                                    onAcceptRequest = onAcceptRequest,
+                                    onMessage = onMessage
+                                )
                             }
                         }
 
                         if (sections.directoryStudents.isNotEmpty()) {
                             item(key = "directory_header") {
-                                val hasAbove = sections.departmentHighlights.isNotEmpty() ||
-                                    sections.gridHighlights.isNotEmpty()
                                 DiscoverSectionHeader(
-                                    title = if (hasAbove) "More Students on Campus" else "DBU Students (${sections.directoryStudents.size})",
-                                    subtitle = if (hasAbove) "Connect to study, collaborate, or chat" else "Tap any card for full profile"
+                                    title = "DBU Students (${sections.directoryStudents.size})",
+                                    subtitle = "Tap any card for full profile"
                                 )
                             }
 
@@ -788,187 +743,6 @@ private fun DiscoverSectionHeader(
                     color = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun SpotlightStudentCard(
-    student: ProfileCard,
-    sharedInterestsCount: Int,
-    isPending: Boolean,
-    onClick: () -> Unit,
-    onConnect: () -> Unit,
-    onCancelRequest: () -> Unit,
-    onAccept: () -> Unit,
-    onMessage: () -> Unit,
-    modifier: Modifier = Modifier.width(178.dp)
-) {
-    val accentGreen = if (isAppInDarkTheme) PrimaryGreenLight else PrimaryGreen
-
-    DbuCard(
-        onClick = onClick,
-        modifier = modifier,
-        contentPadding = PaddingValues(0.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(114.dp)
-        ) {
-            AsyncImage(
-                model = student.photoUrl,
-                contentDescription = "${student.name}'s photo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f))
-                        )
-                    )
-            )
-            if (student.year > 0) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color.Black.copy(alpha = 0.6f),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = "Yr ${student.year}",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-            }
-        }
-
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = formatStudentTitle(student.name, student.age),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = student.department.ifBlank { "DBU Student" },
-                fontSize = 12.sp,
-                color = TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = when {
-                    sharedInterestsCount > 0 -> "$sharedInterestsCount shared interests"
-                    student.intent.isNotBlank() -> student.intent
-                    else -> "DBU Student"
-                },
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (sharedInterestsCount > 0) accentGreen else TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            CompactConnectionButton(
-                status = student.connectionStatus,
-                isPending = isPending,
-                onConnect = onConnect,
-                onCancelRequest = onCancelRequest,
-                onAccept = onAccept,
-                onMessage = onMessage,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-@Composable
-private fun DiscoverGridCard(
-    student: ProfileCard,
-    isPending: Boolean,
-    onClick: () -> Unit,
-    onConnect: () -> Unit,
-    onCancelRequest: () -> Unit,
-    onAccept: () -> Unit,
-    onMessage: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    DbuCard(
-        onClick = onClick,
-        modifier = modifier,
-        contentPadding = PaddingValues(0.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(132.dp)
-        ) {
-            AsyncImage(
-                model = student.photoUrl,
-                contentDescription = "${student.name}'s photo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            )
-            if (student.intent.isNotBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = PrimaryGreen.copy(alpha = 0.88f),
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = student.intent,
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-            }
-        }
-
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = formatStudentTitle(student.name, student.age),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = formatDiscoverAcademicInfo(student.department, student.year, shortYear = true),
-                fontSize = 12.sp,
-                color = TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            CompactConnectionButton(
-                status = student.connectionStatus,
-                isPending = isPending,
-                onConnect = onConnect,
-                onCancelRequest = onCancelRequest,
-                onAccept = onAccept,
-                onMessage = onMessage,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }

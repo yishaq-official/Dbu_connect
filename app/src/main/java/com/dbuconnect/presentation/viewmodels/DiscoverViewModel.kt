@@ -43,8 +43,8 @@ internal const val DISCOVER_ROW_LIMIT = 10
 
 data class DiscoverSections(
     val recommended: List<ProfileCard> = emptyList(),
-    val departmentHighlights: List<ProfileCard> = emptyList(),
-    val gridHighlights: List<ProfileCard> = emptyList(),
+    val departmentStudents: List<ProfileCard> = emptyList(),
+    val exploreStudents: List<ProfileCard> = emptyList(),
     val directoryStudents: List<ProfileCard> = emptyList(),
     val allMatchingStudents: List<ProfileCard> = emptyList()
 )
@@ -187,60 +187,20 @@ internal fun buildDiscoverSections(
 
     val recommended = recommendedStudents(ranked)
     val recommendedIds = recommended.map { it.userId }.toSet()
-    // Each student is shown in one place only: the rest of the sections skip Recommended.
+    // Each student is shown in one row only: the rows below skip Recommended.
     val rest = ranked.filterNot { it.userId in recommendedIds }
 
-    if (rest.isEmpty()) {
-        return DiscoverSections(
-            recommended = recommended,
-            allMatchingStudents = ranked
-        )
-    }
-
-    if (rest.size == 1) {
-        return DiscoverSections(
-            recommended = recommended,
-            departmentHighlights = rest,
-            allMatchingStudents = ranked
-        )
-    }
-
-    if (rest.size == 2) {
-        return DiscoverSections(
-            recommended = recommended,
-            gridHighlights = rest,
-            allMatchingStudents = ranked
-        )
-    }
-
     val userDept = currentUser?.department?.trim().orEmpty()
-    val deptMatches = if (userDept.isNotBlank()) {
-        rest.filter { it.department.equals(userDept, ignoreCase = true) }
+    val (sameDepartment, otherDepartments) = if (userDept.isNotBlank()) {
+        rest.partition { it.department.trim().equals(userDept, ignoreCase = true) }
     } else {
-        emptyList()
+        emptyList<ProfileCard>() to rest
     }
 
-    val spotlightPool = (deptMatches + rest.filter { countSharedInterests(it, currentUser) > 0 } + rest)
-        .distinctBy { it.userId }
-    val spotlightCount = if (rest.size >= 8) 3 else 2
-    val spotlight = spotlightPool.take(spotlightCount)
-    val spotlightIds = spotlight.map { it.userId }.toSet()
-
-    val afterSpotlight = rest.filterNot { it.userId in spotlightIds }
-    val gridCount = when {
-        afterSpotlight.size >= 6 -> 4
-        afterSpotlight.size >= 2 -> 2
-        else -> 0
-    }
-    val grid = afterSpotlight.take(gridCount)
-    val gridIds = grid.map { it.userId }.toSet()
-
-    val directory = afterSpotlight.filterNot { it.userId in gridIds }
     return DiscoverSections(
         recommended = recommended,
-        departmentHighlights = spotlight,
-        gridHighlights = grid,
-        directoryStudents = directory,
+        departmentStudents = sameDepartment.take(DISCOVER_ROW_LIMIT),
+        exploreStudents = otherDepartments.take(DISCOVER_ROW_LIMIT),
         allMatchingStudents = ranked
     )
 }

@@ -119,7 +119,7 @@ class DiscoverRankingTest {
     }
 
     @Test
-    fun `buildDiscoverSections splits into non-overlapping hybrid sections and collapses when filtered`() {
+    fun `buildDiscoverSections splits the rest into department and explore rows and collapses when filtered`() {
         val me = currentUser()
         val students = (1..9).map { index ->
             student(
@@ -132,13 +132,14 @@ class DiscoverRankingTest {
             )
         }
 
-        val hybrid = buildDiscoverSections(students, me)
-        assertEquals(3, hybrid.departmentHighlights.size)
-        assertEquals(4, hybrid.gridHighlights.size)
-        assertEquals(2, hybrid.directoryStudents.size)
+        val rows = buildDiscoverSections(students, me)
+        assertTrue(rows.recommended.isEmpty())
+        assertEquals(listOf("u1", "u2", "u3").sorted(), rows.departmentStudents.map { it.userId }.sorted())
+        assertEquals(6, rows.exploreStudents.size)
+        assertTrue(rows.exploreStudents.none { it.department == "Computer Science" })
+        assertTrue(rows.directoryStudents.isEmpty())
 
-        val allIds = (hybrid.departmentHighlights + hybrid.gridHighlights + hybrid.directoryStudents)
-            .map { it.userId }
+        val allIds = (rows.departmentStudents + rows.exploreStudents).map { it.userId }
         assertEquals(9, allIds.toSet().size)
 
         val searched = buildDiscoverSections(
@@ -147,8 +148,8 @@ class DiscoverRankingTest {
             searchQuery = "Student",
             filterSettings = FilterSettings()
         )
-        assertTrue(searched.departmentHighlights.isEmpty())
-        assertTrue(searched.gridHighlights.isEmpty())
+        assertTrue(searched.departmentStudents.isEmpty())
+        assertTrue(searched.exploreStudents.isEmpty())
         assertEquals(9, searched.directoryStudents.size)
     }
 
@@ -210,11 +211,12 @@ class DiscoverRankingTest {
         }
 
         val sections = buildDiscoverSections(students, me)
-        val shown = sections.recommended + sections.departmentHighlights +
-            sections.gridHighlights + sections.directoryStudents
+        val shown = sections.recommended + sections.departmentStudents + sections.exploreStudents
 
         assertEquals(20, shown.size)
         assertEquals(20, shown.map { it.userId }.toSet().size)
+        assertTrue(sections.departmentStudents.all { it.department == "Computer Science" })
+        assertTrue(sections.exploreStudents.none { it.department == "Computer Science" })
     }
 
     @Test
@@ -226,20 +228,35 @@ class DiscoverRankingTest {
     }
 
     @Test
-    fun `buildDiscoverSections preserves hybrid cards and grid for small cohorts`() {
+    fun `department and explore rows show at most 10 students each`() {
         val me = currentUser()
-        val twoStudents = listOf(
+        val students = (1..30).map { index ->
+            student(
+                userId = "u$index",
+                name = "Student %02d".format(index),
+                department = if (index <= 15) "Computer Science" else "Economics",
+                status = ConnectionStatus.CONNECTED
+            )
+        }
+
+        val sections = buildDiscoverSections(students, me)
+
+        assertEquals(DISCOVER_ROW_LIMIT, sections.departmentStudents.size)
+        assertEquals(DISCOVER_ROW_LIMIT, sections.exploreStudents.size)
+        assertEquals(30, sections.allMatchingStudents.size)
+    }
+
+    @Test
+    fun `without a department everyone goes to Explore Campus`() {
+        val me = currentUser(department = "")
+        val students = listOf(
             student("u1", "Abel", department = "Computer Science", status = ConnectionStatus.CONNECTED),
             student("u2", "Hanna", department = "Law (LLB)", status = ConnectionStatus.CONNECTED)
         )
-        val twoSections = buildDiscoverSections(twoStudents, me)
-        assertEquals(2, twoSections.gridHighlights.size)
-        assertTrue(twoSections.directoryStudents.isEmpty())
 
-        val fiveStudents = (1..5).map { idx -> student("u$idx", "Student $idx", status = ConnectionStatus.CONNECTED) }
-        val fiveSections = buildDiscoverSections(fiveStudents, me)
-        assertEquals(2, fiveSections.departmentHighlights.size)
-        assertEquals(2, fiveSections.gridHighlights.size)
-        assertEquals(1, fiveSections.directoryStudents.size)
+        val sections = buildDiscoverSections(students, me)
+
+        assertTrue(sections.departmentStudents.isEmpty())
+        assertEquals(listOf("u1", "u2"), sections.exploreStudents.map { it.userId })
     }
 }
