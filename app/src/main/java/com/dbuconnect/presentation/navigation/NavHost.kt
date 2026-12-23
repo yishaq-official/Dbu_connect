@@ -23,6 +23,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.dbuconnect.presentation.components.FloatingBarItem
 import com.dbuconnect.presentation.components.FloatingBottomBar
+import com.dbuconnect.presentation.components.NetworkStatusViewModel
+import com.dbuconnect.presentation.components.OfflineBanner
 import com.dbuconnect.presentation.screens.auth.LoginScreen
 import com.dbuconnect.presentation.screens.auth.SignUpScreen
 import com.dbuconnect.presentation.screens.chat.ChatScreen
@@ -47,6 +49,7 @@ import com.dbuconnect.presentation.screens.notifications.NotificationsScreen
 import com.dbuconnect.data.models.NotificationType
 import com.dbuconnect.presentation.theme.*
 import com.dbuconnect.presentation.viewmodels.DiscoverViewModel
+import com.dbuconnect.presentation.viewmodels.FriendsViewModel
 import com.dbuconnect.presentation.viewmodels.MessagesViewModel
 import com.dbuconnect.presentation.viewmodels.StartupViewModel
 
@@ -98,9 +101,15 @@ fun DBUConnectNavHost(
         Screen.Profile.route
     )
 
-    // Activity-scoped, so the Messages tab badge stays current on every main tab
+    // Global network connectivity monitor for offline awareness banner (#20)
+    val networkStatusViewModel: NetworkStatusViewModel = hiltViewModel()
+    val isOnline by networkStatusViewModel.isOnline.collectAsState()
+
+    // Activity-scoped, so the Messages & Friends tab badges stay current on every main tab
     val messagesBadgeViewModel: MessagesViewModel = hiltViewModel()
     val unreadMessages by messagesBadgeViewModel.totalUnread.collectAsState()
+    val friendsBadgeViewModel: FriendsViewModel = hiltViewModel()
+    val pendingFriendRequests by friendsBadgeViewModel.pendingIncomingCount.collectAsState()
     // Refresh the badge only while a main tab is showing and the app is in the foreground
     LifecycleStartEffect(showBottomBar) {
         if (showBottomBar) {
@@ -117,12 +126,17 @@ fun DBUConnectNavHost(
                 }?.route
                 FloatingBottomBar(
                     items = BottomNavItem.entries.map { item ->
+                        val badge = when (item) {
+                            BottomNavItem.MESSAGES -> unreadMessages
+                            BottomNavItem.FRIENDS -> pendingFriendRequests
+                            else -> 0
+                        }
                         FloatingBarItem(
                             key = item.route,
                             label = item.label,
                             selectedIcon = item.selectedIcon,
                             unselectedIcon = item.unselectedIcon,
-                            badgeCount = if (item == BottomNavItem.MESSAGES) unreadMessages else 0
+                            badgeCount = badge
                         )
                     },
                     selectedKey = selectedRoute,
@@ -139,10 +153,9 @@ fun DBUConnectNavHost(
             }
         }
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = startDestination,
+        Column(
             modifier = Modifier
+                .fillMaxSize()
                 .padding(innerPadding)
                 // The pill bar already sits above the system navigation bar, so the tab
                 // screens must not add that space again (it left an empty band above the bar)
@@ -150,6 +163,12 @@ fun DBUConnectNavHost(
                     if (showBottomBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier
                 )
         ) {
+            OfflineBanner(isOffline = !isOnline)
+            NavHost(
+                navController = navController,
+                startDestination = startDestination,
+                modifier = Modifier.weight(1f)
+            ) {
             // Startup router
             composable(Screen.Splash.route) {
                 StartupRouterScreen(navController = navController)
@@ -522,6 +541,7 @@ fun DBUConnectNavHost(
                     onBack = { navController.popBackStack() }
                 )
             }
+        }
         }
     }
 }

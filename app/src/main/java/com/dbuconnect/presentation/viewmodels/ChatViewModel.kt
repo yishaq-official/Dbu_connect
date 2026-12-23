@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dbuconnect.data.models.*
 import com.dbuconnect.data.repository.AppRepository
+import com.dbuconnect.presentation.common.toUserFriendlyMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
@@ -146,7 +147,7 @@ class ChatViewModel @Inject constructor(
                 if (result.isSuccess) {
                     setEditingMessage(null)
                 } else {
-                    _state.update { it.copy(error = "Failed to edit message") }
+                    _state.update { it.copy(error = result.exceptionOrNull()?.toUserFriendlyMessage("Couldn't edit message. Please try again.") ?: "Couldn't edit message. Please try again.") }
                 }
             }
             return
@@ -212,12 +213,12 @@ class ChatViewModel @Inject constructor(
                     }.onFailure { error ->
                         // Failed to insert to backend, so keep local and mark failed
                         repository.insertLocalMessage(tempMsg.copy(status = MessageStatus.FAILED))
-                        _state.update { it.copy(error = error.message ?: "Failed to send attachment") }
+                        _state.update { it.copy(error = error.toUserFriendlyMessage("Couldn't send attachment. Tap to retry.")) }
                     }
                 }.onFailure { error ->
                     // Upload to cloudinary failed
                     repository.insertLocalMessage(tempMsg.copy(status = MessageStatus.FAILED))
-                    _state.update { it.copy(error = error.message ?: "Failed to upload file") }
+                    _state.update { it.copy(error = error.toUserFriendlyMessage("Couldn't upload file. Check your connection and tap to retry.")) }
                 }
             }
             return
@@ -226,20 +227,53 @@ class ChatViewModel @Inject constructor(
         if (text.isEmpty()) return
 
         viewModelScope.launch {
+            val tempId = "temp_${System.currentTimeMillis()}"
+            val tempMsg = Message(
+                id = tempId,
+                chatId = matchId,
+                senderId = _state.value.currentUserId,
+                text = text,
+                timestamp = System.currentTimeMillis(),
+                status = MessageStatus.SENDING
+            )
+            repository.insertLocalMessage(tempMsg)
             _state.update { it.copy(messageText = "") }
+
             val result = repository.sendMessage(matchId, text)
-            // Issue #15: update match last message locally for immediate UI feedback
             result.onSuccess { message ->
+                repository.deleteLocalMessage(tempId)
                 repository.updateMatchLastMessage(matchId, message.text, message.timestamp)
+            }.onFailure { error ->
+                repository.insertLocalMessage(tempMsg.copy(status = MessageStatus.FAILED))
+                _state.update {
+                    it.copy(error = error.toUserFriendlyMessage("Couldn't send message. Check your connection and tap to retry."))
+                }
             }
         }
     }
 
     fun sendQuickPrompt(prompt: String) {
         viewModelScope.launch {
+            val tempId = "temp_${System.currentTimeMillis()}"
+            val tempMsg = Message(
+                id = tempId,
+                chatId = matchId,
+                senderId = _state.value.currentUserId,
+                text = prompt,
+                timestamp = System.currentTimeMillis(),
+                status = MessageStatus.SENDING
+            )
+            repository.insertLocalMessage(tempMsg)
+
             val result = repository.sendMessage(matchId, prompt)
             result.onSuccess { message ->
+                repository.deleteLocalMessage(tempId)
                 repository.updateMatchLastMessage(matchId, message.text, message.timestamp)
+            }.onFailure { error ->
+                repository.insertLocalMessage(tempMsg.copy(status = MessageStatus.FAILED))
+                _state.update {
+                    it.copy(error = error.toUserFriendlyMessage("Couldn't send message. Check your connection and tap to retry."))
+                }
             }
         }
     }
@@ -266,7 +300,7 @@ class ChatViewModel @Inject constructor(
                     repository.updateMatchLastMessage(matchId, sent.text, sent.timestamp)
                 }.onFailure { error ->
                     repository.insertLocalMessage(message.copy(status = MessageStatus.FAILED))
-                    _state.update { it.copy(error = error.message ?: "Failed to resend message") }
+                    _state.update { it.copy(error = error.toUserFriendlyMessage("Couldn't resend message. Please check your connection.")) }
                 }
                 return@launch
             }
@@ -285,7 +319,7 @@ class ChatViewModel @Inject constructor(
                     repository.updateMatchLastMessage(matchId, sent.text, sent.timestamp)
                 }.onFailure { error ->
                     repository.insertLocalMessage(message.copy(status = MessageStatus.FAILED))
-                    _state.update { it.copy(error = error.message ?: "Failed to resend attachment") }
+                    _state.update { it.copy(error = error.toUserFriendlyMessage("Couldn't resend attachment. Please check your connection.")) }
                 }
                 return@launch
             }
@@ -335,7 +369,7 @@ class ChatViewModel @Inject constructor(
             result.onSuccess {
                 _state.update { it.copy(actionMessage = if (deleteForBoth) "Message deleted for everyone" else "Message deleted for you") }
             }.onFailure { error ->
-                _state.update { it.copy(error = error.message ?: "Failed to delete message") }
+                _state.update { it.copy(error = error.toUserFriendlyMessage("Couldn't delete message. Please try again.")) }
             }
         }
     }
@@ -346,7 +380,7 @@ class ChatViewModel @Inject constructor(
             result.onSuccess {
                 _state.update { it.copy(actionMessage = "Message updated") }
             }.onFailure { error ->
-                _state.update { it.copy(error = error.message ?: "Failed to update message") }
+                _state.update { it.copy(error = error.toUserFriendlyMessage("Couldn't update message. Please try again.")) }
             }
         }
     }
@@ -363,7 +397,7 @@ class ChatViewModel @Inject constructor(
             result.onSuccess {
                 _state.update { it.copy(actionMessage = "Report submitted. Thank you for helping keep DBU Connect safe.") }
             }.onFailure { error ->
-                _state.update { it.copy(error = error.message ?: "Failed to submit report") }
+                _state.update { it.copy(error = error.toUserFriendlyMessage("Couldn't submit report. Please try again.")) }
             }
         }
     }
@@ -380,7 +414,7 @@ class ChatViewModel @Inject constructor(
             result.onSuccess {
                 _state.update { it.copy(actionMessage = "User blocked") }
             }.onFailure { error ->
-                _state.update { it.copy(error = error.message ?: "Failed to block user") }
+                _state.update { it.copy(error = error.toUserFriendlyMessage("Couldn't block user. Please try again.")) }
             }
         }
     }

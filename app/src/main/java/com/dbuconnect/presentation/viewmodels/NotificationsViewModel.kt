@@ -7,6 +7,7 @@ import com.dbuconnect.data.models.Notification
 import com.dbuconnect.data.models.NotificationPreferences
 import com.dbuconnect.data.repository.AppRepository
 import com.dbuconnect.data.repository.StudyGroupRepository
+import com.dbuconnect.presentation.common.toUserFriendlyMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -111,7 +112,7 @@ class NotificationsViewModel @Inject constructor(
                         "Request declined"
                     }
                 }.onFailure { error ->
-                    _actionFeedback.value = error.message ?: "Couldn't respond to request"
+                    _actionFeedback.value = error.toUserFriendlyMessage("Couldn't respond to request. Please try again.")
                 }
             } finally {
                 _pendingNotificationIds.update { it - notification.id }
@@ -135,7 +136,7 @@ class NotificationsViewModel @Inject constructor(
                         "Invite declined"
                     }
                 }.onFailure { error ->
-                    _actionFeedback.value = error.message ?: "Couldn't respond to invite"
+                    _actionFeedback.value = error.toUserFriendlyMessage("Couldn't respond to invite. Please try again.")
                 }
             } finally {
                 _pendingNotificationIds.update { it - notification.id }

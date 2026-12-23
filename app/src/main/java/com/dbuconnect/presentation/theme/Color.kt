@@ -15,6 +15,12 @@ val PrimaryGreenLight = Color(0xFF14B8A6)
 val PrimaryGreenDark = Color(0xFF0D5E58)
 val PrimaryGreenContainer = Color(0xFFE6F5F3)
 
+// Accent Gold - brand secondary highlight (green & gold consistency)
+val AccentGold = Color(0xFFD4AF37)
+val AccentGoldLight = Color(0xFFFBBF24)
+val AccentGoldContainer: Color
+    get() = if (isAppInDarkTheme) Color(0xFF422006) else Color(0xFFFEF3C7)
+
 // Accent Pink - like action, match highlight ONLY
 val AccentPink = Color(0xFFE11D48)
 val AccentPinkLight = Color(0xFFFDA4AF)
@@ -38,7 +44,7 @@ val TextSecondary: Color
     get() = if (isAppInDarkTheme) DarkTextSecondary else Color(0xFF6B7280)
 
 val TextTertiary: Color
-    get() = if (isAppInDarkTheme) Color(0xFF6B7280) else Color(0xFF9CA3AF)
+    get() = if (isAppInDarkTheme) Color(0xFF94A3B8) else Color(0xFF6B7280)
 
 // Border
 val BorderDefault: Color
@@ -67,5 +73,5 @@ val DarkBackground = Color(0xFF111827)
 val DarkSurface = Color(0xFF1F2937)
 val DarkCard = Color(0xFF374151)
 val DarkTextPrimary = Color(0xFFF9FAFB)
-val DarkTextSecondary = Color(0xFF9CA3AF)
+val DarkTextSecondary = Color(0xFFCBD5E1)
 val DarkBorder = Color(0xFF4B5563)
