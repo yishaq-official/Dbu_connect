@@ -553,28 +553,7 @@ internal fun DiscoverFeedBody(
                                 )
                             }
                         }
-                    } else {
-                        if (!hasActiveFilters && sections.departmentStudents.isNotEmpty()) {
-                            item(key = "department_header") {
-                                DiscoverSectionHeader(
-                                    title = "From Your Department",
-                                    onSeeAll = onOpenAllStudents
-                                )
-                            }
-                            item(key = "department_row") {
-                                DiscoverStudentRow(
-                                    students = sections.departmentStudents,
-                                    keyPrefix = "department",
-                                    pendingUserIds = pendingUserIds,
-                                    onStudentClick = onStudentClick,
-                                    onConnect = onConnect,
-                                    onCancelRequest = onCancelRequest,
-                                    onAcceptRequest = onAcceptRequest,
-                                    onMessage = onMessage
-                                )
-                            }
-                        }
-
+                    } else if (hasActiveFilters) {
                         if (sections.matchingStudents.isNotEmpty()) {
                             item(key = "matching_header") {
                                 DiscoverSectionHeader(

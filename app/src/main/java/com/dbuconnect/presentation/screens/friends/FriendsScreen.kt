@@ -81,6 +81,7 @@ import coil.compose.AsyncImage
 import com.dbuconnect.data.models.FriendRequest
 import com.dbuconnect.data.models.FriendRequestStatus
 import com.dbuconnect.data.models.Match
+import com.dbuconnect.data.models.ProfileCard
 import com.dbuconnect.presentation.common.UiState
 import com.dbuconnect.presentation.components.DbuCard
 import com.dbuconnect.presentation.components.DbuCardDefaults
@@ -131,7 +132,9 @@ fun FriendsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
-    val connections by viewModel.connections.collectAsState()
+    val allStudents by viewModel.allStudents.collectAsState()
+    val friendsByUserId by viewModel.friendsByUserId.collectAsState()
+    val pendingUserIds by viewModel.pendingUserIds.collectAsState()
     val incomingRequests by viewModel.incomingRequests.collectAsState()
     val sentRequests by viewModel.sentRequests.collectAsState()
     val pendingIncomingCount by viewModel.pendingIncomingCount.collectAsState()
@@ -224,11 +227,23 @@ fun FriendsScreen(
                 ) {
                     FriendsConnectionsBody(
                         uiState = uiState,
-                        connections = connections,
+                        students = allStudents,
+                        pendingUserIds = pendingUserIds,
                         searchQuery = searchQuery,
                         pendingIncomingCount = pendingIncomingCount,
                         onSearchQueryChange = viewModel::updateSearchQuery,
-                        onChatClick = onChatClick,
+                        onConnect = { student -> viewModel.sendConnectRequest(student) },
+                        onConnectWithNote = { student, note -> viewModel.sendConnectRequest(student, note) },
+                        onCancelRequest = viewModel::cancelConnectRequest,
+                        onAcceptRequest = { student -> viewModel.respondToStudentRequest(student, accept = true) },
+                        onDeclineRequest = { student -> viewModel.respondToStudentRequest(student, accept = false) },
+                        onHideStudent = { student -> viewModel.hideStudent(student.userId) },
+                        onMessage = { student ->
+                            val match = friendsByUserId[student.userId]
+                            if (match != null) {
+                                onChatClick(match.id)
+                            }
+                        },
                         onDiscoverClick = onDiscoverClick,
                         onViewRequests = { selectedTab = FriendsTab.REQUESTS },
                         modifier = Modifier
@@ -262,33 +277,52 @@ fun FriendsScreen(
 @Composable
 private fun FriendsConnectionsBody(
     uiState: UiState<Unit>,
-    connections: List<ConnectionEntry>,
+    students: List<ProfileCard>,
+    pendingUserIds: Set<String>,
     searchQuery: String,
     pendingIncomingCount: Int,
     onSearchQueryChange: (String) -> Unit,
-    onChatClick: (String) -> Unit,
+    onConnect: (ProfileCard) -> Unit,
+    onConnectWithNote: (ProfileCard, String) -> Unit,
+    onCancelRequest: (ProfileCard) -> Unit,
+    onAcceptRequest: (ProfileCard) -> Unit,
+    onDeclineRequest: (ProfileCard) -> Unit,
+    onHideStudent: (ProfileCard) -> Unit,
+    onMessage: (ProfileCard) -> Unit,
     onDiscoverClick: () -> Unit,
     onViewRequests: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val shimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
-    var profileConnection by remember { mutableStateOf<ConnectionEntry?>(null) }
+    var selectedStudent by remember { mutableStateOf<ProfileCard?>(null) }
 
-    profileConnection?.let { connection ->
+    selectedStudent?.let { student ->
         StudentProfileSheet(
-            student = connection.toProfileCard(),
+            student = student,
             sharedInterestsCount = 0,
-            isPending = false,
-            onDismiss = { profileConnection = null },
-            onSendRequest = {},
-            onCancelRequest = {},
-            onAcceptRequest = {},
-            onDeclineRequest = {},
-            onMessage = {
-                profileConnection = null
-                onChatClick(connection.chatId)
+            isPending = student.userId in pendingUserIds,
+            onDismiss = { selectedStudent = null },
+            onSendRequest = { note ->
+                onConnectWithNote(student, note)
             },
-            onHideStudent = {}
+            onCancelRequest = {
+                onCancelRequest(student)
+            },
+            onAcceptRequest = {
+                onAcceptRequest(student)
+            },
+            onDeclineRequest = {
+                onDeclineRequest(student)
+                selectedStudent = null
+            },
+            onMessage = {
+                selectedStudent = null
+                onMessage(student)
+            },
+            onHideStudent = {
+                onHideStudent(student)
+                selectedStudent = null
+            }
         )
     }
 
@@ -303,7 +337,7 @@ private fun FriendsConnectionsBody(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                placeholder = { Text("Search connections...", color = TextTertiary) },
+                placeholder = { Text("Search students...", color = TextTertiary) },
                 leadingIcon = {
                     Icon(Icons.Outlined.Search, contentDescription = null, tint = TextSecondary)
                 },
@@ -367,21 +401,21 @@ private fun FriendsConnectionsBody(
         }
 
         when {
-            uiState is UiState.Loading && connections.isEmpty() -> {
+            uiState is UiState.Loading && students.isEmpty() -> {
                 items(count = 4, key = { "friend_skeleton_$it" }) {
                     MatchRowSkeleton(brush = shimmerBrush ?: rememberShimmerBrush())
                 }
             }
 
-            connections.isEmpty() -> {
+            students.isEmpty() -> {
                 item(key = "friends_empty") {
                     EmptyStateView(
                         icon = Icons.Outlined.PeopleOutline,
-                        title = if (searchQuery.isNotBlank()) "No matching connections" else "No connections yet",
+                        title = if (searchQuery.isNotBlank()) "No matching students" else "No students yet",
                         description = if (searchQuery.isNotBlank()) {
                             "Try another name or clear your search filter."
                         } else {
-                            "Connect with classmates on Discover to start chatting and collaborating."
+                            "Pull to refresh or check back soon as more DBU students join."
                         },
                         primaryActionText = if (searchQuery.isNotBlank()) "Clear Search" else "Explore Discover",
                         onPrimaryAction = {
@@ -392,11 +426,11 @@ private fun FriendsConnectionsBody(
             }
 
             else -> {
-                // Everyone in one 2-column grid, newest first. Cards in a row share one height.
+                // All students in one 2-column photo card grid. Cards in a row share one height.
                 item(key = "connections_header") {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "All Connections (${connections.size})",
+                        text = "Students (${students.size})",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
@@ -405,8 +439,8 @@ private fun FriendsConnectionsBody(
                 }
 
                 items(
-                    items = connections.chunked(2),
-                    key = { pair -> "connection_grid_${pair.first().userId}" }
+                    items = students.chunked(2),
+                    key = { pair -> "student_grid_${pair.first().userId}" }
                 ) { pair ->
                     Row(
                         modifier = Modifier
@@ -415,11 +449,15 @@ private fun FriendsConnectionsBody(
                             .padding(horizontal = 16.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        pair.forEach { connection ->
-                            ConnectionCard(
-                                connection = connection,
-                                onClick = { profileConnection = connection },
-                                onMessage = { onChatClick(connection.chatId) },
+                        pair.forEach { student ->
+                            DiscoverGridCard(
+                                student = student,
+                                isPending = student.userId in pendingUserIds,
+                                onClick = { selectedStudent = student },
+                                onConnect = { onConnect(student) },
+                                onCancelRequest = { onCancelRequest(student) },
+                                onAccept = { onAcceptRequest(student) },
+                                onMessage = { onMessage(student) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
