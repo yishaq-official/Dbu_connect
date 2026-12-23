@@ -36,9 +36,6 @@ sealed class Screen(val route: String) {
     data object BlockedUsers : Screen("blocked_users")
     data object HelpSupport : Screen("help_support")
     data object Notifications : Screen("notifications")
-    data object VideoCall : Screen("video_call/{matchId}/{isOutgoing}") {
-        fun createRoute(matchId: String, isOutgoing: Boolean) = "video_call/$matchId/$isOutgoing"
-    }
 }
 
 enum class BottomNavItem(

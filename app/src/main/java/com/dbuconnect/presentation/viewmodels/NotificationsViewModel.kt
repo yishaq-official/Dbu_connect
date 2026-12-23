@@ -48,6 +48,9 @@ class NotificationsViewModel @Inject constructor(
     private val _actionFeedback = MutableStateFlow<String?>(null)
     val actionFeedback: StateFlow<String?> = _actionFeedback.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
     private var pollingJob: kotlinx.coroutines.Job? = null
 
     init {
@@ -67,10 +70,16 @@ class NotificationsViewModel @Inject constructor(
     }
 
     fun refresh() {
+        if (_isRefreshing.value) return
         viewModelScope.launch {
-            repository.refreshNotifications()
-            repository.refreshFriendRequests()
-            studyGroupRepository.refreshPendingInvites()
+            _isRefreshing.value = true
+            try {
+                repository.refreshNotifications()
+                repository.refreshFriendRequests()
+                studyGroupRepository.refreshPendingInvites()
+            } finally {
+                _isRefreshing.value = false
+            }
         }
     }
 

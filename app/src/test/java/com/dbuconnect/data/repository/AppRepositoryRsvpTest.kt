@@ -78,6 +78,8 @@ class AppRepositoryRsvpTest {
         override suspend fun getMatches(): Result<List<Match>> = error("Unused")
         override suspend fun getMessages(chatId: String): Result<List<Message>> = error("Unused")
         override suspend fun sendMessage(chatId: String, text: String): Result<Message> = error("Unused")
+        override suspend fun deleteMessage(messageId: String, deleteForBoth: Boolean): Result<Unit> = error("Unused")
+        override suspend fun editMessage(messageId: String, newText: String): Result<Unit> = error("Unused")
         override suspend fun getEvents(): Result<List<Event>> = error("Unused")
         override suspend fun createEvent(event: Event): Result<Event> = error("Unused")
         override suspend fun updateProfile(user: User): Result<User> = error("Unused")

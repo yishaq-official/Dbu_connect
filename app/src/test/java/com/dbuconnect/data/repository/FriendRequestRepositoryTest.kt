@@ -167,6 +167,8 @@ class FriendRequestRepositoryTest {
         override suspend fun passProfile(userId: String): Result<Unit> = error("Unused")
         override suspend fun getMessages(chatId: String): Result<List<Message>> = error("Unused")
         override suspend fun sendMessage(chatId: String, text: String): Result<Message> = error("Unused")
+        override suspend fun deleteMessage(messageId: String, deleteForBoth: Boolean): Result<Unit> = error("Unused")
+        override suspend fun editMessage(messageId: String, newText: String): Result<Unit> = error("Unused")
         override suspend fun getEvents(): Result<List<Event>> = error("Unused")
         override suspend fun createEvent(event: Event): Result<Event> = error("Unused")
         override suspend fun rsvpEvent(eventId: String, status: RsvpStatus): Result<Event> = error("Unused")

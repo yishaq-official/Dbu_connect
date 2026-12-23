@@ -181,4 +181,13 @@ interface SupabaseRestApi {
 
     @POST("rest/v1/rpc/pin_study_group_message")
     suspend fun pinStudyGroupMessage(@Body request: PinStudyGroupMessageRequest): List<StudyGroupMessageDto>
+
+    @POST("rest/v1/rpc/edit_message")
+    suspend fun editMessage(@Body request: EditMessageRequest)
+
+    @POST("rest/v1/rpc/delete_message")
+    suspend fun deleteMessage(@Body request: DeleteMessageRequest)
+
+    @POST("rest/v1/rpc/mark_messages_read")
+    suspend fun markMessagesAsRead(@Body request: MarkMessagesReadRequest)
 }
