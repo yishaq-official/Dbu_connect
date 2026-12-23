@@ -1,5 +1,6 @@
 package com.dbuconnect.presentation.viewmodels
 
+import com.dbuconnect.data.models.ConnectionStatus
 import com.dbuconnect.data.models.Match
 import com.dbuconnect.data.models.ProfileCard
 
@@ -54,6 +55,35 @@ internal fun buildConnections(
                 entry.department.contains(trimmed, ignoreCase = true)
         }
         .sortedBy { it.name.lowercase() }
+}
+
+/**
+ * The student card to show in the profile sheet for a friend. It uses the cached card when there is
+ * one, or a minimal card built from the match otherwise. Either way the status is CONNECTED, so the
+ * sheet offers Message.
+ */
+internal fun ConnectionEntry.toProfileCard(): ProfileCard {
+    val cached = card
+    return if (cached != null) {
+        cached.copy(
+            name = cached.name.ifBlank { name },
+            photoUrl = cached.photoUrl.ifBlank { photoUrl },
+            connectionStatus = ConnectionStatus.CONNECTED,
+            pendingRequestId = null
+        )
+    } else {
+        ProfileCard(
+            id = "connection_$userId",
+            userId = userId,
+            photoUrl = photoUrl,
+            name = name,
+            age = 0,
+            department = department,
+            year = 0,
+            interests = emptyList(),
+            connectionStatus = ConnectionStatus.CONNECTED
+        )
+    }
 }
 
 private fun friendUserId(

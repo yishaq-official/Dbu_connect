@@ -1305,7 +1305,7 @@ private fun CompactConnectionButton(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun StudentProfileSheet(
+internal fun StudentProfileSheet(
     student: ProfileCard,
     sharedInterestsCount: Int,
     isPending: Boolean,

@@ -101,8 +101,10 @@ import com.dbuconnect.presentation.theme.TextPrimary
 import com.dbuconnect.presentation.theme.TextSecondary
 import com.dbuconnect.presentation.theme.TextTertiary
 import com.dbuconnect.presentation.theme.isAppInDarkTheme
+import com.dbuconnect.presentation.screens.discover.StudentProfileSheet
 import com.dbuconnect.presentation.viewmodels.ConnectionEntry
 import com.dbuconnect.presentation.viewmodels.FriendsViewModel
+import com.dbuconnect.presentation.viewmodels.toProfileCard
 import com.dbuconnect.presentation.viewmodels.NotificationsViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -257,6 +259,25 @@ private fun FriendsConnectionsBody(
     modifier: Modifier = Modifier
 ) {
     val shimmerBrush = if (uiState is UiState.Loading) rememberShimmerBrush() else null
+    var profileConnection by remember { mutableStateOf<ConnectionEntry?>(null) }
+
+    profileConnection?.let { connection ->
+        StudentProfileSheet(
+            student = connection.toProfileCard(),
+            sharedInterestsCount = 0,
+            isPending = false,
+            onDismiss = { profileConnection = null },
+            onSendRequest = {},
+            onCancelRequest = {},
+            onAcceptRequest = {},
+            onDeclineRequest = {},
+            onMessage = {
+                profileConnection = null
+                onChatClick(connection.chatId)
+            },
+            onHideStudent = {}
+        )
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -397,7 +418,7 @@ private fun FriendsConnectionsBody(
                     items(connections, key = { "connection_${it.userId}" }) { connection ->
                         ConnectionRow(
                             connection = connection,
-                            onClick = { onChatClick(connection.chatId) },
+                            onClick = { profileConnection = connection },
                             onMessage = { onChatClick(connection.chatId) }
                         )
                     }

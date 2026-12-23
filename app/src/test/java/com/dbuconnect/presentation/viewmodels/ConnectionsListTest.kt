@@ -1,5 +1,6 @@
 package com.dbuconnect.presentation.viewmodels
 
+import com.dbuconnect.data.models.ConnectionStatus
 import com.dbuconnect.data.models.Match
 import com.dbuconnect.data.models.ProfileCard
 import org.junit.Assert.assertEquals
@@ -107,6 +108,42 @@ class ConnectionsListTest {
 
         assertEquals(listOf("Abel", "zelalem"), result.map { it.name })
         assertEquals("m1", result.last().chatId)
+    }
+
+    @Test
+    fun `profile card for a friend with a cached card keeps its details and is connected`() {
+        val cached = card("u2", "Abel Tekle", "Software Engineering")
+            .copy(connectionStatus = ConnectionStatus.REQUEST_SENT, pendingRequestId = "req_1", bio = "Hi")
+        val entry = buildConnections(
+            matches = listOf(match("m1", userA = "me", userB = "u2", name = "Abel Tekle")),
+            cards = listOf(cached),
+            currentUserId = "me"
+        ).single()
+
+        val profile = entry.toProfileCard()
+
+        assertEquals("card_u2", profile.id)
+        assertEquals("Hi", profile.bio)
+        assertEquals(ConnectionStatus.CONNECTED, profile.connectionStatus)
+        assertNull(profile.pendingRequestId)
+    }
+
+    @Test
+    fun `profile card for a friend without a cached card is built from the match`() {
+        val entry = buildConnections(
+            matches = listOf(match("m1", userA = "me", userB = "u3", name = "Gelila Birhanu")),
+            cards = emptyList(),
+            currentUserId = "me"
+        ).single()
+
+        val profile = entry.toProfileCard()
+
+        assertEquals("u3", profile.userId)
+        assertEquals("Gelila Birhanu", profile.name)
+        assertEquals("https://img/m1", profile.photoUrl)
+        assertEquals("", profile.department)
+        assertEquals(0, profile.age)
+        assertEquals(ConnectionStatus.CONNECTED, profile.connectionStatus)
     }
 
     @Test
